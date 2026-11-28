@@ -40,6 +40,7 @@ describe('writeTrun', function () {
 		)
 		assert.ok(isIsoBoxType('trun', box))
 		assert.strictEqual(box.dataOffset, -8)
+		assert.ok(box.samples)
 		assert.strictEqual(box.samples[0].sampleCompositionTimeOffset, -1)
 	})
 
@@ -66,6 +67,39 @@ describe('writeTrun', function () {
 		})
 
 		assert.deepStrictEqual(bytes, boxBytes('trun', [0, 1], [0x100, 3], [2, 4], [1, 4], [2, 4]))
+	})
+
+	it('should write sampleCount for a box with no samples', function () {
+		const bytes = writeWith(writeTrun, {
+			type: 'trun',
+			version: 0,
+			flags: 0x001,
+			dataOffset: 116,
+			sampleCount: 94,
+		})
+
+		assert.deepStrictEqual(bytes, boxBytes('trun', [0, 1], [0x001, 3], [94, 4], [116, 4]))
+	})
+
+	it('should write the source bytes after a read of a box with no sample record fields', function () {
+		const source = boxBytes('trun', [0, 1], [0, 3], [0xffffffff, 4])
+		const [box] = readIsoBoxes(source, { readers: { trun: readTrun } })
+
+		assert.ok(isIsoBoxType('trun', box))
+		assert.deepStrictEqual(new Uint8Array(writeWith(writeTrun, box).buffer), source)
+	})
+
+	it('should throw a RangeError when the flags name a sample field and the box has no samples', function () {
+		const box: TrackRunBox = { type: 'trun', version: 0, flags: 0x100, sampleCount: 2 }
+
+		assert.throws(() => writeWith(writeTrun, box), /^RangeError: samples .* received undefined$/)
+	})
+
+	it('should reject a box with both samples and sampleCount at compile time', function () {
+		// @ts-expect-error A box has samples or sampleCount, not both.
+		const box: TrackRunBox = { type: 'trun', version: 0, flags: 0, sampleCount: 1, samples: [] }
+
+		assert.ok(box)
 	})
 
 	it('should write each field that the flags 0x000f05 name', function () {

@@ -103,6 +103,7 @@ describe('writeStsz', function () {
 
 	it('should throw a RangeError for a sampleSize other than 0 and no sampleCount', function () {
 		assert.throws(
+			// @ts-expect-error The box has no sampleCount and no entrySize.
 			() => writeWith(writeStsz, { type: 'stsz', version: 0, flags: 0, sampleSize: 512 }),
 			/^RangeError: .*writeUint32.* received undefined$/,
 		)
@@ -110,6 +111,7 @@ describe('writeStsz', function () {
 
 	it('should throw a RangeError for a sampleSize of 0 and no entrySize', function () {
 		assert.throws(
+			// @ts-expect-error The box has no sampleCount and no entrySize.
 			() => writeWith(writeStsz, { type: 'stsz', version: 0, flags: 0, sampleSize: 0 }),
 			/^RangeError: .*entrySize.* received undefined$/,
 		)

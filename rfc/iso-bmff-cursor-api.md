@@ -590,3 +590,46 @@ Amended on 2026-11-27, by issue [#696](https://github.com/streaming-video-techno
   | `validateC2paSegment` of `@svta/cml-c2pa`                 | -105 bytes | -28 bytes  |
   | `readIsoBoxes`                                            | -7 bytes   | -2 bytes   |
   | `nextIsoBox` and `createIsoBoxReadCursor`                 | +2 bytes   | +8 bytes   |
+
+Amended on 2026-11-28, by pull request [#767](https://github.com/streaming-video-technology-alliance/common-media-library/pull/767):
+
+- **Cursor for each child box.** `iterateChildBoxes(cursor)` yields the type and a new read cursor for each box from the position of a cursor to its end. The function parses no content and does not move the input cursor. Each cursor has `start`, `pos`, and `end` of its box, with the readers map and the `int64` option of the input.
+- **Declared size of a box.** `readIsoBoxDeclaredSize(view, at, end)` returns the size that the header declares. The function does not compare the size with the remaining bytes or with the header size. The result is 0 only for an incomplete header.
+- **Reason for a 0 of `readIsoBoxSize`.** A declared size above the remaining bytes means that the data ends inside the box. Any other declared size above 0 means an invalid size.
+- **Size of a box header.** `readIsoBoxHeaderSize(view, at)` returns the size of the header with no `usertype` of a `uuid` box. The result equals `pos - start` of a read cursor for the box.
+- **Box of a read error.** When a `RangeError` occurs during the read of a box, `readChildBoxes` adds the `box` field to that error and throws the same error. The field has the type of the innermost box, the first byte of its header, and the position of the cursor. `isIsoBoxReadError` narrows a caught value to `IsoBoxReadError`.
+- **Sample defaults.** `resolveTrunSamples(trun, tfhd, trex)` returns the duration, the size, the flags, and the composition time offset of each sample. A field of the `trun` box has priority, then the `tfhd` default, then the `trex` default. With a `trex` box, every field of the result is a number.
+- **Check in `readTrun`.** `readTrun` throws a `RangeError` before it creates the sample array when the sample records pass the end of the box.
+- **Reason.** A player that reads with cursors wrote these functions in its own code. The player code has a loop over child boxes with a cursor for each box, and a size read for a partial `moof` box. The player code also has an error report with a byte offset, and the resolution of the sample defaults.
+- **Alternatives not taken.** A `spans` option that sets `start` and `end` on every box of `readIsoBoxes` had no caller, and a cursor has the same positions. A function that copies a cursor had no caller. A spread copies a cursor, and `seekIsoBox` with an empty path returns a copy.
+- **Cost.** The package has five more public functions and three more public types. The `box` field adds bytes to every bundle of `readIsoBoxes`, and the check adds bytes to `readTrun`. The table shows the change of each bundle, or the size of the bundle of a new function.
+
+  | Bundle                                                             | Minified   | After gzip |
+  | ------------------------------------------------------------------ | ---------- | ---------- |
+  | `readIsoBoxes`                                                     | +115 bytes | +65 bytes  |
+  | `readIsoBoxes` with `readTrun`, `readTfhd`, `readTfdt`, `readMfhd` | +317 bytes | +164 bytes |
+  | `seekIsoBox`                                                       | 0 bytes    | 0 bytes    |
+  | `nextIsoBox` and `createIsoBoxReadCursor`                          | 0 bytes    | 0 bytes    |
+  | `iterateChildBoxes` and `createIsoBoxReadCursor`                   | 864 bytes  | 495 bytes  |
+  | `resolveTrunSamples`                                               | 456 bytes  | 244 bytes  |
+  | `readIsoBoxDeclaredSize`                                           | 197 bytes  | 175 bytes  |
+  | `readIsoBoxHeaderSize`                                             | 106 bytes  | 121 bytes  |
+  | `isIsoBoxReadError`                                                | 138 bytes  | 143 bytes  |
+
+Amended on 2026-11-28, by pull request [#767](https://github.com/streaming-video-technology-alliance/common-media-library/pull/767), for a `trun` box with no per-sample fields:
+
+- **Count fields, `trun`.** A `trun` box with none of the flags 0x000100 to 0x000800 follows rule 2. The box has `sampleCount` and no `samples`. Any other `trun` box follows rule 1. The `trun` item under rule 1 no longer applies to the box with no per-sample fields.
+- **Types of rule 2.** `TrackRunBox` and `SampleSizeBox` are unions of the two forms. In each form, one of the two fields is `undefined`. The expression `samples ? samples.length : sampleCount` has the type `number`, also after a destructuring. A test of `entrySize` narrows `SampleSizeBox` in the same way. A test of `sampleSize` does not narrow the union, and the `??` operator does not narrow either union.
+- **Writer.** `writeTrun` writes the length of `samples`, or `sampleCount` for a box with no `samples`. If the flags select a sample field and the box has no `samples`, the writer throws a `RangeError`.
+- **`resolveTrunSamples`.** The function creates one object for each sample of either form. The size of a box with no per-sample fields sets no limit on `sampleCount`. The TSDoc states this rule, and a caller checks `sampleCount` before the call.
+- **Reason.** A row of 0 bytes holds no value. `readTrun` created one object with four `undefined` fields for each sample. A 16-byte box with a count of 0xffffffff ended the process with a heap error, and a `catch` block did not run. A count of 20,000,000 took 429 ms and 1.28 GB of heap. `stsz` already returns a count and no list in the same case. Question 8 stays decided: no reader sets a maximum for the count.
+- **Alternatives not taken.** A fixed maximum rejects boxes that clause 8.8.8.3 allows: "the rows can be empty". A maximum from the caller keeps the default reader without a limit. A `Proxy` array keeps the type, but `structuredClone` throws for it. A loop that receives a `Proxy` and a normal array also runs 4.4 times slower on the normal array.
+- **Cost.** The read time of a box with sample records changes by at most 1 percent. A box of 94 samples with no records reads in 138 ns in place of 488 ns. The table shows the change of each bundle.
+
+  | Bundle                                                             | Minified   | After gzip |
+  | ------------------------------------------------------------------ | ---------- | ---------- |
+  | `readIsoBoxes` with `readTrun`                                     | +31 bytes  | +9 bytes   |
+  | `readIsoBoxes` with `readTrun`, `readTfhd`, `readTfdt`, `readMfhd` | +31 bytes  | +8 bytes   |
+  | `writeIsoBox` with `writeTrun`                                     | +56 bytes  | +37 bytes  |
+  | `resolveTrunSamples`                                               | +146 bytes | +38 bytes  |
+  | `readIsoBoxes` with `readStsz`, and `writeIsoBox` with `writeStsz` | 0 bytes    | 0 bytes    |

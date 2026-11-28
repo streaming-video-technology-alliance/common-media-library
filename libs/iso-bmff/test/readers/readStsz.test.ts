@@ -1,4 +1,5 @@
 import { writeWith } from '../util/writeWith.ts'
+import { expectType, type Equal } from '../util/expectType.ts'
 import { readFile } from 'node:fs/promises'
 import { rawBytes } from '../util/rawBytes.ts'
 import {
@@ -124,6 +125,25 @@ describe('readStsz', function () {
 		}
 
 		assert.ok(count > 0)
+	})
+
+	it('should give the count of either form as a number with no other check', function () {
+		const counts = [
+			boxBytes('stsz', [0, 1], [0, 3], [512, 4], [3, 4]),
+			boxBytes('stsz', [0, 1], [0, 3], [0, 4], [2, 4], [10, 4], [20, 4]),
+		].map(bytes => {
+			const [box] = readIsoBoxes(bytes, { readers: { stsz: readStsz } })
+
+			assert.ok(isIsoBoxType('stsz', box))
+
+			const { entrySize, sampleCount } = box
+			const count = entrySize ? entrySize.length : sampleCount
+
+			expectType<Equal<typeof count, number>>(true)
+			return count
+		})
+
+		assert.deepStrictEqual(counts, [3, 2])
 	})
 
 	it('should set sampleCount to undefined when the box has entry sizes', function () {
