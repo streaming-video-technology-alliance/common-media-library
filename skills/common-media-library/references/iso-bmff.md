@@ -332,7 +332,7 @@ A field rename changes the keys of a reader result. The compiler does not report
 | `defaultIsEncrypted` of `tenc` | `defaultIsProtected`, with the pattern in `defaultCryptByteBlock` and `defaultSkipByteBlock` |
 | `isGroupLabel` of `labl` | `(box.flags & 0x1) !== 0` |
 | `reference` and `sap` of a `sidx` reference | The decoded fields, such as `referenceType` and `sapType` |
-| `sampleCount` of `trun` | `samples.length`. The writer writes the length of `samples`. |
+| `sampleCount` of `trun` | `samples.length`. A box with none of the flags 0x000100 to 0x000800 keeps `sampleCount` and has no `samples`. The writer writes the length of `samples`, or `sampleCount`. |
 | `numberOfEntry` of `tfra` | `entries.length` |
 | `subsegmentCount` of `ssix`, `rangesCount` of a subsegment | `subsegments.length`, `ranges.length` |
 | `sampleDependencyTable: number[]` of `sdtp` | A `Uint8Array`, a view of the input. Wrap a list in `new Uint8Array(...)`. |
@@ -528,8 +528,10 @@ if (moof) {
 			if (childType === "tfhd") {
 				console.log(readTfhd(child).trackId);
 			} else if (childType === "trun") {
-				// The position of the trun box, and its samples.
-				console.log(child.start, child.end, readTrun(child).samples.length);
+				// The position of the trun box, and its number of samples.
+				const trun = readTrun(child);
+
+				console.log(child.start, child.end, trun.samples ? trun.samples.length : trun.sampleCount);
 			}
 		}
 	}
@@ -804,7 +806,7 @@ A box with a `size` of 0 extends to the end of the data, so no function reports 
 
 ## Resolving the samples of a `trun` box
 
-The `trun` box omits a sample field that the `tfhd` box or the `trex` box supplies as a default. `resolveTrunSamples` returns one object for each sample with the resolved duration, size, flags, and composition time offset. A field of the `trun` box has priority, then the default of the `tfhd` box, then the default of the `trex` box. `firstSampleFlags` replaces the default flags of the first sample only. A missing composition time offset is 0:
+The `trun` box omits a sample field that the `tfhd` box or the `trex` box supplies as a default. `resolveTrunSamples` returns one object for each sample with the resolved duration, size, flags, and composition time offset. A field of the `trun` box has priority, then the default of the `tfhd` box, then the default of the `trex` box. `firstSampleFlags` replaces the default flags of the first sample only. A missing composition time offset is 0. A `trun` box with none of the flags 0x000100 to 0x000800 has `sampleCount` and no `samples`. For that box, every sample takes the defaults:
 
 ```typescript
 import {
@@ -1219,7 +1221,7 @@ A writer throws a `RangeError` for a value that its field cannot hold. A writer 
 - `fieldSize` of `stz2` is 4, 8, or 16.
 - A list fits its count field. The limits are 65535 references in `sidx`, 65535 subsamples in one `subs` entry, and 255 bytes in `defaultConstantIv` of `tenc`.
 
-A field with a default in the specification, such as `pre_defined`, is optional and writes that default. Two cases throw a `TypeError` of the JavaScript engine: a missing list field, such as `samples` of a `trun` box, and a `bigint` in a fixed-point field.
+A field with a default in the specification, such as `pre_defined`, is optional and writes that default. Two cases throw a `TypeError` of the JavaScript engine: a missing list field, such as `entries` of a `stts` box, and a `bigint` in a fixed-point field.
 
 > [!NOTE]
 > The function writes container boxes automatically, so they do not need a writer function. The `CONTAINERS` constant lists the container box types that the function writes automatically. Each container type also has a named writer, such as `writeMoov` and `writeMoof`. A container writer in the `writers` map is optional and does not change the written bytes.
@@ -2657,9 +2659,13 @@ export type SampleEntry<T extends IsoBoxType = IsoBoxType, V extends IsoInt64 = 
 export type SampleSizeBox = FullBox & {
     type: "stsz";
     sampleSize: number;
-    sampleCount?: number;
-    entrySize?: number[];
-};
+} & ({
+    sampleCount?: undefined;
+    entrySize: number[];
+} | {
+    sampleCount: number;
+    entrySize?: undefined;
+});
 
 // @public
 export type SampleTableBox<V extends IsoInt64 = number> = {
@@ -2902,8 +2908,13 @@ export type TrackRunBox = FullBox & {
     type: "trun";
     dataOffset?: number;
     firstSampleFlags?: number;
+} & ({
+    sampleCount?: undefined;
     samples: TrackRunSample[];
-};
+} | {
+    sampleCount: number;
+    samples?: undefined;
+});
 
 // @public
 export type TrackRunSample = {

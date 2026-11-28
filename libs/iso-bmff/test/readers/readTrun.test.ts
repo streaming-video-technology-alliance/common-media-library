@@ -1,3 +1,4 @@
+import { expectType, type Equal } from '../util/expectType.ts'
 import { assert, describe, findBox, isIsoBoxType, it, readIsoBoxes, readTrun } from '../util/box.ts'
 import { trunBox } from '../util/versionBoxes.ts'
 import { boxBytes, type BoxField } from '../util/wideBoxes.ts'
@@ -6,7 +7,9 @@ describe('readTrun', function () {
 	it('should correctly parse the box from sample data', function () {
 		const box = findBox('mss_moof_tfdt.mp4', 'trun', { readers: { trun: readTrun } })
 
+		assert.ok(box.samples)
 		assert.strictEqual(box.samples.length, 93)
+		assert.strictEqual(box.sampleCount, undefined)
 		assert.strictEqual(box.dataOffset, 856)
 		assert.strictEqual(box.firstSampleFlags, undefined)
 
@@ -19,6 +22,8 @@ describe('readTrun', function () {
 
 	it('should give every sample the four keys in the same order', function () {
 		const box = findBox('mss_moof_tfdt.mp4', 'trun', { readers: { trun: readTrun } })
+
+		assert.ok(box.samples)
 
 		for (const sample of box.samples) {
 			assert.deepStrictEqual(Object.keys(sample), [
@@ -69,6 +74,7 @@ describe('readTrun sample_count', function () {
 		const [box] = readIsoBoxes(fits, { readers: { trun: readTrun } })
 
 		assert.ok(isIsoBoxType('trun', box))
+		assert.strictEqual(box.sampleCount, undefined)
 		assert.deepStrictEqual(box.samples, [
 			{
 				sampleDuration: 100,
@@ -84,12 +90,39 @@ describe('readTrun sample_count', function () {
 		})
 	})
 
-	it('should read a count with no sample record fields', function () {
-		const bytes = boxBytes('trun', [0, 1], [0, 3], [5, 4])
+	it('should return sampleCount and no samples for a box with no sample record fields', function () {
+		// Flags 0x001: data_offset only. Each sample takes its values from the tfhd and trex defaults.
+		const bytes = boxBytes('trun', [0, 1], [0x001, 3], [5, 4], [116, 4])
 		const [box] = readIsoBoxes(bytes, { readers: { trun: readTrun } })
 
 		assert.ok(isIsoBoxType('trun', box))
-		assert.strictEqual(box.samples.length, 5)
+		assert.deepStrictEqual(Object.entries(box), [
+			['type', 'trun'],
+			['version', 0],
+			['flags', 0x001],
+			['dataOffset', 116],
+			['firstSampleFlags', undefined],
+			['sampleCount', 5],
+			['samples', undefined],
+		])
+	})
+
+	it('should read a 16-byte box with a count of 0xffffffff and no sample record fields', function () {
+		const bytes = boxBytes('trun', [0, 1], [0, 3], [0xffffffff, 4])
+		const [box] = readIsoBoxes(bytes, { readers: { trun: readTrun } })
+
+		assert.ok(isIsoBoxType('trun', box))
+		assert.strictEqual(box.sampleCount, 4294967295)
+		assert.strictEqual(box.samples, undefined)
+	})
+
+	it('should give the count as a number with no other check', function () {
+		const box = findBox('mss_moof_tfdt.mp4', 'trun', { readers: { trun: readTrun } })
+		const { samples, sampleCount } = box
+		const count = samples ? samples.length : sampleCount
+
+		expectType<Equal<typeof count, number>>(true)
+		assert.strictEqual(count, 93)
 	})
 })
 
@@ -106,6 +139,7 @@ describe('readTrun versions', function () {
 
 			assert.ok(isIsoBoxType('trun', box))
 			assert.strictEqual(box.version, version)
+			assert.ok(box.samples)
 			assert.strictEqual(box.samples.length, 1)
 			assert.strictEqual(box.samples[0].sampleCompositionTimeOffset, offset)
 		})

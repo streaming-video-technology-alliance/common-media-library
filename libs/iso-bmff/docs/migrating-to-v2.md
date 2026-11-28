@@ -259,7 +259,7 @@ A field rename changes the keys of a reader result. The compiler does not report
 | `defaultIsEncrypted` of `tenc` | `defaultIsProtected`, with the pattern in `defaultCryptByteBlock` and `defaultSkipByteBlock` |
 | `isGroupLabel` of `labl` | `(box.flags & 0x1) !== 0` |
 | `reference` and `sap` of a `sidx` reference | The decoded fields, such as `referenceType` and `sapType` |
-| `sampleCount` of `trun` | `samples.length`. The writer writes the length of `samples`. |
+| `sampleCount` of `trun` | `samples.length`. A box with none of the flags 0x000100 to 0x000800 keeps `sampleCount` and has no `samples`. The writer writes the length of `samples`, or `sampleCount`. |
 | `numberOfEntry` of `tfra` | `entries.length` |
 | `subsegmentCount` of `ssix`, `rangesCount` of a subsegment | `subsegments.length`, `ranges.length` |
 | `sampleDependencyTable: number[]` of `sdtp` | A `Uint8Array`, a view of the input. Wrap a list in `new Uint8Array(...)`. |

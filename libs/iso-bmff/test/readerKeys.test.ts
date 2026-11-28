@@ -56,7 +56,7 @@ const TENC = [
 	'defaultConstantIv',
 ]
 
-const TRUN = [...FULL, 'dataOffset', 'firstSampleFlags', 'samples']
+const TRUN = [...FULL, 'dataOffset', 'firstSampleFlags', 'sampleCount', 'samples']
 
 // Each line: the box type, the body of the box, and the keys of the box type.
 // With a body of zero bytes, the flags and the version exclude every optional field.
@@ -268,11 +268,15 @@ describe('keys of the built-in readers', function () {
 		})
 	}
 
-	it('should return the four keys of a trun sample with no fields', function () {
-		// The flags are 0 and sample_count is 1, so the sample has 0 bytes.
-		const [box] = readIsoBoxes(boxBytes('trun', [0, 4], [1, 4]), createDefaultReaderConfig())
+	it('should return the four keys of a trun sample with one field', function () {
+		// The flags are 0x100 and sample_count is 1, so the sample has only sample_duration.
+		const [box] = readIsoBoxes(
+			boxBytes('trun', [0, 1], [0x100, 3], [1, 4], [5, 4]),
+			createDefaultReaderConfig(),
+		)
 
 		assert.ok(isIsoBoxType('trun', box))
+		assert.ok(box.samples)
 		assert.deepStrictEqual(Object.keys(box.samples[0]).sort(), [
 			'sampleCompositionTimeOffset',
 			'sampleDuration',

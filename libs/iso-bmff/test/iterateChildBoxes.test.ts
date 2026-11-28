@@ -43,7 +43,9 @@ describe('iterateChildBoxes', function () {
 			sizes[type] = child.end - child.start // tfhd, tfdt, and trun with the size of each box
 
 			if (type === 'trun') {
-				samples = readTrun(child).samples.length
+				const trun = readTrun(child)
+
+				samples = trun.samples ? trun.samples.length : trun.sampleCount
 			}
 		}
 		// #endregion example

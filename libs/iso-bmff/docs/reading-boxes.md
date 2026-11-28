@@ -146,8 +146,10 @@ if (moof) {
 			if (childType === "tfhd") {
 				console.log(readTfhd(child).trackId);
 			} else if (childType === "trun") {
-				// The position of the trun box, and its samples.
-				console.log(child.start, child.end, readTrun(child).samples.length);
+				// The position of the trun box, and its number of samples.
+				const trun = readTrun(child);
+
+				console.log(child.start, child.end, trun.samples ? trun.samples.length : trun.sampleCount);
 			}
 		}
 	}
@@ -422,7 +424,7 @@ A box with a `size` of 0 extends to the end of the data, so no function reports 
 
 ## Resolving the samples of a `trun` box
 
-The `trun` box omits a sample field that the `tfhd` box or the `trex` box supplies as a default. `resolveTrunSamples` returns one object for each sample with the resolved duration, size, flags, and composition time offset. A field of the `trun` box has priority, then the default of the `tfhd` box, then the default of the `trex` box. `firstSampleFlags` replaces the default flags of the first sample only. A missing composition time offset is 0:
+The `trun` box omits a sample field that the `tfhd` box or the `trex` box supplies as a default. `resolveTrunSamples` returns one object for each sample with the resolved duration, size, flags, and composition time offset. A field of the `trun` box has priority, then the default of the `tfhd` box, then the default of the `trex` box. `firstSampleFlags` replaces the default flags of the first sample only. A missing composition time offset is 0. A `trun` box with none of the flags 0x000100 to 0x000800 has `sampleCount` and no `samples`. For that box, every sample takes the defaults:
 
 ```typescript
 import {

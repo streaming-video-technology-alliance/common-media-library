@@ -70,6 +70,7 @@ describe('resolveTrunSamples', function () {
 		// #endregion example
 
 		expectType<Equal<typeof duration, number>>(true)
+		assert.ok(trun.samples)
 		assert.strictEqual(samples.length, trun.samples.length)
 		assert.ok(duration > 0)
 		assert.deepStrictEqual(
@@ -152,6 +153,25 @@ describe('resolveTrunSamples', function () {
 		assert.deepStrictEqual(resolveTrunSamples(trun, tfhd, TREX), [
 			{ sampleDuration: 0, sampleSize: 0, sampleFlags: 0, sampleCompositionTimeOffset: 0 },
 			{ sampleDuration: 0, sampleSize: 0, sampleFlags: 0, sampleCompositionTimeOffset: 0 },
+		])
+	})
+
+	it('should create one sample for each sample of sampleCount from the defaults', function () {
+		const trun: TrackRunBox = {
+			type: 'trun',
+			version: 0,
+			flags: 0x005,
+			dataOffset: 100,
+			firstSampleFlags: 0x02000000,
+			sampleCount: 3,
+			samples: undefined,
+		}
+		const sample = { sampleDuration: 500, sampleSize: 2000, sampleCompositionTimeOffset: 0 }
+
+		assert.deepStrictEqual(resolveTrunSamples(trun, TFHD, TREX), [
+			{ ...sample, sampleFlags: 0x02000000 },
+			{ ...sample, sampleFlags: 0x03000000 },
+			{ ...sample, sampleFlags: 0x03000000 },
 		])
 	})
 

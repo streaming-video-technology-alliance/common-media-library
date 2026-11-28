@@ -33,6 +33,9 @@ export type ResolvedTrackRunSample = {
  *
  * The `trex` box is the one of the track of the fragment: `tfhd.trackId === trex.trackId`. The function does not check the track.
  *
+ * The function creates one object for each sample, also for a box with `sampleCount` and no `samples`.
+ * The size of that box sets no limit on `sampleCount`. For data from the network, check `sampleCount` before the call.
+ *
  * @param trun - The `trun` box.
  * @param tfhd - The `tfhd` box of the same `traf` box, or `null`.
  * @param trex - The `trex` box of the track, from the `moov` box.
@@ -56,6 +59,9 @@ export function resolveTrunSamples(
  * A sample field of the `trun` box has priority. A missing field takes the default of the `tfhd` box.
  * A field with no value in a box is `undefined`. A missing composition time offset is 0.
  *
+ * The function creates one object for each sample, also for a box with `sampleCount` and no `samples`.
+ * The size of that box sets no limit on `sampleCount`. For data from the network, check `sampleCount` before the call.
+ *
  * @param trun - The `trun` box.
  * @param tfhd - The `tfhd` box of the same `traf` box. The parameter is optional and accepts `null`.
  * @param trex - The `trex` box of the track. The parameter is optional and accepts `null`.
@@ -77,16 +83,29 @@ export function resolveTrunSamples(
 	const size = tfhd?.defaultSampleSize ?? trex?.defaultSampleSize
 	const flags = tfhd?.defaultSampleFlags ?? trex?.defaultSampleFlags
 	const result: ResolvedTrackRunSample[] = []
+	const { samples, sampleCount } = trun
 	let first = trun.firstSampleFlags
 
-	for (const sample of trun.samples) {
-		result.push({
-			sampleDuration: sample.sampleDuration ?? duration,
-			sampleSize: sample.sampleSize ?? size,
-			sampleFlags: sample.sampleFlags ?? first ?? flags,
-			sampleCompositionTimeOffset: sample.sampleCompositionTimeOffset ?? 0,
-		})
-		first = undefined
+	if (samples) {
+		for (const sample of samples) {
+			result.push({
+				sampleDuration: sample.sampleDuration ?? duration,
+				sampleSize: sample.sampleSize ?? size,
+				sampleFlags: sample.sampleFlags ?? first ?? flags,
+				sampleCompositionTimeOffset: sample.sampleCompositionTimeOffset ?? 0,
+			})
+			first = undefined
+		}
+	} else {
+		for (let i = 0; i < sampleCount; i++) {
+			result.push({
+				sampleDuration: duration,
+				sampleSize: size,
+				sampleFlags: first ?? flags,
+				sampleCompositionTimeOffset: 0,
+			})
+			first = undefined
+		}
 	}
 
 	return result

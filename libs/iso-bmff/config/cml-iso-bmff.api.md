@@ -1058,9 +1058,13 @@ export type SampleEntry<T extends IsoBoxType = IsoBoxType, V extends IsoInt64 = 
 export type SampleSizeBox = FullBox & {
     type: "stsz";
     sampleSize: number;
-    sampleCount?: number;
-    entrySize?: number[];
-};
+} & ({
+    sampleCount?: undefined;
+    entrySize: number[];
+} | {
+    sampleCount: number;
+    entrySize?: undefined;
+});
 
 // @public
 export type SampleTableBox<V extends IsoInt64 = number> = {
@@ -1303,8 +1307,13 @@ export type TrackRunBox = FullBox & {
     type: "trun";
     dataOffset?: number;
     firstSampleFlags?: number;
+} & ({
+    sampleCount?: undefined;
     samples: TrackRunSample[];
-};
+} | {
+    sampleCount: number;
+    samples?: undefined;
+});
 
 // @public
 export type TrackRunSample = {

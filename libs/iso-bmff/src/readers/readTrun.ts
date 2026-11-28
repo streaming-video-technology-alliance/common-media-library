@@ -12,9 +12,10 @@ import { readInt32 } from '../cursor/readInt32.ts'
  *
  * ISO/IEC 14496-12:2015 - 8.8.8
  *
- * The reader creates one object for each sample of `sample_count`.
+ * If the box sets at least one of the flags 0x000100 to 0x000800, the reader creates one object for each sample of `sample_count`.
  * Each object has the four sample fields in the same order. A field that the flags exclude is `undefined`.
- * If the box sets none of the flags 0x100 to 0x800, the objects use no bytes of the box, and the reader sets no limit on the count.
+ * If the box sets none of these flags, the sample records have 0 bytes.
+ * The reader then returns `sample_count` as `sampleCount` and creates no sample objects.
  *
  * @param cursor - The read cursor at the first byte after the box header
  *
@@ -37,22 +38,26 @@ export function readTrun(cursor: IsoBoxReadCursor<IsoInt64>): TrackRunBox {
 	const readOffset = version === 0 ? readUint32 : readInt32
 	const recordSize =
 		(hasDuration ? 4 : 0) + (hasSize ? 4 : 0) + (hasFlags ? 4 : 0) + (hasOffset ? 4 : 0)
-	const left = cursor.end - cursor.pos
+	let samples: TrackRunSample[] | undefined
 
-	if (sampleCount * recordSize > left) {
-		throw new RangeError(
-			`readTrun: sample_count must be at most ${Math.floor(left / recordSize)} for the ${left} bytes of sample records in the box, received ${sampleCount}`,
-		)
-	}
+	if (recordSize) {
+		const left = cursor.end - cursor.pos
 
-	const samples: TrackRunSample[] = new Array<TrackRunSample>(sampleCount)
+		if (sampleCount * recordSize > left) {
+			throw new RangeError(
+				`readTrun: sample_count must be at most ${Math.floor(left / recordSize)} for the ${left} bytes of sample records in the box, received ${sampleCount}`,
+			)
+		}
 
-	for (let i = 0; i < sampleCount; i++) {
-		samples[i] = {
-			sampleDuration: hasDuration ? readUint32(cursor) : undefined,
-			sampleSize: hasSize ? readUint32(cursor) : undefined,
-			sampleFlags: hasFlags ? readUint32(cursor) : undefined,
-			sampleCompositionTimeOffset: hasOffset ? readOffset(cursor) : undefined,
+		samples = new Array<TrackRunSample>(sampleCount)
+
+		for (let i = 0; i < sampleCount; i++) {
+			samples[i] = {
+				sampleDuration: hasDuration ? readUint32(cursor) : undefined,
+				sampleSize: hasSize ? readUint32(cursor) : undefined,
+				sampleFlags: hasFlags ? readUint32(cursor) : undefined,
+				sampleCompositionTimeOffset: hasOffset ? readOffset(cursor) : undefined,
+			}
 		}
 	}
 
@@ -62,6 +67,7 @@ export function readTrun(cursor: IsoBoxReadCursor<IsoInt64>): TrackRunBox {
 		flags,
 		dataOffset,
 		firstSampleFlags,
+		sampleCount: samples ? undefined : sampleCount,
 		samples,
-	}
+	} as TrackRunBox
 }
