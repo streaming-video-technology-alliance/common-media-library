@@ -60,6 +60,8 @@ and this project adheres to
 - `resolveTrunSamples` returns the duration, the size, the flags, and the composition time offset of each sample of a `trun` box. A missing field takes the default of the `tfhd` box, then of the `trex` box ([#767](https://github.com/streaming-video-technology-alliance/common-media-library/pull/767)).
 - `TrackRunSampleDefaults` is the type of the sample defaults for `resolveTrunSamples`. The `tfhd` and `trex` parameters accept a box or an object with only those defaults ([#769](https://github.com/streaming-video-technology-alliance/common-media-library/pull/769)).
 - `readTrunTotals` reads the number of samples of a `trun` box and the sum of the sample durations, with no object for each sample. Use the function for the number of samples and the duration of a track fragment. The result type is `TrackRunTotals` ([#772](https://github.com/streaming-video-technology-alliance/common-media-library/pull/772)).
+- The guide [Reading boxes](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md) has the new section "Checking the exact layout of a box". The section shows three checks for a validator. The checks reject bytes after the last field of a box, a list of boxes that does not end at its parent, and a header with `size` 0 or `largesize`.
+- The documentation of `readTfhd`, `readTfdt`, `readTrun`, and `readTrunTotals` now states the position of the cursor after the read: the first byte after the last field of the box. New tests cover that position for each combination of the flags.
 
 ### Changed
 

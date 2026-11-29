@@ -783,6 +783,55 @@ The same rule applies to the child boxes of a container and of a sample entry. S
 
 A writer builds a container or a sample entry from the child boxes of the box object. A write therefore omits those bytes. The written box is shorter than the source box by those bytes. If the `moov` box precedes the `mdat` box, the chunk offsets of the written file then address other bytes. The `mfraSize` field of an `mfro` box has the same limit. See [Writing a changed `mfra` box](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/writing-boxes.md#writing-a-changed-mfra-box).
 
+## Checking the exact layout of a box
+
+The readers and the cursor functions apply few checks to a box. A reader does not check that a box ends after its last field. A reader also does not reject a version or a flag that the specification does not define. The cursor functions accept a `size` of 0 and a `largesize` field. A validator can apply stricter rules with the positions of the cursor. The checks need no other function:
+
+```typescript
+import { iterateChildBoxes, readTfdt, readTfhd, seekIsoBox } from "@svta/cml-iso-bmff";
+
+const traf = seekIsoBox(buffer, ["moof", "traf"]);
+
+if (traf) {
+	let valid = true;
+	let end = traf.pos;
+
+	for (const [type, child] of iterateChildBoxes(traf)) {
+		end = child.end;
+
+		// The size field is the size of the box. The test fails for a size of 0 and for a largesize field.
+		if (child.view.getUint32(child.start) !== child.end - child.start) {
+			valid = false;
+		}
+
+		if (type === "tfhd") {
+			const tfhd = readTfhd(child);
+
+			// The position test fails for a box with bytes after its last field.
+			valid = valid && tfhd.version === 0 && child.pos === child.end;
+		} else if (type === "tfdt") {
+			const tfdt = readTfdt(child);
+
+			valid = valid && tfdt.version <= 1 && tfdt.flags === 0 && child.pos === child.end;
+		}
+	}
+
+	// The test fails for a truncated box and for bytes after the last box.
+	valid = valid && end === traf.end;
+	console.log(valid);
+}
+```
+
+The example has three checks of positions:
+
+- **The box ends after its last field.** `readTfhd`, `readTfdt`, `readTrun`, and `readTrunTotals` move the cursor to the first byte after the last field of the box. Compare `pos` with `end` after the reader. The package states that position for these four functions. For another reader, test the position in your code first.
+- **The list of boxes ends at the end of its parent.** `iterateChildBoxes` stops before a truncated box. The `end` of the last cursor is then before the `end` of the parent. A `uuid` box with fewer than 24 bytes is a truncated box. A loop with `nextIsoBox` gives the same check with no cursor for each box. After that loop, compare `pos` with `end` of the cursor that the loop moved.
+- **The header has the 32-bit size.** For that header, the first 4 bytes of the box are its size. For a `size` of 0, those bytes are 0. For a `largesize` field, they are 1.
+
+A box object has `version` and `flags`, so your code compares them with the values that it accepts. `readTfdt` reads every version other than 1 as a value of 32 bits. Check the version before you use the time. To reject a flag that your code does not know, compare `flags` with a mask of the known flags. A later edition of the specification can define a new flag, and the mask then rejects a valid box.
+
+A reader throws a `RangeError` for a box that is too short for its fields. Call the readers inside a `try` block, as for `readIsoBoxes`.
+
 ## Resolving the samples of a `trun` box
 
 The `trun` box omits a sample field that the `tfhd` box or the `trex` box supplies as a default. `resolveTrunSamples` returns one object for each sample with the resolved duration, size, flags, and composition time offset. A field of the `trun` box has priority, then the default of the `tfhd` box, then the default of the `trex` box. `firstSampleFlags` replaces the default flags of the first sample only. A missing composition time offset is 0. A `trun` box with none of the flags 0x000100 to 0x000800 has `sampleCount` and no `samples`. For that box, every sample takes the defaults:

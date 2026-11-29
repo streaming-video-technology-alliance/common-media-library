@@ -12,6 +12,9 @@ import { readWideUint } from '../cursor/readWideUint.ts'
  * The 64-bit integer fields of the result have the type that the `int64` function of the cursor returns.
  * With no option, they are numbers.
  *
+ * The reader moves the cursor to the first byte after the last field of the box.
+ * If the cursor is then before `cursor.end`, the box has bytes after its fields.
+ *
  * @param cursor - The read cursor at the first byte after the box header
  *
  * @returns A parsed `TrackFragmentHeaderBox`

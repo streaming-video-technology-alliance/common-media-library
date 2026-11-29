@@ -17,6 +17,9 @@ import { readInt32 } from '../cursor/readInt32.ts'
  * If the box sets none of these flags, the sample records have 0 bytes.
  * The reader then returns `sample_count` as `sampleCount` and creates no sample objects.
  *
+ * The reader moves the cursor to the first byte after the last field of the box.
+ * If the cursor is then before `cursor.end`, the box has bytes after its fields.
+ *
  * @param cursor - The read cursor at the first byte after the box header
  *
  * @returns A parsed `TrackRunBox`
