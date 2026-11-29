@@ -461,6 +461,33 @@ if (trun) {
 }
 ```
 
+### Reading the totals of a `trun` box
+
+A player often needs the number of samples and the duration of a fragment, and no field of one sample. `readTrunTotals` reads the header fields of a `trun` box and the sum of the sample durations and the sample sizes. The function creates no object for each sample. Find each `trun` box with `seekIsoBoxes`, then pass the cursor to the function:
+
+```typescript
+import { readTfhd, readTrunTotals, seekIsoBox, seekIsoBoxes } from "@svta/cml-iso-bmff";
+
+const traf = seekIsoBox(buffer, ["moof", "traf"]);
+
+if (traf) {
+	const tfhd = seekIsoBox(traf, ["tfhd"]);
+	const defaultDuration = tfhd ? readTfhd(tfhd).defaultSampleDuration : undefined;
+	let duration = 0;
+
+	for (const cursor of seekIsoBoxes(traf, ["trun"])) {
+		const totals = readTrunTotals(cursor);
+
+		// A box with no sample durations takes the default for each sample.
+		duration += totals.totalSampleDuration ?? totals.sampleCount * (defaultDuration ?? 0);
+	}
+
+	console.log(duration);
+}
+```
+
+A total has the values of the sample records only. `totalSampleDuration` is `undefined` for a box with no flag 0x000100, and `totalSampleSize` is `undefined` for a box with no flag 0x000200. Your code then applies the default of the `tfhd` box or the `trex` box. The result is not a box object, so the function is not a reader of the `readers` map. To read a field of one sample, use `readTrun` and `resolveTrunSamples`.
+
 ## Reading 64-bit fields
 
 The built-in readers return every integer field as a `number`. A `number` holds integers up to 2^53 - 1 exactly. A 64-bit field can exceed that limit, and the reader then returns a rounded value. One example is `baseMediaDecodeTime` in a version 1 `tfdt` box with a 10 MHz timescale and a wall-clock origin.

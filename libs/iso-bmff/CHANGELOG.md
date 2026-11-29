@@ -59,6 +59,7 @@ and this project adheres to
 - A cursor from `seekIsoBox` or `seekIsoBoxes` keeps the nesting depth of its input. A custom reader that calls `readChildBoxes` with that cursor gets the `RangeError` of the limit of 128 levels ([#771](https://github.com/streaming-video-technology-alliance/common-media-library/pull/771)).
 - `resolveTrunSamples` returns the duration, the size, the flags, and the composition time offset of each sample of a `trun` box. A missing field takes the default of the `tfhd` box, then of the `trex` box ([#767](https://github.com/streaming-video-technology-alliance/common-media-library/pull/767)).
 - `TrackRunSampleDefaults` is the type of the sample defaults for `resolveTrunSamples`. The `tfhd` and `trex` parameters accept a box or an object with only those defaults ([#769](https://github.com/streaming-video-technology-alliance/common-media-library/pull/769)).
+- `readTrunTotals` reads the header fields of a `trun` box and the sum of the sample durations and the sample sizes, with no object for each sample. Use the function for the number of samples and the duration of a fragment. The result type is `TrackRunTotals`.
 
 ### Changed
 

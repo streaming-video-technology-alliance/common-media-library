@@ -8,7 +8,7 @@ Documentation: [cml.svta.org/packages/iso-bmff](https://cml.svta.org/packages/is
 ## When to use
 
 - Read the boxes of an init or media segment, with the content or the position of each box: `readIsoBoxes`, `findIsoBox`, `filterIsoBoxes`, `traverseIsoBoxes`, `iterateChildBoxes`
-- Read the track timescale, the sample entry type (such as `avc1`), or the duration and size of each sample from moov and moof: `readMdhd`, `readStsd`, `readTrex`, `readTfhd`, `readTrun`, `resolveTrunSamples`
+- Read the track timescale, the sample entry type (such as `avc1`), or the duration and size of each sample from moov and moof: `readMdhd`, `readStsd`, `readTrex`, `readTfhd`, `readTrun`, `resolveTrunSamples`, `readTrunTotals`
 - Read the base media decode time, the segment index, or event messages, from one box or from every box at a path: `seekIsoBox`, `seekIsoBoxes`, `readTfdt`, `readSidx`, `readEmsg`
 - Read a 64-bit field, such as a tfdt time at a 10 MHz timescale, exactly or with an overflow report: `readInt64AsBigInt`, `createInt64OverflowReader`
 - Read pssh and encryption boxes: `readPssh`, `readTenc`, `readSchm`
@@ -844,6 +844,33 @@ if (trun) {
 	console.log(duration);
 }
 ```
+
+### Reading the totals of a `trun` box
+
+A player often needs the number of samples and the duration of a fragment, and no field of one sample. `readTrunTotals` reads the header fields of a `trun` box and the sum of the sample durations and the sample sizes. The function creates no object for each sample. Find each `trun` box with `seekIsoBoxes`, then pass the cursor to the function:
+
+```typescript
+import { readTfhd, readTrunTotals, seekIsoBox, seekIsoBoxes } from "@svta/cml-iso-bmff";
+
+const traf = seekIsoBox(buffer, ["moof", "traf"]);
+
+if (traf) {
+	const tfhd = seekIsoBox(traf, ["tfhd"]);
+	const defaultDuration = tfhd ? readTfhd(tfhd).defaultSampleDuration : undefined;
+	let duration = 0;
+
+	for (const cursor of seekIsoBoxes(traf, ["trun"])) {
+		const totals = readTrunTotals(cursor);
+
+		// A box with no sample durations takes the default for each sample.
+		duration += totals.totalSampleDuration ?? totals.sampleCount * (defaultDuration ?? 0);
+	}
+
+	console.log(duration);
+}
+```
+
+A total has the values of the sample records only. `totalSampleDuration` is `undefined` for a box with no flag 0x000100, and `totalSampleSize` is `undefined` for a box with no flag 0x000200. Your code then applies the default of the `tfhd` box or the `trex` box. The result is not a box object, so the function is not a reader of the `readers` map. To read a field of one sample, use `readTrun` and `resolveTrunSamples`.
 
 ## Reading 64-bit fields
 
@@ -2557,6 +2584,9 @@ export function readTrgr<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): Track
 export function readTrun(cursor: IsoBoxReadCursor<IsoInt64>): TrackRunBox;
 
 // @public
+export function readTrunTotals(cursor: IsoBoxReadCursor<IsoInt64>): TrackRunTotals;
+
+// @public
 export function readUdta<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): UserDataBox<V>;
 
 // @public
@@ -2931,6 +2961,17 @@ export type TrackRunSampleDefaults = {
     readonly defaultSampleDuration?: number;
     readonly defaultSampleSize?: number;
     readonly defaultSampleFlags?: number;
+};
+
+// @public
+export type TrackRunTotals = {
+    version: number;
+    flags: number;
+    sampleCount: number;
+    dataOffset: number | undefined;
+    firstSampleFlags: number | undefined;
+    totalSampleDuration: number | undefined;
+    totalSampleSize: number | undefined;
 };
 
 // @public
