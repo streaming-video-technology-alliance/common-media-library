@@ -36,7 +36,7 @@ function readAuxPayload(rawPayload: Uint8Array): AuxPayload {
 function extractMerkleAuxBoxes(segmentBytes: Uint8Array): Uint8Array[] {
 	const payloads: Uint8Array[] = []
 
-	for (const box of readIsoBoxes(segmentBytes, C2PA_UUID_READ_CONFIG) as unknown[]) {
+	for (const box of readIsoBoxes(segmentBytes, C2PA_UUID_READ_CONFIG)) {
 		if (!isC2paUuidBox(box) || box.userType !== JUMBF_USER_TYPE) continue
 
 		const payload = readAuxPayload(box.data)
