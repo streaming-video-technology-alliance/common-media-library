@@ -26,10 +26,8 @@ import { checkUint } from '../cursor/checkUint.ts'
 export function writeTenc(cursor: IsoBoxWriteCursor, box: TrackEncryptionBox): void {
 	const { version, defaultConstantIv } = box
 
-	if (defaultConstantIv && defaultConstantIv.length > 0xff) {
-		throw new RangeError(
-			`The tenc box has a constant IV of ${defaultConstantIv.length} bytes, and the limit is 255`,
-		)
+	if (defaultConstantIv) {
+		checkUint('tenc defaultConstantIv.length', defaultConstantIv.length, 0xff)
 	}
 
 	const start = beginIsoFullBox(cursor, 'tenc', version, box.flags)

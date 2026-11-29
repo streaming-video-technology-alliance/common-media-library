@@ -28,9 +28,7 @@ export function writeSidx(cursor: IsoBoxWriteCursor, box: SegmentIndexBox<IsoInt
 	const { references } = box
 	const size = box.version === 0 ? 4 : 8
 
-	if (references.length > 0xffff) {
-		throw new RangeError(`The sidx box has ${references.length} references, and the limit is 65535`)
-	}
+	checkUint('sidx references.length', references.length, 0xffff)
 
 	const start = beginIsoFullBox(cursor, 'sidx', box.version, box.flags)
 

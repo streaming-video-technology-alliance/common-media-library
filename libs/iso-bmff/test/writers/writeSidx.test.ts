@@ -190,7 +190,10 @@ describe('writeSidx', function () {
 					firstOffset: 0,
 					references: Array.from({ length: 65536 }, () => reference),
 				}),
-			{ name: 'RangeError', message: 'The sidx box has 65536 references, and the limit is 65535' },
+			{
+				name: 'RangeError',
+				message: 'sidx references.length must be an integer from 0 to 65535, received 65536',
+			},
 		)
 	})
 })

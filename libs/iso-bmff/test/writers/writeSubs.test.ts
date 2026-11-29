@@ -68,7 +68,7 @@ describe('writeSubs', function () {
 				}),
 			{
 				name: 'RangeError',
-				message: 'The subs box has 65536 subsamples in one entry, and the limit is 65535',
+				message: 'subs subsamples.length must be an integer from 0 to 65535, received 65536',
 			},
 		)
 	})

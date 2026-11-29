@@ -213,7 +213,7 @@ describe('writeTenc', function () {
 	it('should throw a RangeError for a constant IV above 255 bytes', function () {
 		assert.throws(() => write(tenc({ defaultConstantIv: new Uint8Array(256) })), {
 			name: 'RangeError',
-			message: 'The tenc box has a constant IV of 256 bytes, and the limit is 255',
+			message: 'tenc defaultConstantIv.length must be an integer from 0 to 255, received 256',
 		})
 	})
 
