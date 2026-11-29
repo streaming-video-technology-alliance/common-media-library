@@ -55,6 +55,7 @@ and this project adheres to
 - `writeTenc` now writes `defaultCryptByteBlock` and `defaultSkipByteBlock` to a `tenc` box of version 1 or above. With no pattern field, the writer throws a `RangeError` ([#648](https://github.com/streaming-video-technology-alliance/common-media-library/issues/648)).
 - `iterateChildBoxes` yields the type and a new read cursor for each box from the position of a cursor to its end. The function parses no content and does not move the input cursor ([#767](https://github.com/streaming-video-technology-alliance/common-media-library/pull/767)).
 - `resolveTrunSamples` returns the duration, the size, the flags, and the composition time offset of each sample of a `trun` box. A missing field takes the default of the `tfhd` box, then of the `trex` box ([#767](https://github.com/streaming-video-technology-alliance/common-media-library/pull/767)).
+- `TrackRunSampleDefaults` is the type of the sample defaults for `resolveTrunSamples`. The `tfhd` and `trex` parameters accept a box or an object with only those defaults ([#769](https://github.com/streaming-video-technology-alliance/common-media-library/pull/769)).
 
 ### Changed
 

@@ -1003,10 +1003,18 @@ export type ResolvedTrackRunSample = {
 };
 
 // @public
-export function resolveTrunSamples(trun: TrackRunBox, tfhd: TrackFragmentHeaderBox<IsoInt64> | null | undefined, trex: TrackExtendsBox): Required<ResolvedTrackRunSample>[];
+export function resolveTrunSamples(trun: TrackRunBox, tfhd: (TrackRunSampleDefaults & {
+    readonly type?: "tfhd";
+}) | null | undefined, trex: Required<TrackRunSampleDefaults> & {
+    readonly type?: "trex";
+}): Required<ResolvedTrackRunSample>[];
 
 // @public
-export function resolveTrunSamples(trun: TrackRunBox, tfhd?: TrackFragmentHeaderBox<IsoInt64> | null, trex?: TrackExtendsBox | null): ResolvedTrackRunSample[];
+export function resolveTrunSamples(trun: TrackRunBox, tfhd?: (TrackRunSampleDefaults & {
+    readonly type?: "tfhd";
+}) | null, trex?: (TrackRunSampleDefaults & {
+    readonly type?: "trex";
+}) | null): ResolvedTrackRunSample[];
 
 // @public
 export type RestrictedSchemeInfoBox<V extends IsoInt64 = number> = {
@@ -1300,6 +1308,13 @@ export type TrackRunSample = {
     sampleSize?: number;
     sampleFlags?: number;
     sampleCompositionTimeOffset?: number;
+};
+
+// @public
+export type TrackRunSampleDefaults = {
+    readonly defaultSampleDuration?: number;
+    readonly defaultSampleSize?: number;
+    readonly defaultSampleFlags?: number;
 };
 
 // @public

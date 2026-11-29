@@ -396,6 +396,36 @@ if (trun && trex) {
 
 The `trex` box is the one of the track of the fragment, with `tfhd.trackId === trex.trackId`. The function does not check the track. With a `trex` box, every field of the result is a number. With no `trex` box, a field is `undefined` when no box has a value for it.
 
+The function reads only `defaultSampleDuration`, `defaultSampleSize`, and `defaultSampleFlags` of the two boxes. Each parameter also accepts an object with only those fields. The type of such an object is `TrackRunSampleDefaults`. For a number in every field of the result, the `trex` object needs all three fields. Use such an object for defaults that your code stores without the boxes:
+
+```typescript
+import {
+	findIsoBox,
+	isIsoBoxType,
+	readIsoBoxes,
+	readTfhd,
+	readTrun,
+	resolveTrunSamples,
+	type TrackRunSampleDefaults,
+} from "@svta/cml-iso-bmff";
+
+const trackDefaults: Required<TrackRunSampleDefaults> = {
+	defaultSampleDuration: 3000,
+	defaultSampleSize: 0,
+	defaultSampleFlags: 0x01010000,
+};
+
+const segment = readIsoBoxes(buffer, { readers: { tfhd: readTfhd, trun: readTrun } });
+const tfhd = findIsoBox(segment, (box) => isIsoBoxType("tfhd", box));
+const trun = findIsoBox(segment, (box) => isIsoBoxType("trun", box));
+
+if (trun) {
+	const samples = resolveTrunSamples(trun, tfhd, trackDefaults);
+	const duration = samples.reduce((sum, sample) => sum + sample.sampleDuration, 0);
+	console.log(duration);
+}
+```
+
 ## Reading 64-bit fields
 
 The built-in readers return every integer field as a `number`. A `number` holds integers up to 2^53 - 1 exactly. A 64-bit field can exceed that limit, and the reader then returns a rounded value. One example is `baseMediaDecodeTime` in a version 1 `tfdt` box with a 10 MHz timescale and a wall-clock origin.
