@@ -640,7 +640,7 @@ The cursor follows these rules:
 - Do not declare `uuid` in `IsoCustomBoxMap`. Declare the box types of `uuid` in `IsoCustomUuidBoxMap`.
 - A reader under a key returns the box type of that key. The reader can add fields. A reader with another result type is a compile error.
 
-An error of a reader reaches the caller of `readIsoBoxes`. If the error is a `RangeError`, the error has the `box` field of `IsoBoxReadError` with the position of the box. See [Incomplete boxes](#incomplete-boxes).
+An error of a reader reaches the caller of `readIsoBoxes`. See [Incomplete boxes](#incomplete-boxes).
 
 `readIsoBoxes` finds a reader by the exact type and by the trimmed type. A reader under the key `url` reads the `"url "` box. The box type has a trailing space.
 
@@ -740,69 +740,11 @@ The position has two limits:
 
 A box with a reader in the configuration and a body shorter than its fields is not an incomplete box. `readIsoBoxes` then throws a `RangeError` and returns no boxes. A box that is deeper than 128 levels also throws a `RangeError`. If the data comes from the network, call `readIsoBoxes` inside a `try` block.
 
-The error has the position of the box. When a `RangeError` occurs during the read of a box, `readChildBoxes` adds the `box` field to that error and throws the same error. The field has the box type, the first byte of the box header, and the position of the cursor. The error keeps its class and its message. `isIsoBoxReadError` narrows a caught value to `IsoBoxReadError`:
-
-```typescript
-import { isIsoBoxReadError, readIsoBoxes, readTfdt } from "@svta/cml-iso-bmff";
-
-try {
-	readIsoBoxes(buffer, { readers: { tfdt: readTfdt } });
-} catch (error) {
-	if (!isIsoBoxReadError(error)) {
-		throw error;
-	}
-
-	console.warn(`The read of the ${error.box.type} box at byte ${error.box.start} failed: ${error.message}`);
-}
-```
-
-The field names the innermost box, and it does not state the cause. The error of the 128-level limit has the field too. A custom reader that throws a `RangeError` must throw a new error for each failure, because an error that has the field keeps it. `readChildBoxes` adds no field to an error of another class, such as a `TypeError` of a custom reader.
-
 The size of a box includes its header. The header has 8 bytes, or 16 bytes when `size` is 1 and a `largesize` field follows (ISO/IEC 14496-12, clause 4.2). The header of a `uuid` box has 16 more bytes for the `usertype` field. A `size` of 0 is valid and means that the box extends to the end of the data.
 
 The same rule applies to the child boxes of a container and of a sample entry. Some QuickTime files have 4 zero bytes after the last child box of a `udta` box. Other QuickTime files have those bytes at the end of an `avc1` or `hvc1` sample entry. A box header has at least 8 bytes, so the reader stops before those bytes. The box object has the child boxes and no field for those bytes.
 
 A writer builds a container or a sample entry from the child boxes of the box object. A write therefore omits those bytes. The written box is shorter than the source box by those bytes. If the `moov` box precedes the `mdat` box, the chunk offsets of the written file then address other bytes. The `mfraSize` field of an `mfro` box has the same limit. See [Writing a changed `mfra` box](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/writing-boxes.md#writing-a-changed-mfra-box).
-
-### Reading a box that the data truncates
-
-The read functions stop before a box that passes the end of the data. A player that reads a live segment can hold the start of a `moof` box whose size passes the available bytes. `readIsoBoxSize` returns 0 for that box. `readIsoBoxDeclaredSize` returns the size that the header declares, and does not compare the size with the remaining bytes. To read the complete child boxes of that box, read with a cursor that ends at the available bytes:
-
-```typescript
-import {
-	readChildBoxes,
-	readIsoBoxDeclaredSize,
-	readIsoBoxHeaderSize,
-	readIsoBoxSize,
-	readTfdt,
-	type IsoBoxReadCursor,
-} from "@svta/cml-iso-bmff";
-
-const view = new DataView(buffer);
-const end = view.byteLength;
-
-if (!readIsoBoxSize(view, 0, end) && readIsoBoxDeclaredSize(view, 0, end) > end) {
-	// The box passes the end of the data. Read its complete child boxes.
-	const moof: IsoBoxReadCursor = {
-		view,
-		start: 0,
-		pos: readIsoBoxHeaderSize(view, 0),
-		end,
-		readers: { tfdt: readTfdt },
-	};
-	console.log(readChildBoxes(moof));
-}
-```
-
-When `readIsoBoxSize` returns 0 for a box at `at`, the result of `readIsoBoxDeclaredSize` gives the reason:
-
-| Result of `readIsoBoxDeclaredSize` | Meaning |
-|---|---|
-| 0 | The header is incomplete. More data can complete the header. |
-| Above `end - at` | The data ends inside the box. |
-| Any other value | The size is invalid. More data does not change the result. |
-
-A box with a `size` of 0 extends to the end of the data, so no function reports that box as truncated. `readIsoBoxHeaderSize` returns the size of the header without the `usertype` of a `uuid` box. The result equals `pos - start` of a read cursor for the box.
 
 ## Resolving the samples of a `trun` box
 
@@ -1843,9 +1785,6 @@ export function isContainer<T extends {
 }>;
 
 // @public
-export function isIsoBoxReadError(error: unknown): error is IsoBoxReadError;
-
-// @public
 export function isIsoBoxType<T extends keyof IsoBoxMap, V extends IsoInt64 = number>(type: T, box: IsoBox<V> | {
     type: string;
 } | null | undefined): box is IsoBoxMap<V>[T];
@@ -1932,18 +1871,6 @@ export type IsoBoxReaderMap<V extends IsoInt64 = number> = { [K in Exclude<keyof
     uuid?: {
         r(cursor: IsoBoxReadCursor<V>, type: "uuid"): IsoUuidBox | undefined;
     }["r"];
-};
-
-// @public
-export type IsoBoxReadError = RangeError & {
-    readonly box: IsoBoxReadErrorBox;
-};
-
-// @public
-export type IsoBoxReadErrorBox = {
-    readonly type: IsoBoxType;
-    readonly start: number;
-    readonly pos: number;
 };
 
 // @public
@@ -2380,13 +2307,7 @@ export function readInt64AsBigInt(cursor: IsoBoxReadCursor<IsoInt64>, size: 4 | 
 export function readInt8(cursor: IsoBoxReadCursor<IsoInt64>): number;
 
 // @public
-export function readIsoBoxDeclaredSize(view: DataView, at: number, end: number): number;
-
-// @public
 export function readIsoBoxes<V extends IsoInt64 = number>(raw: IsoBoxData, config?: IsoBoxReadConfig<V>): ParsedIsoBox<V>[];
-
-// @public
-export function readIsoBoxHeaderSize(view: DataView, at: number): number;
 
 // @public
 export function readIsoBoxSize(view: DataView, at: number, end: number, ignoreUserType?: boolean): number;

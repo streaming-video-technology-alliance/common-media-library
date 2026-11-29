@@ -242,9 +242,6 @@ export function isContainer<T extends {
 }>;
 
 // @public
-export function isIsoBoxReadError(error: unknown): error is IsoBoxReadError;
-
-// @public
 export function isIsoBoxType<T extends keyof IsoBoxMap, V extends IsoInt64 = number>(type: T, box: IsoBox<V> | {
     type: string;
 } | null | undefined): box is IsoBoxMap<V>[T];
@@ -331,18 +328,6 @@ export type IsoBoxReaderMap<V extends IsoInt64 = number> = { [K in Exclude<keyof
     uuid?: {
         r(cursor: IsoBoxReadCursor<V>, type: "uuid"): IsoUuidBox | undefined;
     }["r"];
-};
-
-// @public
-export type IsoBoxReadError = RangeError & {
-    readonly box: IsoBoxReadErrorBox;
-};
-
-// @public
-export type IsoBoxReadErrorBox = {
-    readonly type: IsoBoxType;
-    readonly start: number;
-    readonly pos: number;
 };
 
 // @public
@@ -779,13 +764,7 @@ export function readInt64AsBigInt(cursor: IsoBoxReadCursor<IsoInt64>, size: 4 | 
 export function readInt8(cursor: IsoBoxReadCursor<IsoInt64>): number;
 
 // @public
-export function readIsoBoxDeclaredSize(view: DataView, at: number, end: number): number;
-
-// @public
 export function readIsoBoxes<V extends IsoInt64 = number>(raw: IsoBoxData, config?: IsoBoxReadConfig<V>): ParsedIsoBox<V>[];
-
-// @public
-export function readIsoBoxHeaderSize(view: DataView, at: number): number;
 
 // @public
 export function readIsoBoxSize(view: DataView, at: number, end: number, ignoreUserType?: boolean): number;
