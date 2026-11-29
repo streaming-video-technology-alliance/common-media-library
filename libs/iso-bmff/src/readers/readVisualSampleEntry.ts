@@ -12,16 +12,24 @@ import { readCompressorName } from '../cursor/readCompressorName.ts'
 /**
  * Read a visual sample entry box (`VisualSampleEntry`) of the given type.
  *
- * @param type - The type of `VisualSampleEntry` to read
+ * ISO/IEC 14496-12:2015 - 12.1.3
+ *
+ * The readers map takes the function under a key of `IsoBoxMap`, such as `av01` or `vp09`.
+ * Add another type to `IsoCustomBoxMap` first.
+ *
  * @param cursor - The read cursor at the first byte after the box header
+ * @param type - The type of `VisualSampleEntry` to read
  *
  * @returns A parsed `VisualSampleEntry`
  *
- * @internal
+ * @example
+ * {@includeCode ../../test/readers/readVisualSampleEntry.test.ts#example}
+ *
+ * @public
  */
 export function readVisualSampleEntry<T extends IsoBoxType, V extends IsoInt64>(
-	type: T,
 	cursor: IsoBoxReadCursor<V>,
+	type: T,
 ): VisualSampleEntry<T, V> {
 	cursor.pos += 6
 

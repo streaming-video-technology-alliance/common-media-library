@@ -1,10 +1,10 @@
 import {
-	createAudioSampleEntryReader,
-	createVisualSampleEntryReader,
 	findIsoBox,
 	isIsoBoxType,
+	readAudioSampleEntry,
 	readIsoBoxes,
 	readStsd,
+	readVisualSampleEntry,
 	writeAudioSampleEntry,
 	writeFrma,
 	writeIsoBoxes,
@@ -37,8 +37,8 @@ const readers = /* @__PURE__ */ (() => {
 		stsd: readStsd,
 	}
 	const dynamic = map as Record<string, unknown>
-	audioTypes.forEach(type => (dynamic[type] = createAudioSampleEntryReader(type)))
-	videoTypes.forEach(type => (dynamic[type] = createVisualSampleEntryReader(type)))
+	audioTypes.forEach(type => (dynamic[type] = readAudioSampleEntry))
+	videoTypes.forEach(type => (dynamic[type] = readVisualSampleEntry))
 	return map
 })()
 

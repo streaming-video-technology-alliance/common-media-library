@@ -1,8 +1,8 @@
 import { readFile } from 'fs/promises'
 import {
 	assert,
-	createAudioSampleEntryReader,
-	createVisualSampleEntryReader,
+	readAudioSampleEntry,
+	readVisualSampleEntry,
 	describe,
 	filterIsoBoxes,
 	findIsoBox,
@@ -28,8 +28,8 @@ describe('API', function () {
 			readers: {
 				stsd: readStsd,
 				test: (cursor: IsoBoxReadCursor) => ({ type: 'test' as const, value: readUint32(cursor) }),
-				hvc1: createVisualSampleEntryReader('hvc1'),
-				'ac-3': createAudioSampleEntryReader('ac-3'),
+				hvc1: readVisualSampleEntry,
+				'ac-3': readAudioSampleEntry,
 			},
 		})
 

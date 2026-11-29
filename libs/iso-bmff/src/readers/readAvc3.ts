@@ -15,5 +15,5 @@ import { readVisualSampleEntry } from './readVisualSampleEntry.ts'
 export function readAvc3<V extends IsoInt64>(
 	cursor: IsoBoxReadCursor<V>,
 ): VisualSampleEntry<'avc3', V> {
-	return readVisualSampleEntry('avc3', cursor)
+	return readVisualSampleEntry(cursor, 'avc3')
 }

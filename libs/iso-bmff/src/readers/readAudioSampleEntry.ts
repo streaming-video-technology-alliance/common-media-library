@@ -9,16 +9,24 @@ import { readChildBoxes } from '../readChildBoxes.ts'
 /**
  * Read an audio sample entry box (`AudioSampleEntry`) of the given type.
  *
- * @param type - The type of `AudioSampleEntry` to read
+ * ISO/IEC 14496-12:2015 - 12.2.3
+ *
+ * The readers map takes the function under a key of `IsoBoxMap`, such as `ac-3` or `ec-3`.
+ * Add another type to `IsoCustomBoxMap` first.
+ *
  * @param cursor - The read cursor at the first byte after the box header
+ * @param type - The type of `AudioSampleEntry` to read
  *
  * @returns A parsed `AudioSampleEntry`
  *
- * @internal
+ * @example
+ * {@includeCode ../../test/readers/readAudioSampleEntry.test.ts#example}
+ *
+ * @public
  */
 export function readAudioSampleEntry<T extends IsoBoxType, V extends IsoInt64>(
-	type: T,
 	cursor: IsoBoxReadCursor<V>,
+	type: T,
 ): AudioSampleEntry<T, V> {
 	cursor.pos += 6
 

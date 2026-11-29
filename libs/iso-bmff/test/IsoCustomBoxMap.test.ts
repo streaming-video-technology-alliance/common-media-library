@@ -1,8 +1,8 @@
 import {
 	assert,
 	beginIsoBox,
-	createAudioSampleEntryReader,
-	createVisualSampleEntryReader,
+	readAudioSampleEntry,
+	readVisualSampleEntry,
 	describe,
 	endIsoBox,
 	filterIsoBoxes,
@@ -193,18 +193,18 @@ describe('IsoCustomBoxMap', function () {
 
 	it('should take a reader for each codec sample entry type with no declaration', function () {
 		const readers: IsoBoxReaderMap = {
-			'ac-3': createAudioSampleEntryReader('ac-3'),
-			'ac-4': createAudioSampleEntryReader('ac-4'),
-			av01: createVisualSampleEntryReader('av01'),
-			dav1: createVisualSampleEntryReader('dav1'),
-			dva1: createVisualSampleEntryReader('dva1'),
-			dvav: createVisualSampleEntryReader('dvav'),
-			dvh1: createVisualSampleEntryReader('dvh1'),
-			dvhe: createVisualSampleEntryReader('dvhe'),
-			'ec-3': createAudioSampleEntryReader('ec-3'),
-			fLaC: createAudioSampleEntryReader('fLaC'),
-			Opus: createAudioSampleEntryReader('Opus'),
-			vp09: createVisualSampleEntryReader('vp09'),
+			'ac-3': readAudioSampleEntry,
+			'ac-4': readAudioSampleEntry,
+			av01: readVisualSampleEntry,
+			dav1: readVisualSampleEntry,
+			dva1: readVisualSampleEntry,
+			dvav: readVisualSampleEntry,
+			dvh1: readVisualSampleEntry,
+			dvhe: readVisualSampleEntry,
+			'ec-3': readAudioSampleEntry,
+			fLaC: readAudioSampleEntry,
+			Opus: readAudioSampleEntry,
+			vp09: readVisualSampleEntry,
 		}
 
 		assert.strictEqual(Object.keys(readers).length, 12)
