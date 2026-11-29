@@ -75,9 +75,6 @@ export type CompositionOffsetEntry = {
 export const CONTAINERS: readonly string[];
 
 // @public
-export function createAudioSampleEntryReader<T extends IsoBoxType>(type: T): <V extends IsoInt64>(cursor: IsoBoxReadCursor<V>) => AudioSampleEntry<T, V>;
-
-// @public
 export function createDefaultReaderConfig<V extends IsoInt64 = number>(options?: {
     int64?: IsoInt64Reader<V>;
 }): IsoBoxReadConfig<V>;
@@ -105,9 +102,6 @@ export function createUuidReader<V extends IsoInt64 = number>(readers: IsoUuidBo
 
 // @public
 export function createUuidWriter(writers: IsoUuidBoxWriterMap): IsoBoxWriter<IsoUuidBox>;
-
-// @public
-export function createVisualSampleEntryReader<T extends IsoBoxType>(type: T): <V extends IsoInt64>(cursor: IsoBoxReadCursor<V>) => VisualSampleEntry<T, V>;
 
 // @public
 export type DataEntryUrlBox = FullBox & {
@@ -673,6 +667,9 @@ export type ProtectionSystemSpecificHeaderBox = FullBox & {
 export function readArdi(cursor: IsoBoxReadCursor<IsoInt64>): AudioRenderingIndicationBox;
 
 // @public
+export function readAudioSampleEntry<T extends IsoBoxType, V extends IsoInt64>(cursor: IsoBoxReadCursor<V>, type: T): AudioSampleEntry<T, V>;
+
+// @public
 export function readAvc1<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): VisualSampleEntry<"avc1", V>;
 
 // @public
@@ -974,6 +971,9 @@ export function readUrn(cursor: IsoBoxReadCursor<IsoInt64>): DataEntryUrnBox;
 
 // @public
 export function readUtf8(cursor: IsoBoxReadCursor<IsoInt64>, length: number): string;
+
+// @public
+export function readVisualSampleEntry<T extends IsoBoxType, V extends IsoInt64>(cursor: IsoBoxReadCursor<V>, type: T): VisualSampleEntry<T, V>;
 
 // @public
 export function readVlab(cursor: IsoBoxReadCursor<IsoInt64>): WebVttSourceLabelBox;

@@ -1,7 +1,7 @@
 import { writeWith } from './util/writeWith.ts'
 import {
 	assert,
-	createAudioSampleEntryReader,
+	readAudioSampleEntry,
 	createInt64OverflowReader,
 	createDefaultReaderConfig,
 	createIsoBoxReadCursor,
@@ -1031,9 +1031,9 @@ describe('int64 option types', function () {
 		void readIsoBoxes(buffer, { int64: readInt64AsBigInt, readers: { mfhd: readMfhdGeneric } })
 	})
 
-	it('24. registers a reader from a factory in both modes', function () {
+	it('24. registers a generic sample entry reader in both modes', function () {
 		for (const box of readIsoBoxes(buffer, {
-			readers: { tfdt: readTfdt, 'ec-3': createAudioSampleEntryReader('ec-3') },
+			readers: { tfdt: readTfdt, 'ec-3': readAudioSampleEntry },
 		})) {
 			if (box.type === 'tfdt' && 'baseMediaDecodeTime' in box) {
 				expectType<Equal<typeof box.baseMediaDecodeTime, number>>(true)
@@ -1042,25 +1042,28 @@ describe('int64 option types', function () {
 
 		for (const box of readIsoBoxes(buffer, {
 			int64: readInt64AsBigInt,
-			readers: { tfdt: readTfdt, 'ec-3': createAudioSampleEntryReader('ec-3') },
+			readers: { tfdt: readTfdt, 'ec-3': readAudioSampleEntry },
 		})) {
 			if (box.type === 'tfdt' && 'baseMediaDecodeTime' in box) {
 				expectType<Equal<typeof box.baseMediaDecodeTime, bigint>>(true)
 			}
 		}
 
-		// A reader from a factory in a stored map keeps the mode of the call.
-		const storedFactory = { tfdt: readTfdt, 'ec-3': createAudioSampleEntryReader('ec-3') }
-		for (const box of readIsoBoxes(buffer, { int64: readInt64AsBigInt, readers: storedFactory })) {
+		// A generic sample entry reader in a stored map keeps the mode of the call.
+		const storedEntry = { tfdt: readTfdt, 'ec-3': readAudioSampleEntry }
+		for (const box of readIsoBoxes(buffer, {
+			int64: readInt64AsBigInt,
+			readers: storedEntry,
+		})) {
 			if (box.type === 'tfdt' && 'baseMediaDecodeTime' in box) {
 				expectType<Equal<typeof box.baseMediaDecodeTime, bigint>>(true)
 				assert.strictEqual(box.baseMediaDecodeTime, EXACT)
 			}
 		}
 
-		// A map of the type `IsoBoxReaderMap` takes a reader from a factory by assignment.
+		// A map of the type `IsoBoxReaderMap` takes a generic sample entry reader by assignment.
 		const dynamicReaders: IsoBoxReaderMap = {}
-		dynamicReaders['ec-3'] = createAudioSampleEntryReader('ec-3')
+		dynamicReaders['ec-3'] = readAudioSampleEntry
 		assert.strictEqual(readIsoBoxes(buffer, { readers: dynamicReaders }).length, 3)
 
 		// A reader of the number cursor.

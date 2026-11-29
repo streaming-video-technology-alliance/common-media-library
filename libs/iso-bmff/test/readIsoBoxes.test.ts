@@ -1,7 +1,7 @@
 import { runInNewContext } from 'node:vm'
 import {
 	assert,
-	createAudioSampleEntryReader,
+	readAudioSampleEntry,
 	describe,
 	isIsoBoxType,
 	it,
@@ -69,7 +69,7 @@ describe('readIsoBoxes', function () {
 		const boxes = readIsoBoxes(bytes.buffer, {
 			readers: {
 				test: (cursor: IsoBoxReadCursor) => ({ type: 'test', value: readUint32(cursor) }),
-				'ac-4': createAudioSampleEntryReader('ac-4'),
+				'ac-4': readAudioSampleEntry,
 			},
 		})
 

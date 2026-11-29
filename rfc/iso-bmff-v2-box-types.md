@@ -645,3 +645,10 @@ Amended on 2026-11-27, by issue [#694](https://github.com/streaming-video-techno
 - **Reason for the key.** Two packages cannot each declare `uuid` in `IsoCustomBoxMap` with a different type. Two packages can each declare their own user types, because a UUID is unique. After 2.0.0, a new built-in `uuid` key would break the declaration of `uuid` in `IsoCustomBoxMap` of an adopter.
 - **Map types.** The readers map takes a reader of `uuid` that can return `undefined`. The writers map takes a writer of `IsoUuidBox` under `uuid`, as for any other key.
 - **Lint.** `IsoCustomUuidBoxMap` is the second `interface` of the package, for the same reason as `IsoCustomBoxMap`. The lint rule of the repo has an exception for that line too.
+
+Amended on 2026-11-29, by issue [#743](https://github.com/streaming-video-technology-alliance/common-media-library/issues/743):
+
+- **Sample entry readers.** `readAudioSampleEntry` and `readVisualSampleEntry` are public. Both functions take `(cursor, type)`, the parameters of `IsoBoxReader`. The readers map takes each function under the key of a sample entry type, such as `{ av01: readVisualSampleEntry }`.
+- **Reader factories.** `createAudioSampleEntryReader` and `createVisualSampleEntryReader` leave the package. In a readers map, `createVisualSampleEntryReader('av01')` becomes `readVisualSampleEntry`.
+- **Result type.** A box from `{ av01: readVisualSampleEntry }` narrows to `VisualSampleEntry<'av01', number>`. With `readInt64AsBigInt`, the box narrows to `VisualSampleEntry<'av01', bigint>`.
+- **Readers of one type.** The nine readers of one sample entry type, such as `readAvc1` and `readMp4a`, do not change.

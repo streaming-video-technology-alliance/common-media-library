@@ -15,5 +15,5 @@ import { readAudioSampleEntry } from './readAudioSampleEntry.ts'
 export function readMp4a<V extends IsoInt64>(
 	cursor: IsoBoxReadCursor<V>,
 ): AudioSampleEntry<'mp4a', V> {
-	return readAudioSampleEntry('mp4a', cursor)
+	return readAudioSampleEntry(cursor, 'mp4a')
 }
