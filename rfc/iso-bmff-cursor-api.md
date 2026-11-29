@@ -646,7 +646,7 @@ Amended on 2026-11-28, by pull request [#770](https://github.com/streaming-video
   | `readIsoBoxes`                                                     | -115 bytes | -65 bytes  |
   | `readIsoBoxes` with `readTrun`, `readTfhd`, `readTfdt`, `readMfhd` | -115 bytes | -67 bytes  |
 
-Amended on 2026-11-28, for `seekIsoBoxes`:
+Amended on 2026-11-28, by pull request [#771](https://github.com/streaming-video-technology-alliance/common-media-library/pull/771):
 
 - **Every box at a path.** `seekIsoBoxes(data, path, config?)` returns an array with a new read cursor for each box at the path. The parameters are the parameters of `seekIsoBox`. Each cursor has `start`, `pos`, and `end` of its box, with the readers map and the `int64` option of the input.
 - **Rules.** The function searches every box of each type in the path. The array has the boxes in the order of the data. The result is an empty array if the data has no box at the path. The search of a list of boxes stops before a truncated box, then continues after the box that has that list. With an empty path, the result has one cursor at the position of the input. The function knows no box type, as `seekIsoBox`.
