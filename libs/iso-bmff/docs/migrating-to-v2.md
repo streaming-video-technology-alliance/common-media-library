@@ -50,7 +50,7 @@ console.log(tfdt?.baseMediaDecodeTime);
 
 `seekIsoBox` reads one box without a read of the other boxes. Use it in place of a full read when your code needs one box, such as `tfdt`. See [Reading one box](reading-boxes.md#reading-one-box).
 
-`seekIsoBoxes` reads every box at a path, such as the `tfdt` box of every fragment. See [Reading every box at a path](reading-boxes.md#reading-every-box-at-a-path).
+`seekIsoBoxes` finds every box at a path, such as the `tfdt` box of every fragment, and returns a read cursor for each box. See [Reading every box at a path](reading-boxes.md#reading-every-box-at-a-path).
 
 ## Custom readers
 

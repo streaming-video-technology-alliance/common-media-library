@@ -648,23 +648,47 @@ Amended on 2026-11-28, by pull request [#770](https://github.com/streaming-video
 
 Amended on 2026-11-28, by pull request [#771](https://github.com/streaming-video-technology-alliance/common-media-library/pull/771):
 
-- **Every box at a path.** `seekIsoBoxes(data, path, config?)` returns an array with a new read cursor for each box at the path. The parameters are the parameters of `seekIsoBox`. Each cursor has `start`, `pos`, and `end` of its box, with the readers map and the `int64` option of the input.
-- **Rules.** The function searches every box of each type in the path. The array has the boxes in the order of the data. The result is an empty array if the data has no box at the path. The search of a list of boxes stops before a truncated box, then continues after the box that has that list. With an empty path, the result has one cursor at the position of the input. The function knows no box type, as `seekIsoBox`.
-- **Reason.** hls.js calls its `findBox` function in 51 places. In 28 of those places, the code uses the whole list of results, such as every `trak`, `traf`, `trun`, or `emsg` box. `seekIsoBox` returns one box. The code for a list was one loop of `iterateChildBoxes` for each level of the path. `iterateChildBoxes` creates a type string, an array, and a cursor for each box, also for a box that the caller skips. `seekIsoBoxes` compares the 4-byte type codes and creates a cursor only for a box at the path.
-- **Alternatives not taken.** A generator and a function with a callback have the same size as the array function. The generator is 5 to 10 percent slower. The heap use of the callback depends on the inlining of the engine. A cache of the type strings in `iterateChildBoxes` makes the loops at most 9 percent faster and makes each bundle larger.
-- **Cost.** The package has one more public function. No CML package calls the function yet. The first table shows the size of each bundle from the built package. The second table shows three tasks on a segment of 60 `moof` boxes, with the loops of `iterateChildBoxes` and with `seekIsoBoxes`.
+- **Every box at a path.** `seekIsoBoxes(data, path, config?)` returns an array with a new read cursor for each box at the path. The parameters are the parameters of `seekIsoBox`. Each cursor has `start`, `pos`, and `end` of its box, with the readers map and the `int64` option of the input. This function is the first item of [Future possibilities](#future-possibilities).
+- **Rules.** The function searches every box of each type in the path. The array has the boxes in the order of the data. The result is an empty array if the data has no box at the path. The search of a list of boxes stops before a truncated box. If that list is the body of a box, the search continues after that box. A truncated box gives a shorter array and no error. With an empty path, the result has one cursor at the position of the input. The function knows no box type, as `seekIsoBox`.
+- **Difference from `seekIsoBox`.** `seekIsoBox` searches only the first box of each type in the path. So the first cursor of `seekIsoBoxes` can be a box where `seekIsoBox` returns `null`.
+- **Reason.** A goal of the package is to replace the box code of hls.js, dash.js, and moq-playa. These players are the planned callers of the function. So the rule of #770 for a function with no caller does not apply. The `findBox` function of hls.js has the search rule of `seekIsoBoxes`, so one call replaces one call. The table shows how hls.js uses the result of `findBox`. The nested loops of moq-playa search by the same rule. dash.js has five calls that use a list of boxes.
 
-  | Bundle                                                         | Minified    | After gzip |
-  | -------------------------------------------------------------- | ----------- | ---------- |
-  | `seekIsoBoxes`                                                 | 1,086 bytes | 616 bytes  |
-  | `seekIsoBox` and `seekIsoBoxes`, against `seekIsoBox`          | +655 bytes  | +207 bytes |
-  | Every `tfdt` box with `readTfdt`, against the loops            | +216 bytes  | +114 bytes |
-  | Every `trun` box with `readTrun`, against the loops            | +211 bytes  | +114 bytes |
-  | Every `emsg` box with `readEmsg`, against the loop             | +271 bytes  | +151 bytes |
-  | `tkhd` and `mdhd` of every `trak` box, against the loop        | +239 bytes  | +49 bytes  |
+  | `findBox` calls in hls.js                      | Calls |
+  | ---------------------------------------------- | ----- |
+  | All calls                                      | 51    |
+  | The code uses every box of the result          | 21    |
+  | The code uses the count of boxes, then one box | 4     |
+  | The code uses only the first box               | 26    |
+  | Calls of rows 2 and 3 with a path of one level | 22    |
 
-  | Task                                                | Time with the loops | Time with `seekIsoBoxes` | Heap with the loops | Heap with `seekIsoBoxes` |
-  | --------------------------------------------------- | ------------------- | ------------------------ | ------------------- | ------------------------ |
-  | Every `tfdt` box                                    | 30,917 ns           | 6,750 ns                 | 128,590 bytes       | 7,509 bytes              |
-  | Every `trun` box                                    | 29,840 ns           | 7,460 ns                 | 136,970 bytes       | 6,301 bytes              |
-  | Every `emsg` box, with no `emsg` box in the segment | 8,435 ns            | 2,325 ns                 | 36,667 bytes        | 492 bytes                |
+- **Alternatives not taken.**
+  - A loop of `seekIsoBox` needs no new function. The caller sets `pos` of the outer cursor to `end` of the found box, then calls `seekIsoBox` again. A path of three levels needs three such loops. For hls.js, each `findBox` call becomes a loop.
+  - A generator is slower than `seekIsoBoxes` in every measured case. The heap use of a function with a callback depends on the inlining of the engine. In the measurement, neither form was more than 9 bytes smaller after gzip.
+  - A cache of the type strings in `iterateChildBoxes` makes the loops at most 11 percent faster and makes each bundle larger.
+- **Cost.** The package has one more public function. For a path of one level and for a list of two boxes, a loop of `seekIsoBox` is faster than `seekIsoBoxes`. The tables use the built package. The first two tables show the size of each bundle. The last two tables show the time and the heap of one call, for three variants of the caller code. The first three tasks read a segment of 60 `moof` boxes. The description of #771 has the code of each variant.
+
+  | Bundle                                                | Minified    | After gzip |
+  | ----------------------------------------------------- | ----------- | ---------- |
+  | `seekIsoBoxes`                                        | 1,074 bytes | 592 bytes  |
+  | `seekIsoBox` and `seekIsoBoxes`, against `seekIsoBox` | +643 bytes  | +179 bytes |
+
+  | Bundle of a task, after gzip          | Loops of `iterateChildBoxes` | Loop of `seekIsoBox` | `seekIsoBoxes` |
+  | ------------------------------------- | ---------------------------- | -------------------- | -------------- |
+  | Every `tfdt` box with `readTfdt`      | 778 bytes                    | 854 bytes            | 865 bytes      |
+  | Every `trun` box with `readTrun`      | 992 bytes                    | 1,066 bytes          | 1,088 bytes    |
+  | Every `emsg` box with `readEmsg`      | 1,183 bytes                  | 1,268 bytes          | 1,306 bytes    |
+  | `tkhd` and `mdhd` of every `trak` box | 1,282 bytes                  | 1,146 bytes          | 1,305 bytes    |
+
+  | Time of a task                                             | Loops of `iterateChildBoxes` | Loop of `seekIsoBox` | `seekIsoBoxes` |
+  | ---------------------------------------------------------- | ---------------------------- | -------------------- | -------------- |
+  | Every `tfdt` box                                           | 28,836 ns                    | 7,979 ns             | 5,635 ns       |
+  | Every `trun` box                                           | 29,582 ns                    | 9,085 ns             | 6,397 ns       |
+  | Every `emsg` box, with no `emsg` box in the segment        | 8,370 ns                     | 1,810 ns             | 1,933 ns       |
+  | `tkhd` and `mdhd` of every `trak` box, with 2 `trak` boxes | 705 ns                       | 543 ns               | 610 ns         |
+
+  | Heap of a task                                             | Loops of `iterateChildBoxes` | Loop of `seekIsoBox` | `seekIsoBoxes` |
+  | ---------------------------------------------------------- | ---------------------------- | -------------------- | -------------- |
+  | Every `tfdt` box                                           | 128,591 bytes                | 32,689 bytes         | 7,133 bytes    |
+  | Every `trun` box                                           | 136,963 bytes                | 31,471 bytes         | 5,916 bytes    |
+  | Every `emsg` box, with no `emsg` box in the segment        | 36,659 bytes                 | 300 bytes            | 412 bytes      |
+  | `tkhd` and `mdhd` of every `trak` box, with 2 `trak` boxes | 2,933 bytes                  | 2,188 bytes          | 2,389 bytes    |

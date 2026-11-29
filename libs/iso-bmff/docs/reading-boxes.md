@@ -86,7 +86,7 @@ if (stsd) {
 
 ## Reading every box at a path
 
-`seekIsoBoxes` finds every box at a path and returns an array with a read cursor for each box. The array has the boxes in the order of the data. The function reads no field of a box. Use it for a list of boxes, such as the `tfdt` box of every fragment:
+`seekIsoBoxes` finds every box at a path and returns an array with a read cursor for each box. The array has the boxes in the order of the data. The function decodes no box. Use it for a list of boxes, such as the `tfdt` box of every fragment:
 
 ```typescript
 import { readTfdt, seekIsoBoxes } from "@svta/cml-iso-bmff";
@@ -96,7 +96,7 @@ const times = seekIsoBoxes(buffer, ["moof", "traf", "tfdt"]).map(
 );
 ```
 
-The function searches every box of each type in the path. So the path `["moov", "trak"]` returns a cursor for each track. Pass one of the cursors to `seekIsoBox` or to `seekIsoBoxes` to search inside that track:
+The function searches every box of each type in the path. So the path `["moov", "trak"]` returns a cursor for each track. `seekIsoBox` searches only the first box of each type. So the first cursor of `seekIsoBoxes` can be a box that `seekIsoBox` does not find. Pass one of the cursors to `seekIsoBox` or to `seekIsoBoxes` to search inside that track:
 
 ```typescript
 import { readMdhd, readTkhd, seekIsoBox, seekIsoBoxes } from "@svta/cml-iso-bmff";
@@ -111,9 +111,11 @@ for (const trak of seekIsoBoxes(initSegment, ["moov", "trak"])) {
 }
 ```
 
-The result is an empty array if the data has no box at the path. The search of a list of boxes stops before a truncated box. The search then continues after the box that has that list. The rules of `seekIsoBox` for a cursor input, for the third argument, and for a box with fields before its child boxes also apply.
+The result is an empty array if the data has no box at the path. `seekIsoBoxes` also accepts a read cursor in place of the data. The search then starts at the position of that cursor, and the function does not move that cursor. The third argument takes the `int64` option. For a box with fields before its child boxes, move the position of a cursor past the fields first, as for `seekIsoBox`.
 
-The function creates a cursor only for a box at the path. To read boxes of more than one type from one list, use `iterateChildBoxes`.
+The search of a list of boxes stops before a truncated box. If that list is the body of a box, the search continues after that box. A truncated box gives a shorter array and no error. If your code reads partial data, a missing cursor means that the box can be in the next bytes. To detect a truncated box, step over the list with `nextIsoBox`. See [Stepping over boxes](#stepping-over-boxes).
+
+`seekIsoBoxes` creates no object for a box that is not at the path. To read boxes of more than one type from one list, use `iterateChildBoxes`.
 
 ## Stepping over boxes
 
