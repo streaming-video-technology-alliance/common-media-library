@@ -9,7 +9,7 @@ Documentation: [cml.svta.org/packages/iso-bmff](https://cml.svta.org/packages/is
 
 - Read the boxes of an init or media segment, with the content or the position of each box: `readIsoBoxes`, `findIsoBox`, `filterIsoBoxes`, `traverseIsoBoxes`, `iterateChildBoxes`
 - Read the track timescale, the sample entry type (such as `avc1`), or the duration and size of each sample from moov and moof: `readMdhd`, `readStsd`, `readTrex`, `readTfhd`, `readTrun`, `resolveTrunSamples`
-- Read the base media decode time, the segment index, or event messages: `readTfdt`, `readSidx`, `readEmsg`
+- Read the base media decode time, the segment index, or event messages, from one box or from every box at a path: `seekIsoBox`, `seekIsoBoxes`, `readTfdt`, `readSidx`, `readEmsg`
 - Read a 64-bit field, such as a tfdt time at a 10 MHz timescale, exactly or with an overflow report: `readInt64AsBigInt`, `createInt64OverflowReader`
 - Read pssh and encryption boxes: `readPssh`, `readTenc`, `readSchm`
 - Write or patch boxes, such as inserting emsg or rewriting tfdt, to a byte array or a ReadableStream: `writeIsoBoxes`, `writeIsoBox`, `writeEmsg`, `writeTfdt`, `createIsoBoxReadableStream`
@@ -122,6 +122,8 @@ console.log(tfdt?.baseMediaDecodeTime);
 | An error `Truncated box` from a custom reader | The error reaches the caller of `readIsoBoxes`. A truncated box stops the read with no error. |
 
 `seekIsoBox` reads one box without a read of the other boxes. Use it in place of a full read when your code needs one box, such as `tfdt`. See [Reading one box](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#reading-one-box).
+
+`seekIsoBoxes` reads every box at a path, such as the `tfdt` box of every fragment. See [Reading every box at a path](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#reading-every-box-at-a-path).
 
 ## Custom readers
 
@@ -465,6 +467,37 @@ if (stsd) {
 	console.log(avc1 && avc1.end - avc1.start);
 }
 ```
+
+## Reading every box at a path
+
+`seekIsoBoxes` finds every box at a path and returns an array with a read cursor for each box. The array has the boxes in the order of the data. The function reads no field of a box. Use it for a list of boxes, such as the `tfdt` box of every fragment:
+
+```typescript
+import { readTfdt, seekIsoBoxes } from "@svta/cml-iso-bmff";
+
+const times = seekIsoBoxes(buffer, ["moof", "traf", "tfdt"]).map(
+	(cursor) => readTfdt(cursor).baseMediaDecodeTime,
+);
+```
+
+The function searches every box of each type in the path. So the path `["moov", "trak"]` returns a cursor for each track. Pass one of the cursors to `seekIsoBox` or to `seekIsoBoxes` to search inside that track:
+
+```typescript
+import { readMdhd, readTkhd, seekIsoBox, seekIsoBoxes } from "@svta/cml-iso-bmff";
+
+for (const trak of seekIsoBoxes(initSegment, ["moov", "trak"])) {
+	const tkhd = seekIsoBox(trak, ["tkhd"]);
+	const mdhd = seekIsoBox(trak, ["mdia", "mdhd"]);
+
+	if (tkhd && mdhd) {
+		console.log(readTkhd(tkhd).trackId, readMdhd(mdhd).timescale);
+	}
+}
+```
+
+The result is an empty array if the data has no box at the path. The search of a list of boxes stops before a truncated box. The search then continues after the box that has that list. The rules of `seekIsoBox` for a cursor input, for the third argument, and for a box with fields before its child boxes also apply.
+
+The function creates a cursor only for a box at the path. To read boxes of more than one type from one list, use `iterateChildBoxes`.
 
 ## Stepping over boxes
 
@@ -2664,6 +2697,12 @@ export function seekIsoBox<V extends IsoInt64 = number>(data: IsoBoxReadCursor<V
 
 // @public
 export function seekIsoBox<V extends IsoInt64 = number>(data: IsoBoxData, path: readonly IsoBoxType[], config?: IsoBoxReadConfig<V>): IsoBoxReadCursor<V> | null;
+
+// @public
+export function seekIsoBoxes<V extends IsoInt64 = number>(data: IsoBoxReadCursor<V>, path: readonly IsoBoxType[]): IsoBoxReadCursor<V>[];
+
+// @public
+export function seekIsoBoxes<V extends IsoInt64 = number>(data: IsoBoxData, path: readonly IsoBoxType[], config?: IsoBoxReadConfig<V>): IsoBoxReadCursor<V>[];
 
 // @public
 export type SegmentIndexBox<V extends IsoInt64 = number> = FullBox & {

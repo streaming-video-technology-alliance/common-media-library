@@ -84,6 +84,37 @@ if (stsd) {
 }
 ```
 
+## Reading every box at a path
+
+`seekIsoBoxes` finds every box at a path and returns an array with a read cursor for each box. The array has the boxes in the order of the data. The function reads no field of a box. Use it for a list of boxes, such as the `tfdt` box of every fragment:
+
+```typescript
+import { readTfdt, seekIsoBoxes } from "@svta/cml-iso-bmff";
+
+const times = seekIsoBoxes(buffer, ["moof", "traf", "tfdt"]).map(
+	(cursor) => readTfdt(cursor).baseMediaDecodeTime,
+);
+```
+
+The function searches every box of each type in the path. So the path `["moov", "trak"]` returns a cursor for each track. Pass one of the cursors to `seekIsoBox` or to `seekIsoBoxes` to search inside that track:
+
+```typescript
+import { readMdhd, readTkhd, seekIsoBox, seekIsoBoxes } from "@svta/cml-iso-bmff";
+
+for (const trak of seekIsoBoxes(initSegment, ["moov", "trak"])) {
+	const tkhd = seekIsoBox(trak, ["tkhd"]);
+	const mdhd = seekIsoBox(trak, ["mdia", "mdhd"]);
+
+	if (tkhd && mdhd) {
+		console.log(readTkhd(tkhd).trackId, readMdhd(mdhd).timescale);
+	}
+}
+```
+
+The result is an empty array if the data has no box at the path. The search of a list of boxes stops before a truncated box. The search then continues after the box that has that list. The rules of `seekIsoBox` for a cursor input, for the third argument, and for a box with fields before its child boxes also apply.
+
+The function creates a cursor only for a box at the path. To read boxes of more than one type from one list, use `iterateChildBoxes`.
+
 ## Stepping over boxes
 
 `nextIsoBox` returns the type of the box at the position of a cursor and moves the position past that box. The function reads no field of the box. The bytes from the old position to the new position are the complete box:
