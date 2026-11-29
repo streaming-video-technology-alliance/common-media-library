@@ -14,7 +14,6 @@ export type VisualSampleEntry<
 	T extends IsoBoxType = VisualSampleEntryType,
 	V extends IsoInt64 = number,
 > = SampleEntry<T, V> & {
-	type: T
 	/** The first `pre_defined` field. `writeVisualSampleEntry` writes 0 for a missing value. */
 	preDefined1?: number
 	/** The second `pre_defined` field. `writeVisualSampleEntry` writes 0 for a missing value. */
@@ -25,7 +24,7 @@ export type VisualSampleEntry<
 	vertResolution: number
 	frameCount: number
 	/**
-	 * The name of the compressor, at most 31 bytes of UTF-8. The writer cuts a longer name at a character boundary.
+	 * The name of the compressor, at most 31 bytes of UTF-8. `writeVisualSampleEntry` throws a `RangeError` for a longer name.
 	 */
 	compressorName: string
 	depth: number

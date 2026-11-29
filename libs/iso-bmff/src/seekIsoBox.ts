@@ -1,4 +1,5 @@
 import type { IsoBoxReadCursorState } from './cursor/IsoBoxReadCursorState.ts'
+import { createCursorAt } from './cursor/createCursorAt.ts'
 import { createIsoBoxReadCursor } from './createIsoBoxReadCursor.ts'
 import type { IsoBoxData } from './IsoBoxData.ts'
 import type { IsoBoxReadConfig } from './IsoBoxReadConfig.ts'
@@ -92,19 +93,8 @@ export function seekIsoBox(
 ): IsoBoxReadCursor<IsoInt64> | null {
 	const cursor: IsoBoxReadCursorState =
 		'pos' in data
-			? {
-					view: data.view,
-					start: data.start,
-					pos: data.pos,
-					end: data.end,
-					readers: data.readers,
-					int64: data.int64,
-				}
+			? createCursorAt(data, data.start, data.pos, data.end)
 			: createIsoBoxReadCursor(data, config)
-
-	if ((data as IsoBoxReadCursorState).depth) {
-		cursor.depth = (data as IsoBoxReadCursorState).depth
-	}
 
 	for (const type of path) {
 		if (type.length !== 4) {

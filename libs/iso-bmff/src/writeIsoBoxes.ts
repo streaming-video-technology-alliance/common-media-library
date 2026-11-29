@@ -25,7 +25,7 @@ import { writeChildBoxes } from './writeChildBoxes.ts'
  */
 export function writeIsoBoxes(
 	boxes: Iterable<IsoBoxStreamable>,
-	config: IsoBoxWriteConfig = {},
+	config?: IsoBoxWriteConfig,
 ): Uint8Array<ArrayBuffer> {
 	const cursor = createIsoBoxWriteCursor(config)
 

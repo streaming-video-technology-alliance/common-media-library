@@ -1,4 +1,5 @@
 import type { IsoBoxReadCursorState } from './cursor/IsoBoxReadCursorState.ts'
+import { createCursorAt } from './cursor/createCursorAt.ts'
 import { decodeFourCc } from './cursor/decodeFourCc.ts'
 import type { IsoBoxReadCursor } from './IsoBoxReadCursor.ts'
 import type { IsoBoxType } from './IsoBoxType.ts'
@@ -10,7 +11,7 @@ function* iterate<V extends IsoInt64>(
 	at: number,
 	end: number,
 ): Generator<readonly [type: IsoBoxType, cursor: IsoBoxReadCursor<V>], void, undefined> {
-	const { view, readers, int64, depth } = state
+	const { view } = state
 
 	for (;;) {
 		const size = readIsoBoxSize(view, at, end)
@@ -19,18 +20,7 @@ function* iterate<V extends IsoInt64>(
 			return
 		}
 
-		const child: IsoBoxReadCursorState = {
-			view,
-			start: at,
-			pos: at + (view.getUint32(at) === 1 ? 16 : 8),
-			end: at + size,
-			readers,
-			int64,
-		}
-
-		if (depth) {
-			child.depth = depth
-		}
+		const child = createCursorAt(state, at, at + (view.getUint32(at) === 1 ? 16 : 8), at + size)
 
 		yield [decodeFourCc(view, at + 4), child as IsoBoxReadCursor<V>]
 

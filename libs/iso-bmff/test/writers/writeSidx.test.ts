@@ -168,7 +168,7 @@ describe('writeSidx', function () {
 		})
 	}
 
-	it('should throw a RangeError for more than 65535 references', function () {
+	function writeReferences(count: number): Uint8Array<ArrayBuffer> {
 		const reference = {
 			referenceType: 0,
 			referencedSize: 1,
@@ -178,19 +178,30 @@ describe('writeSidx', function () {
 			sapDeltaTime: 0,
 		}
 
-		assert.throws(
-			() =>
-				writeWith(writeSidx, {
-					type: 'sidx',
-					version: 0,
-					flags: 0,
-					referenceId: 1,
-					timescale: 1,
-					earliestPresentationTime: 0,
-					firstOffset: 0,
-					references: Array.from({ length: 65536 }, () => reference),
-				}),
-			{ name: 'RangeError', message: 'The sidx box has 65536 references, and the limit is 65535' },
-		)
+		return writeWith(writeSidx, {
+			type: 'sidx',
+			version: 0,
+			flags: 0,
+			referenceId: 1,
+			timescale: 1,
+			earliestPresentationTime: 0,
+			firstOffset: 0,
+			references: Array.from({ length: count }, () => reference),
+		})
+	}
+
+	it('should write 65535 references', function () {
+		const bytes = writeReferences(65535)
+
+		// A version 0 box has 32 bytes before the references and 12 bytes for each reference.
+		assert.strictEqual(bytes.length, 32 + 65535 * 12)
+		assert.strictEqual(new DataView(bytes.buffer).getUint16(30), 65535)
+	})
+
+	it('should throw a RangeError for more than 65535 references', function () {
+		assert.throws(() => writeReferences(65536), {
+			name: 'RangeError',
+			message: 'sidx references.length must be an integer from 0 to 65535, received 65536',
+		})
 	})
 })

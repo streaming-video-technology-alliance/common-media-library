@@ -347,10 +347,10 @@ describe('write field functions', function () {
 		})
 
 		it('should throw a RangeError for a bigint that does not fit 4 bytes', function () {
-			assert.throws(
-				() => writeWideUint(createIsoBoxWriteCursor(), BigInt('0x100000000'), 4),
-				/received 4294967296/,
-			)
+			assert.throws(() => writeWideUint(createIsoBoxWriteCursor(), BigInt('0x100000000'), 4), {
+				name: 'RangeError',
+				message: 'writeWideUint: value must be in the range 0 to 2^32 - 1, received 4294967296',
+			})
 		})
 
 		it('should write a negative number and a negative bigint', function () {
@@ -416,10 +416,10 @@ describe('write field functions', function () {
 		})
 
 		it('should throw a RangeError for a bigint that does not fit a signed field', function () {
-			assert.throws(
-				() => writeWideInt(createIsoBoxWriteCursor(), BigInt('0x80000000'), 4),
-				RangeError,
-			)
+			assert.throws(() => writeWideInt(createIsoBoxWriteCursor(), BigInt('0x80000000'), 4), {
+				name: 'RangeError',
+				message: 'writeWideInt: value must be an integer that fits in 4 bytes, received 2147483648',
+			})
 		})
 	})
 
@@ -455,16 +455,25 @@ describe('write field functions', function () {
 			assert.strictEqual(cursor.pos, 0)
 		})
 
-		it('should throw a RangeError for a character above U+00FF', function () {
+		it('should write U+00FF in each position', function () {
 			const cursor = createIsoBoxWriteCursor()
 
-			// 'Ā' is U+0100.
-			assert.throws(
-				() => writeFourCc(cursor, 'aĀbc'),
-				/^RangeError: .*four-character code.* received "aĀbc"$/,
-			)
-			assert.strictEqual(cursor.pos, 0)
+			writeFourCc(cursor, 'ÿÿÿÿ')
+
+			assert.deepStrictEqual(written(cursor), [0xff, 0xff, 0xff, 0xff])
 		})
+
+		for (const value of ['Āabc', 'aĀbc', 'abĀc', 'abcĀ', '\u{1f600}ab']) {
+			it(`should throw a RangeError for a character above U+00FF in "${value}"`, function () {
+				const cursor = createIsoBoxWriteCursor()
+
+				assert.throws(() => writeFourCc(cursor, value), {
+					name: 'RangeError',
+					message: `A four-character code must have 4 characters of 1 byte each, received "${value}"`,
+				})
+				assert.strictEqual(cursor.pos, 0)
+			})
+		}
 
 		it('should throw a RangeError for a value that is not a string', function () {
 			const cursor = createIsoBoxWriteCursor()

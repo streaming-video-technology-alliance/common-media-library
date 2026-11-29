@@ -1,8 +1,6 @@
 import type { IsoBoxWriteCursor } from '../IsoBoxWriteCursor.ts'
 import { reserve } from './reserve.ts'
 
-const WIDE_CHARACTER = /[\u0100-\uffff]/
-
 /**
  * Writes a four-character code of 4 bytes, such as a box type or a brand.
  *
@@ -17,7 +15,11 @@ const WIDE_CHARACTER = /[\u0100-\uffff]/
  * @public
  */
 export function writeFourCc(cursor: IsoBoxWriteCursor, value: string): void {
-	if (typeof value !== 'string' || value.length !== 4 || WIDE_CHARACTER.test(value)) {
+	if (
+		typeof value !== 'string' ||
+		value.length !== 4 ||
+		(value.charCodeAt(0) | value.charCodeAt(1) | value.charCodeAt(2) | value.charCodeAt(3)) > 0xff
+	) {
 		throw new RangeError(
 			`A four-character code must have 4 characters of 1 byte each, received "${String(value)}"`,
 		)

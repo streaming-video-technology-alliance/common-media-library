@@ -24,7 +24,7 @@ import { writeChildBoxes } from './writeChildBoxes.ts'
  */
 export function createIsoBoxReadableStream(
 	boxes: Iterable<IsoBoxStreamable>,
-	config: IsoBoxWriteConfig = {},
+	config?: IsoBoxWriteConfig,
 ): ReadableStream<Uint8Array<ArrayBuffer>> {
 	if (typeof ReadableStream === 'undefined') {
 		throw new Error('ReadableStream is not available in this environment')

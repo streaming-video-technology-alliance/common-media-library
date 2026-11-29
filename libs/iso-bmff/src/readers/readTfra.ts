@@ -36,22 +36,18 @@ export function readTfra<V extends IsoInt64>(
 	const size = version === 1 ? 8 : 4
 	const entries: TrackFragmentRandomAccessEntry<V>[] = []
 
-	const readNumber = (lengthSize: number): number =>
-		lengthSize === 0
-			? readUint8(cursor)
-			: lengthSize === 1
-				? readUint16(cursor)
-				: lengthSize === 2
-					? readUint24(cursor)
-					: readUint32(cursor)
+	const fields = [readUint8, readUint16, readUint24, readUint32]
+	const readTrafNumber = fields[lengthSizeOfTrafNum]
+	const readTrunNumber = fields[lengthSizeOfTrunNum]
+	const readSampleNumber = fields[lengthSizeOfSampleNum]
 
 	for (let i = 0; i < numberOfEntry; i++) {
 		entries.push({
 			time: readWideUint(cursor, size),
 			moofOffset: readWideUint(cursor, size),
-			trafNumber: readNumber(lengthSizeOfTrafNum),
-			trunNumber: readNumber(lengthSizeOfTrunNum),
-			sampleNumber: readNumber(lengthSizeOfSampleNum),
+			trafNumber: readTrafNumber(cursor),
+			trunNumber: readTrunNumber(cursor),
+			sampleNumber: readSampleNumber(cursor),
 		})
 	}
 

@@ -210,10 +210,17 @@ describe('writeTenc', function () {
 		assert.deepStrictEqual(bytes, tencBox(0, 0, 0, 0, 0, 0, 1, 0, ...KID, 16, ...IV))
 	})
 
+	it('should write a constant IV of 255 bytes', function () {
+		const iv = new Uint8Array(255).fill(7)
+		const bytes = write(tenc({ defaultConstantIv: iv }))
+
+		assert.deepStrictEqual(bytes, tencBox(0, 0, 0, 0, 0, 0, 1, 0, ...KID, 255, ...iv))
+	})
+
 	it('should throw a RangeError for a constant IV above 255 bytes', function () {
 		assert.throws(() => write(tenc({ defaultConstantIv: new Uint8Array(256) })), {
 			name: 'RangeError',
-			message: 'The tenc box has a constant IV of 256 bytes, and the limit is 255',
+			message: 'tenc defaultConstantIv.length must be an integer from 0 to 255, received 256',
 		})
 	})
 

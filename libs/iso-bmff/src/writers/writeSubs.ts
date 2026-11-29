@@ -1,5 +1,6 @@
 import type { IsoBoxWriteCursor } from '../IsoBoxWriteCursor.ts'
 import type { SubSampleInformationBox } from '../boxes/SubSampleInformationBox.ts'
+import { checkUint } from '../cursor/checkUint.ts'
 import { beginIsoFullBox } from '../beginIsoFullBox.ts'
 import { writeUint8 } from '../cursor/writeUint8.ts'
 import { writeUint16 } from '../cursor/writeUint16.ts'
@@ -26,11 +27,7 @@ export function writeSubs(cursor: IsoBoxWriteCursor, box: SubSampleInformationBo
 	writeUint32(cursor, box.entries.length)
 
 	for (const { sampleDelta, subsamples } of box.entries) {
-		if (subsamples.length > 0xffff) {
-			throw new RangeError(
-				`The subs box has ${subsamples.length} subsamples in one entry, and the limit is 65535`,
-			)
-		}
+		checkUint('subs subsamples.length', subsamples.length, 0xffff)
 
 		writeUint32(cursor, sampleDelta)
 		writeUint16(cursor, subsamples.length)

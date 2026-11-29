@@ -21,7 +21,7 @@ import { writeIsoBoxes } from './writeIsoBoxes.ts'
  */
 export function writeIsoBox(
 	box: IsoBoxStreamable,
-	config: IsoBoxWriteConfig = {},
+	config?: IsoBoxWriteConfig,
 ): Uint8Array<ArrayBuffer> {
 	return writeIsoBoxes([box], config)
 }
