@@ -7,6 +7,28 @@ import type { IsoBoxType } from './IsoBoxType.ts'
 import type { IsoInt64 } from './IsoInt64.ts'
 import { readIsoBoxSize } from './readIsoBoxSize.ts'
 
+function createCursorAt(
+	state: IsoBoxReadCursorState,
+	start: number,
+	pos: number,
+	end: number,
+): IsoBoxReadCursorState {
+	const cursor: IsoBoxReadCursorState = {
+		view: state.view,
+		start,
+		pos,
+		end,
+		readers: state.readers,
+		int64: state.int64,
+	}
+
+	if (state.depth) {
+		cursor.depth = state.depth
+	}
+
+	return cursor
+}
+
 // Adds a cursor for each box at the path, from the list of boxes of one level
 function collectIsoBoxes(
 	state: IsoBoxReadCursorState,
@@ -24,14 +46,7 @@ function collectIsoBoxes(
 			const pos = at + (view.getUint32(at) === 1 ? 16 : 8)
 
 			if (level === codes.length - 1) {
-				result.push({
-					view,
-					start: at,
-					pos,
-					end: at + size,
-					readers: state.readers,
-					int64: state.int64,
-				})
+				result.push(createCursorAt(state, at, pos, at + size))
 			} else {
 				collectIsoBoxes(state, codes, level + 1, pos, at + size, result)
 			}
@@ -44,7 +59,7 @@ function collectIsoBoxes(
  *
  * The function treats the body of each box in the path as a list of boxes. It compares the type of each box with the path.
  * The function searches every box of each type in the path, not only the first one. The result has the boxes in the order of the data.
- * `seekIsoBox` searches only the first box of each type. So the first cursor of the result can be a box that `seekIsoBox` does not find.
+ * The first cursor of the result is the box that `seekIsoBox` returns for the same input.
  * In each cursor of the result, `start` is the first byte of the box header. `pos` is the first byte after the header, and `end` is the first byte after the box.
  * For a `uuid` box, `pos` is the first byte of `usertype`.
  *
@@ -55,7 +70,7 @@ function collectIsoBoxes(
  * For such a box, move `pos` past the fields, then call the function again with that cursor.
  *
  * @param data - The data, or a read cursor. The search starts at the position of a cursor, and the function does not move that cursor. Each cursor of the result keeps the readers map and the `int64` option of the input cursor.
- * @param path - The type of each box, from the outer box to the boxes to find. With an empty path, the result has one cursor at the position of the input.
+ * @param path - The type of each box, from the outer box to the boxes to find. With an empty path, the result has one cursor at the position of the input. Each character of a type is one byte, so it must be U+00FF or below. The function does not check that rule, and the result is not defined for other characters.
  * @returns A new read cursor for each box at the path. The result is an empty array if the data has no box at the path.
  *
  * @throws RangeError if a type in the path does not have 4 characters. The message has the type.
@@ -112,14 +127,7 @@ export function seekIsoBoxes(
 	if (codes.length) {
 		collectIsoBoxes(state, codes, 0, state.pos, state.end, result)
 	} else {
-		result.push({
-			view: state.view,
-			start: state.start,
-			pos: state.pos,
-			end: state.end,
-			readers: state.readers,
-			int64: state.int64,
-		})
+		result.push(createCursorAt(state, state.start, state.pos, state.end))
 	}
 
 	return result

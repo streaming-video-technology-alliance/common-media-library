@@ -10,12 +10,16 @@ import {
 	describe,
 	filterBoxes,
 	it,
+	readChildBoxes,
 	readInt64AsBigInt,
+	readIsoBoxes,
 	readTfdt,
 	readUint8,
 	seekIsoBox,
 	seekIsoBoxes,
 	type IsoBoxReadCursor,
+	type MovieBox,
+	type ParsedIsoBox,
 } from './util/box.ts'
 
 const TFDT_PATH = ['moof', 'traf', 'tfdt']
@@ -491,6 +495,58 @@ describe('seekIsoBoxes', function () {
 			seekIsoBoxes(new Uint8Array(0), []).map(found => [found.start, found.pos, found.end]),
 			[[0, 0, 0]],
 		)
+	})
+
+	it('should keep the depth limit of readChildBoxes for the cursors of a reader', function () {
+		// 300 moov boxes, each inside the one before.
+		let bytes = boxBytes('free')
+
+		for (let i = 0; i < 300; i++) {
+			bytes = boxBytes('moov', bytes)
+		}
+
+		const readers = {
+			moov: (cursor: IsoBoxReadCursor): MovieBox => {
+				const boxes: ParsedIsoBox[] = []
+
+				for (const child of seekIsoBoxes(cursor, ['moov'])) {
+					boxes.push(...readChildBoxes({ ...child, pos: child.start }))
+				}
+
+				return { type: 'moov', boxes }
+			},
+		}
+
+		assert.throws(() => readIsoBoxes(bytes, { readers }), {
+			name: 'RangeError',
+			message: 'The box moov is deeper than the limit of 128 levels',
+		})
+	})
+
+	it('should keep the depth limit of readChildBoxes for the cursor of an empty path', function () {
+		// 300 moov boxes, each inside the one before.
+		let bytes = boxBytes('free')
+
+		for (let i = 0; i < 300; i++) {
+			bytes = boxBytes('moov', bytes)
+		}
+
+		const readers = {
+			moov: (cursor: IsoBoxReadCursor): MovieBox => {
+				const boxes: ParsedIsoBox[] = []
+
+				for (const child of seekIsoBoxes(cursor, [])) {
+					boxes.push(...readChildBoxes(child))
+				}
+
+				return { type: 'moov', boxes }
+			},
+		}
+
+		assert.throws(() => readIsoBoxes(bytes, { readers }), {
+			name: 'RangeError',
+			message: 'The box moov is deeper than the limit of 128 levels',
+		})
 	})
 
 	it('should throw a RangeError for a type that does not have 4 characters', function () {

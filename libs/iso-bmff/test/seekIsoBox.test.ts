@@ -10,15 +10,25 @@ import {
 	describe,
 	filterBoxes,
 	it,
+	readChildBoxes,
 	readInt64AsBigInt,
+	readIsoBoxes,
 	readTfdt,
 	readUint8,
 	seekIsoBox,
+	seekIsoBoxes,
 	type IsoBoxReadCursor,
+	type MovieBox,
+	type ParsedIsoBox,
 } from './util/box.ts'
 
 const TFDT_PATH = ['moof', 'traf', 'tfdt']
 const STSD_PATH = ['moov', 'trak', 'mdia', 'minf', 'stbl', 'stsd']
+
+// A box with one byte of content
+function leaf(type: string, value: number): Uint8Array {
+	return boxBytes(type, [value, 1])
+}
 
 function tfdtTime(): number {
 	const [tfdt] = filterBoxes('mss_moof_tfdt.mp4', 'tfdt', { readers: { tfdt: readTfdt } })
@@ -192,6 +202,135 @@ describe('seekIsoBox', function () {
 		const data = reduceUint8Arrays([boxBytes('aaaa', child), boxBytes('free', new Uint8Array(8))])
 
 		assert.strictEqual(seekIsoBox(data, ['aaaa', 'bbbb']), null)
+	})
+
+	it('should search a later box of a type when a box of that type has no box at the path', function () {
+		const data = reduceUint8Arrays([
+			boxBytes('aaaa', leaf('cccc', 9)),
+			boxBytes('aaaa', boxBytes('bbbb', leaf('dddd', 9)), boxBytes('bbbb', leaf('cccc', 1))),
+			boxBytes('aaaa', boxBytes('bbbb', leaf('cccc', 2))),
+		])
+		const cursor = seekIsoBox(data, ['aaaa', 'bbbb', 'cccc'])
+
+		assert.ok(cursor)
+		assert.deepStrictEqual([cursor.start, cursor.pos, cursor.end], [50, 58, 59])
+		assert.strictEqual(readUint8(cursor), 1)
+	})
+
+	it('should return the first box at the path', function () {
+		const data = reduceUint8Arrays([
+			boxBytes('aaaa', leaf('bbbb', 1), leaf('bbbb', 2)),
+			boxBytes('aaaa', leaf('bbbb', 3)),
+		])
+		const cursor = seekIsoBox(data, ['aaaa', 'bbbb'])
+
+		assert.ok(cursor)
+		assert.strictEqual(readUint8(cursor), 1)
+	})
+
+	it('should return null when no box of a type has a box at the path', function () {
+		const data = reduceUint8Arrays([
+			boxBytes('aaaa', leaf('cccc', 9)),
+			boxBytes('aaaa', boxBytes('dddd', leaf('bbbb', 9))),
+			leaf('bbbb', 9),
+		])
+
+		assert.strictEqual(seekIsoBox(data, ['aaaa', 'bbbb']), null)
+	})
+
+	it('should search a path that has one type at two levels', function () {
+		const data = reduceUint8Arrays([
+			leaf('aaaa', 9),
+			boxBytes('aaaa', leaf('bbbb', 9), leaf('aaaa', 1)),
+		])
+		const cursor = seekIsoBox(data, ['aaaa', 'aaaa'])
+
+		assert.ok(cursor)
+		assert.strictEqual(readUint8(cursor), 1)
+	})
+
+	it('should return the first cursor of seekIsoBoxes', function () {
+		const cases: [string, string[]][] = [
+			['captions_fragmented.mp4', TFDT_PATH],
+			['test_frag.mp4', STSD_PATH],
+			['test_frag.mp4', ['moov', 'trak']],
+			['test_frag.mp4', ['moof', 'traf', 'trun']],
+			['mss_moof_tfdt.mp4', ['moof', 'traf', 'sidx']],
+		]
+
+		for (const [file, path] of cases) {
+			const data = load(file)
+			const cursor = seekIsoBox(data, path)
+			const [first] = seekIsoBoxes(data, path)
+
+			assert.deepStrictEqual(
+				cursor && [cursor.start, cursor.pos, cursor.end],
+				first ? [first.start, first.pos, first.end] : null,
+			)
+		}
+	})
+
+	it('should keep the depth limit of readChildBoxes for the cursor of a reader', function () {
+		// 300 moov boxes, each inside the one before.
+		let bytes = boxBytes('free')
+
+		for (let i = 0; i < 300; i++) {
+			bytes = boxBytes('moov', bytes)
+		}
+
+		const readers = {
+			moov: (cursor: IsoBoxReadCursor): MovieBox => {
+				const boxes: ParsedIsoBox[] = []
+
+				const child = seekIsoBox(cursor, ['moov'])
+
+				if (child) {
+					boxes.push(...readChildBoxes({ ...child, pos: child.start }))
+				}
+
+				return { type: 'moov', boxes }
+			},
+		}
+
+		assert.throws(() => readIsoBoxes(bytes, { readers }), {
+			name: 'RangeError',
+			message: 'The box moov is deeper than the limit of 128 levels',
+		})
+	})
+
+	it('should search the child boxes of a box with a size of 0', function () {
+		const last = boxBytes('aaaa', leaf('bbbb', 2))
+
+		new DataView(last.buffer).setUint32(0, 0)
+
+		const cursor = seekIsoBox(reduceUint8Arrays([boxBytes('aaaa', leaf('cccc', 9)), last]), [
+			'aaaa',
+			'bbbb',
+		])
+
+		assert.ok(cursor)
+		assert.strictEqual(readUint8(cursor), 2)
+	})
+
+	it('should stop at the end of a cursor input', function () {
+		const data = reduceUint8Arrays([boxBytes('wrap', leaf('bbbb', 1)), leaf('aaaa', 9)])
+		const wrap = seekIsoBox(data, ['wrap'])
+
+		assert.ok(wrap)
+		assert.strictEqual(seekIsoBox(wrap, ['aaaa']), null)
+	})
+
+	it('should return a new cursor with the readers map of a cursor input', function () {
+		const readers = { tfdt: readTfdt }
+		const input = createIsoBoxReadCursor(load('mss_moof_tfdt.mp4'), { readers })
+		const copy = seekIsoBox(input, [])
+		const tfdt = seekIsoBox(input, TFDT_PATH)
+
+		assert.ok(copy && tfdt)
+		assert.notStrictEqual(copy, input)
+		assert.strictEqual(copy.readers, readers)
+		assert.strictEqual(tfdt.readers, readers)
+		assert.strictEqual(tfdt.view, input.view)
 	})
 
 	it('should find a box past the boxes of other types', function () {
