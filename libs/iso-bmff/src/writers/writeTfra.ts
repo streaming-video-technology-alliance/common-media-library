@@ -35,14 +35,10 @@ export function writeTfra(
 	const size = box.version === 1 ? 8 : 4
 	const start = beginIsoFullBox(cursor, 'tfra', box.version, box.flags)
 
-	const writeNumber = (value: number, lengthSize: number): void =>
-		lengthSize === 0
-			? writeUint8(cursor, value)
-			: lengthSize === 1
-				? writeUint16(cursor, value)
-				: lengthSize === 2
-					? writeUint24(cursor, value)
-					: writeUint32(cursor, value)
+	const fields = [writeUint8, writeUint16, writeUint24, writeUint32]
+	const writeTrafNumber = fields[traf]
+	const writeTrunNumber = fields[trun]
+	const writeSampleNumber = fields[sample]
 
 	writeUint32(cursor, box.trackId)
 	writeUint32(cursor, (traf << 4) | (trun << 2) | sample)
@@ -51,9 +47,9 @@ export function writeTfra(
 	for (const entry of box.entries) {
 		writeWideUint(cursor, entry.time, size)
 		writeWideUint(cursor, entry.moofOffset, size)
-		writeNumber(entry.trafNumber, traf)
-		writeNumber(entry.trunNumber, trun)
-		writeNumber(entry.sampleNumber, sample)
+		writeTrafNumber(cursor, entry.trafNumber)
+		writeTrunNumber(cursor, entry.trunNumber)
+		writeSampleNumber(cursor, entry.sampleNumber)
 	}
 
 	endIsoBox(cursor, start)
