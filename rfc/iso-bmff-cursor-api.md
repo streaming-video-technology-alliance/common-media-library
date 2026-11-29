@@ -633,3 +633,15 @@ Amended on 2026-11-28, by pull request [#767](https://github.com/streaming-video
   | `writeIsoBox` with `writeTrun`                                     | +56 bytes  | +37 bytes  |
   | `resolveTrunSamples`                                               | +146 bytes | +38 bytes  |
   | `readIsoBoxes` with `readStsz`, and `writeIsoBox` with `writeStsz` | 0 bytes    | 0 bytes    |
+
+Amended on 2026-11-28, by pull request [#770](https://github.com/streaming-video-technology-alliance/common-media-library/pull/770):
+
+- **Removed functions.** `readIsoBoxDeclaredSize`, `readIsoBoxHeaderSize`, and `isIsoBoxReadError` leave the package. The types `IsoBoxReadError` and `IsoBoxReadErrorBox` leave the package too. The items "Declared size of a box", "Reason for a 0 of `readIsoBoxSize`", "Size of a box header", and "Box of a read error" of the first amendment of #767 no longer apply.
+- **No `box` field.** `readChildBoxes` and `readIsoBoxes` no longer add the `box` field to a `RangeError`. The error of a reader reaches the caller with no change.
+- **Reason.** The player that asked for the functions of #767 does not call these three functions. No CML package calls them. A function with no caller stays out of the public API.
+- **Cost.** The package has three fewer public functions and two fewer public types than after #767. The table shows the change of each bundle.
+
+  | Bundle                                                             | Minified   | After gzip |
+  | ------------------------------------------------------------------ | ---------- | ---------- |
+  | `readIsoBoxes`                                                     | -115 bytes | -65 bytes  |
+  | `readIsoBoxes` with `readTrun`, `readTfhd`, `readTfdt`, `readMfhd` | -115 bytes | -67 bytes  |
