@@ -663,8 +663,8 @@ Amended on 2026-11-28, by pull request [#771](https://github.com/streaming-video
   | Every `emsg` box with `readEmsg`, against the loop             | +271 bytes  | +151 bytes |
   | `tkhd` and `mdhd` of every `trak` box, against the loop        | +239 bytes  | +49 bytes  |
 
-  | Task                 | Time with the loops | Time with `seekIsoBoxes` | Heap with the loops | Heap with `seekIsoBoxes` |
-  | -------------------- | ------------------- | ------------------------ | ------------------- | ------------------------ |
-  | Every `tfdt` box     | 30,917 ns           | 6,750 ns                 | 128,590 bytes       | 7,509 bytes              |
-  | Every `trun` box     | 29,840 ns           | 7,460 ns                 | 136,970 bytes       | 6,301 bytes              |
+  | Task                                                | Time with the loops | Time with `seekIsoBoxes` | Heap with the loops | Heap with `seekIsoBoxes` |
+  | --------------------------------------------------- | ------------------- | ------------------------ | ------------------- | ------------------------ |
+  | Every `tfdt` box                                    | 30,917 ns           | 6,750 ns                 | 128,590 bytes       | 7,509 bytes              |
+  | Every `trun` box                                    | 29,840 ns           | 7,460 ns                 | 136,970 bytes       | 6,301 bytes              |
   | Every `emsg` box, with no `emsg` box in the segment | 8,435 ns            | 2,325 ns                 | 36,667 bytes        | 492 bytes                |
