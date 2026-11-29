@@ -70,6 +70,8 @@ const time = cursor ? readTfdt(cursor).baseMediaDecodeTime : null;
 
 The function returns `null` for a missing box and for a truncated box. If your code reads partial data, a `null` result means that the box can be in the next bytes. The third argument takes the `int64` option, as `readIsoBoxes` does.
 
+If a box of a type has no box at the rest of the path, `seekIsoBox` searches the next box of that type. So the path `["moov", "trak", "edts"]` finds the `edts` box of the second track if the first track has none. For a missing box, the function searches every box of each type in the path.
+
 `seekIsoBox` treats the body of each box in the path as a list of boxes. Some boxes have fields before their child boxes, such as `meta`, `stsd`, and the sample entries. For such a box, move the position of the cursor past the fields, then call `seekIsoBox` again with the cursor. The second call does not move the first cursor:
 
 ```typescript
@@ -83,6 +85,39 @@ if (stsd) {
 	console.log(avc1 && avc1.end - avc1.start);
 }
 ```
+
+## Reading every box at a path
+
+`seekIsoBoxes` finds every box at a path and returns an array with a read cursor for each box. The array has the boxes in the order of the data. The function decodes no box. Use it for a list of boxes, such as the `tfdt` box of every fragment:
+
+```typescript
+import { readTfdt, seekIsoBoxes } from "@svta/cml-iso-bmff";
+
+const times = seekIsoBoxes(buffer, ["moof", "traf", "tfdt"]).map(
+	(cursor) => readTfdt(cursor).baseMediaDecodeTime,
+);
+```
+
+The function searches every box of each type in the path. So the path `["moov", "trak"]` returns a cursor for each track. The first cursor of the array is the box that `seekIsoBox` returns. Pass one of the cursors to `seekIsoBox` or to `seekIsoBoxes` to search inside that track:
+
+```typescript
+import { readMdhd, readTkhd, seekIsoBox, seekIsoBoxes } from "@svta/cml-iso-bmff";
+
+for (const trak of seekIsoBoxes(initSegment, ["moov", "trak"])) {
+	const tkhd = seekIsoBox(trak, ["tkhd"]);
+	const mdhd = seekIsoBox(trak, ["mdia", "mdhd"]);
+
+	if (tkhd && mdhd) {
+		console.log(readTkhd(tkhd).trackId, readMdhd(mdhd).timescale);
+	}
+}
+```
+
+The result is an empty array if the data has no box at the path. `seekIsoBoxes` also accepts a read cursor in place of the data. The search then starts at the position of that cursor, and the function does not move that cursor. The third argument takes the `int64` option. For a box with fields before its child boxes, move the position of a cursor past the fields first, as for `seekIsoBox`.
+
+The search of a list of boxes stops before a truncated box. If that list is the body of a box, the search continues after that box. A truncated box gives a shorter array and no error. If your code reads partial data, a missing cursor means that the box can be in the next bytes. To detect a truncated box, step over the list with `nextIsoBox`. See [Stepping over boxes](#stepping-over-boxes).
+
+`seekIsoBoxes` creates no object for a box that is not at the path. To read boxes of more than one type from one list, use `iterateChildBoxes`.
 
 ## Stepping over boxes
 

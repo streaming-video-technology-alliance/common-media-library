@@ -1093,6 +1093,12 @@ export function seekIsoBox<V extends IsoInt64 = number>(data: IsoBoxReadCursor<V
 export function seekIsoBox<V extends IsoInt64 = number>(data: IsoBoxData, path: readonly IsoBoxType[], config?: IsoBoxReadConfig<V>): IsoBoxReadCursor<V> | null;
 
 // @public
+export function seekIsoBoxes<V extends IsoInt64 = number>(data: IsoBoxReadCursor<V>, path: readonly IsoBoxType[]): IsoBoxReadCursor<V>[];
+
+// @public
+export function seekIsoBoxes<V extends IsoInt64 = number>(data: IsoBoxData, path: readonly IsoBoxType[], config?: IsoBoxReadConfig<V>): IsoBoxReadCursor<V>[];
+
+// @public
 export type SegmentIndexBox<V extends IsoInt64 = number> = FullBox & {
     type: "sidx";
     referenceId: number;
