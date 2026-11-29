@@ -53,20 +53,15 @@ describe('readTrunTotals', function () {
 		)
 	})
 
-	it('should return the header fields and the totals that readTrun gives', function () {
+	it('should return the count and the total that readTrun gives', function () {
 		const cursor = seekIsoBox(load('mss_moof_tfdt.mp4'), ['moof', 'traf', 'trun'])
 		const trun = findBox('mss_moof_tfdt.mp4', 'trun', { readers: { trun: readTrun } })
 		const samples = trun.samples ?? []
 
 		assert.ok(cursor)
 		assert.deepStrictEqual(readTrunTotals(cursor), {
-			version: trun.version,
-			flags: trun.flags,
 			sampleCount: samples.length,
-			dataOffset: trun.dataOffset,
-			firstSampleFlags: trun.firstSampleFlags,
 			totalSampleDuration: samples.reduce((sum, sample) => sum + (sample.sampleDuration ?? 0), 0),
-			totalSampleSize: samples.reduce((sum, sample) => sum + (sample.sampleSize ?? 0), 0),
 		})
 		assert.strictEqual(cursor.pos, cursor.end)
 	})
@@ -89,18 +84,10 @@ describe('readTrunTotals', function () {
 				assert.deepStrictEqual(
 					readTrunTotals(cursor),
 					{
-						version: trun.version,
-						flags: trun.flags,
 						sampleCount: samples.length,
-						dataOffset: trun.dataOffset,
-						firstSampleFlags: trun.firstSampleFlags,
 						totalSampleDuration:
 							trun.flags & 0x100
 								? samples.reduce((sum, sample) => sum + (sample.sampleDuration ?? 0), 0)
-								: undefined,
-						totalSampleSize:
-							trun.flags & 0x200
-								? samples.reduce((sum, sample) => sum + (sample.sampleSize ?? 0), 0)
 								: undefined,
 					},
 					`${file} trun ${i}`,
@@ -133,10 +120,9 @@ describe('readTrunTotals', function () {
 		const totals = readTrunTotals(cursor)
 
 		assert.strictEqual(totals.totalSampleDuration, 0x1fffffffe)
-		assert.strictEqual(totals.totalSampleSize, 0x100000000)
 	})
 
-	it('should sum each field at its position in the sample record', function () {
+	it('should sum the duration at its position in the sample record', function () {
 		// Flags 0xf05: data offset, first sample flags, and the four sample fields.
 		const bytes = boxBytes(
 			'trun',
@@ -157,19 +143,11 @@ describe('readTrunTotals', function () {
 		const cursor = seekIsoBox(bytes, ['trun'])
 
 		assert.ok(cursor)
-		assert.deepStrictEqual(readTrunTotals(cursor), {
-			version: 1,
-			flags: 0xf05,
-			sampleCount: 2,
-			dataOffset: 64,
-			firstSampleFlags: 0x02000000,
-			totalSampleDuration: 300,
-			totalSampleSize: 30,
-		})
+		assert.deepStrictEqual(readTrunTotals(cursor), { sampleCount: 2, totalSampleDuration: 300 })
 		assert.strictEqual(cursor.pos, cursor.end)
 	})
 
-	it('should return undefined for a total that the flags exclude', function () {
+	it('should return undefined for the total of a box with no sample durations', function () {
 		// Flags 0x200: the sample size only.
 		const sizes = seekIsoBox(boxBytes('trun', [0, 1], [0x200, 3], [2, 4], [10, 4], [20, 4]), [
 			'trun',
@@ -182,10 +160,9 @@ describe('readTrunTotals', function () {
 		const sizeTotals = readTrunTotals(sizes)
 		const flagTotals = readTrunTotals(flags)
 
-		assert.strictEqual(sizeTotals.totalSampleDuration, undefined)
-		assert.strictEqual(sizeTotals.totalSampleSize, 30)
-		assert.strictEqual(flagTotals.totalSampleDuration, undefined)
-		assert.strictEqual(flagTotals.totalSampleSize, undefined)
+		assert.deepStrictEqual(sizeTotals, { sampleCount: 2, totalSampleDuration: undefined })
+		assert.deepStrictEqual(flagTotals, { sampleCount: 2, totalSampleDuration: undefined })
+		assert.strictEqual(sizes.pos, sizes.end)
 		assert.strictEqual(flags.pos, flags.end)
 	})
 
@@ -198,18 +175,17 @@ describe('readTrunTotals', function () {
 
 		assert.strictEqual(totals.sampleCount, 0xffffffff)
 		assert.strictEqual(totals.totalSampleDuration, undefined)
-		assert.strictEqual(totals.totalSampleSize, undefined)
 	})
 
-	it('should return totals of 0 for a box with flags and no samples', function () {
+	it('should return a total of 0 for a box with sample durations and no samples', function () {
 		const cursor = seekIsoBox(boxBytes('trun', [0, 1], [0x300, 3], [0, 4]), ['trun'])
 
 		assert.ok(cursor)
 
 		const totals = readTrunTotals(cursor)
 
+		assert.strictEqual(totals.sampleCount, 0)
 		assert.strictEqual(totals.totalSampleDuration, 0)
-		assert.strictEqual(totals.totalSampleSize, 0)
 	})
 
 	it('should throw the RangeError of readTrun when the records pass the end of the box', function () {

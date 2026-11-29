@@ -1328,13 +1328,8 @@ export type TrackRunSampleDefaults = {
 
 // @public
 export type TrackRunTotals = {
-    version: number;
-    flags: number;
     sampleCount: number;
-    dataOffset: number | undefined;
-    firstSampleFlags: number | undefined;
     totalSampleDuration: number | undefined;
-    totalSampleSize: number | undefined;
 };
 
 // @public
