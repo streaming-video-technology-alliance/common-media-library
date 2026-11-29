@@ -454,6 +454,8 @@ const time = cursor ? readTfdt(cursor).baseMediaDecodeTime : null;
 
 The function returns `null` for a missing box and for a truncated box. If your code reads partial data, a `null` result means that the box can be in the next bytes. The third argument takes the `int64` option, as `readIsoBoxes` does.
 
+If a box of a type has no box at the rest of the path, `seekIsoBox` searches the next box of that type. So the path `["moov", "trak", "edts"]` finds the `edts` box of the second track if the first track has none. For a missing box, the function searches every box of each type in the path.
+
 `seekIsoBox` treats the body of each box in the path as a list of boxes. Some boxes have fields before their child boxes, such as `meta`, `stsd`, and the sample entries. For such a box, move the position of the cursor past the fields, then call `seekIsoBox` again with the cursor. The second call does not move the first cursor:
 
 ```typescript
@@ -480,7 +482,7 @@ const times = seekIsoBoxes(buffer, ["moof", "traf", "tfdt"]).map(
 );
 ```
 
-The function searches every box of each type in the path. So the path `["moov", "trak"]` returns a cursor for each track. `seekIsoBox` searches only the first box of each type. So the first cursor of `seekIsoBoxes` can be a box that `seekIsoBox` does not find. Pass one of the cursors to `seekIsoBox` or to `seekIsoBoxes` to search inside that track:
+The function searches every box of each type in the path. So the path `["moov", "trak"]` returns a cursor for each track. The first cursor of the array is the box that `seekIsoBox` returns. Pass one of the cursors to `seekIsoBox` or to `seekIsoBoxes` to search inside that track:
 
 ```typescript
 import { readMdhd, readTkhd, seekIsoBox, seekIsoBoxes } from "@svta/cml-iso-bmff";
