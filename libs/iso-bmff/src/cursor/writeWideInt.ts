@@ -1,5 +1,6 @@
 import type { IsoBoxWriteCursor } from '../IsoBoxWriteCursor.ts'
 import { checkInteger } from './checkInteger.ts'
+import { failRange } from './failRange.ts'
 import { reserve } from './reserve.ts'
 import { writeInt32 } from './writeInt32.ts'
 import { writeUint32 } from './writeUint32.ts'
@@ -26,7 +27,7 @@ import { writeUint32 } from './writeUint32.ts'
 export function writeWideInt(cursor: IsoBoxWriteCursor, value: number | bigint, size: 4 | 8): void {
 	if (typeof value === 'bigint') {
 		if (BigInt.asIntN(size * 8, value) !== value) {
-			throw new RangeError(`writeWideInt: value must fit in ${size} bytes, received ${value}`)
+			failRange('writeWideInt: value', `fit in ${size} bytes`, value)
 		}
 
 		if (size === 8) {

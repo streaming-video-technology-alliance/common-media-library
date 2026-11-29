@@ -1657,7 +1657,6 @@ export type AudioRenderingIndicationBox = FullBox & {
 
 // @public
 export type AudioSampleEntry<T extends IsoBoxType = AudioSampleEntryType, V extends IsoInt64 = number> = SampleEntry<T, V> & {
-    type: T;
     entryVersion?: number;
     channelCount: number;
     sampleSize: number;
@@ -3003,7 +3002,6 @@ export type VideoMediaHeaderBox = FullBox & {
 
 // @public
 export type VisualSampleEntry<T extends IsoBoxType = VisualSampleEntryType, V extends IsoInt64 = number> = SampleEntry<T, V> & {
-    type: T;
     preDefined1?: number;
     preDefined2?: number[];
     width: number;

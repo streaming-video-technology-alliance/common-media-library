@@ -1,5 +1,6 @@
 import type { IsoBoxWriteCursor } from '../IsoBoxWriteCursor.ts'
 import { checkInteger } from './checkInteger.ts'
+import { failRange } from './failRange.ts'
 import { writeUint32 } from './writeUint32.ts'
 import { writeUint64 } from './writeUint64.ts'
 
@@ -35,9 +36,7 @@ export function writeWideUint(
 		}
 
 		if (BigInt.asUintN(32, value) !== value) {
-			throw new RangeError(
-				`writeWideUint: value must be in the range 0 to 2^32 - 1, received ${value}`,
-			)
+			failRange('writeWideUint: value', 'in the range 0 to 2^32 - 1', value)
 		}
 
 		value = Number(value)
