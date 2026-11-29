@@ -297,7 +297,7 @@ An error of a reader reaches the caller of `readIsoBoxes`. See [Incomplete boxes
 
 `readIsoBoxes` finds a reader by the exact type and by the trimmed type. A reader under the key `url` reads the `"url "` box. The box type has a trailing space.
 
-`IsoBoxMap` names the sample entry types of these codecs: `ac-3`, `ac-4`, `av01`, `dav1`, `dva1`, `dvav`, `dvh1`, `dvhe`, `ec-3`, `fLaC`, `Opus`, and `vp09`. The default configuration has no reader for these types. Add `readAudioSampleEntry` or `readVisualSampleEntry` to the `readers` map under the type, such as `{ "ec-3": readAudioSampleEntry }`.
+`IsoBoxMap` names the sample entry types of these codecs: `ac-3`, `ac-4`, `av01`, `dav1`, `dva1`, `dvav`, `dvh1`, `dvhe`, `ec-3`, `fLaC`, `Opus`, and `vp09`. The default configuration has no reader for these types. Add `readAudioSampleEntry` or `readVisualSampleEntry` to the `readers` map under the key of the sample entry type, such as `{ "ec-3": readAudioSampleEntry }`.
 
 ## Reading `uuid` boxes
 

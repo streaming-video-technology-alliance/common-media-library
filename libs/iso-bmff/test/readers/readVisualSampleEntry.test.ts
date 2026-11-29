@@ -33,7 +33,7 @@ function visualSampleEntryBytes(type: string): Uint8Array<ArrayBuffer> {
 }
 
 describe('readVisualSampleEntry', function () {
-	it('should read a sample entry of a type that VisualSampleEntryType does not list', function () {
+	it('should read a sample entry of a type with no default reader', function () {
 		// #region example
 		// A vp09 sample entry of 86 bytes: the box header, then the visual sample entry fields, all 0.
 		const bytes = new Uint8Array(86)
@@ -89,7 +89,7 @@ describe('readVisualSampleEntry', function () {
 		assert.strictEqual(cursor.pos, 86)
 	})
 
-	it('should keep the literal box type and the int64 mode in a readers map', function () {
+	it('should be a valid reader in both int64 modes', function () {
 		const bytes = visualSampleEntryBytes('av01')
 		const [entry] = readIsoBoxes(bytes, { readers: { av01: readVisualSampleEntry } })
 		const [bigEntry] = readIsoBoxes(bytes, {
@@ -104,7 +104,7 @@ describe('readVisualSampleEntry', function () {
 		assert.deepStrictEqual(bigEntry, entry)
 	})
 
-	it('should not register under the key of an audio sample entry', function () {
+	it('should be a compile error under the key of an audio sample entry', function () {
 		const bytes = visualSampleEntryBytes('ec-3')
 		// @ts-expect-error The reader of `ec-3` returns an `AudioSampleEntry`.
 		const boxes = readIsoBoxes(bytes, { readers: { 'ec-3': readVisualSampleEntry } })

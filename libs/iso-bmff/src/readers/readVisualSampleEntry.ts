@@ -15,7 +15,7 @@ import { readCompressorName } from '../cursor/readCompressorName.ts'
  * ISO/IEC 14496-12:2015 - 12.1.3
  *
  * The readers map takes the function under a key of `IsoBoxMap`, such as `av01` or `vp09`.
- * Add another type to `IsoCustomBoxMap` first.
+ * For a box type that the package does not name, add the box type to `IsoCustomBoxMap` first.
  *
  * @param cursor - The read cursor at the first byte after the box header
  * @param type - The type of `VisualSampleEntry` to read

@@ -12,7 +12,7 @@ import { readChildBoxes } from '../readChildBoxes.ts'
  * ISO/IEC 14496-12:2015 - 12.2.3
  *
  * The readers map takes the function under a key of `IsoBoxMap`, such as `ac-3` or `ec-3`.
- * Add another type to `IsoCustomBoxMap` first.
+ * For a box type that the package does not name, add the box type to `IsoCustomBoxMap` first.
  *
  * @param cursor - The read cursor at the first byte after the box header
  * @param type - The type of `AudioSampleEntry` to read

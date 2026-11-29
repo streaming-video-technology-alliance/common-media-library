@@ -650,5 +650,5 @@ Amended on 2026-11-29, by issue [#743](https://github.com/streaming-video-techno
 
 - **Sample entry readers.** `readAudioSampleEntry` and `readVisualSampleEntry` are public. Both functions take `(cursor, type)`, the parameters of `IsoBoxReader`. The readers map takes each function under the key of a sample entry type, such as `{ av01: readVisualSampleEntry }`.
 - **Reader factories.** `createAudioSampleEntryReader` and `createVisualSampleEntryReader` leave the package. In a readers map, `createVisualSampleEntryReader('av01')` becomes `readVisualSampleEntry`.
-- **Result type.** A box from that reader narrows to `VisualSampleEntry<'av01', number>`. With `readInt64AsBigInt`, the box narrows to `VisualSampleEntry<'av01', bigint>`.
+- **Result type.** A box from `{ av01: readVisualSampleEntry }` narrows to `VisualSampleEntry<'av01', number>`. With `readInt64AsBigInt`, the box narrows to `VisualSampleEntry<'av01', bigint>`.
 - **Readers of one type.** The nine readers of one sample entry type, such as `readAvc1` and `readMp4a`, do not change.

@@ -32,7 +32,7 @@ function audioSampleEntryBytes(type: string): Uint8Array<ArrayBuffer> {
 }
 
 describe('readAudioSampleEntry', function () {
-	it('should read a sample entry of a type that AudioSampleEntryType does not list', async function () {
+	it('should read a sample entry of a type with no default reader', async function () {
 		// #region example
 		const isoFile = await readFile(new URL('../fixtures/SRMP_AC4.mp4', import.meta.url))
 		const boxes = readIsoBoxes(isoFile, {
@@ -44,7 +44,7 @@ describe('readAudioSampleEntry', function () {
 
 		const stsd = findIsoBox(boxes, box => isIsoBoxType('stsd', box))
 
-		// The type of `entries` lists the built-in sample entries, so give the entry its type.
+		// `stsd.boxes` can hold any sample entry, so give the entry its type.
 		const entry = stsd?.boxes[0] as AudioSampleEntry<'ac-4'> | undefined
 		// #endregion example
 
@@ -85,7 +85,7 @@ describe('readAudioSampleEntry', function () {
 		assert.strictEqual(cursor.pos, 36)
 	})
 
-	it('should keep the literal box type and the int64 mode in a readers map', function () {
+	it('should be a valid reader in both int64 modes', function () {
 		const bytes = audioSampleEntryBytes('ec-3')
 		const [entry] = readIsoBoxes(bytes, { readers: { 'ec-3': readAudioSampleEntry } })
 		const [bigEntry] = readIsoBoxes(bytes, {
@@ -100,7 +100,7 @@ describe('readAudioSampleEntry', function () {
 		assert.deepStrictEqual(bigEntry, entry)
 	})
 
-	it('should not register under the key of a visual sample entry', function () {
+	it('should be a compile error under the key of a visual sample entry', function () {
 		const bytes = audioSampleEntryBytes('av01')
 		// @ts-expect-error The reader of `av01` returns a `VisualSampleEntry`.
 		const boxes = readIsoBoxes(bytes, { readers: { av01: readAudioSampleEntry } })

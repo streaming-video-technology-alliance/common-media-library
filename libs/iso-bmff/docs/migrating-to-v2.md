@@ -242,7 +242,7 @@ A field rename changes the keys of a reader result. The compiler does not report
 | `IsoBoxReadableStream` | `createIsoBoxReadableStream` |
 | `fourCcToUint32` | A field with a four-character code is a string. To convert a code, compute `new DataView(Uint8Array.from(code, char => char.charCodeAt(0)).buffer).getUint32(0)`. |
 | `readAudioSampleEntryBox(type, view)`, `readVisualSampleEntryBox(type, view)` | `readAudioSampleEntry(cursor, type)` and `readVisualSampleEntry(cursor, type)`. The cursor is the first argument. |
-| `createAudioSampleEntryReader(type)`, `createVisualSampleEntryReader(type)` | `readAudioSampleEntry` and `readVisualSampleEntry`. Put the function in the `readers` map under the box type, such as `{ av01: readVisualSampleEntry }`. |
+| `createAudioSampleEntryReader(type)`, `createVisualSampleEntryReader(type)` | `readAudioSampleEntry` and `readVisualSampleEntry`. Put each function in the `readers` map under the key of a sample entry type, such as `{ av01: readVisualSampleEntry }`. |
 | `EventMessageBoxBase`, `EventMessageBoxV0`, `EventMessageBoxV1` | `EventMessageBox`. Read the field of the version, such as `box.presentationTimeDelta ?? box.presentationTime`. |
 | `isFullBox` | `isIsoBoxType`, or a test such as `'version' in box && 'flags' in box` |
 | The child types, such as `MovieBoxChild` and `VisualSampleEntryBoxChild` | `ParsedIsoBox` |

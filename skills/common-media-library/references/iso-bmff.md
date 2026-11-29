@@ -315,7 +315,7 @@ A field rename changes the keys of a reader result. The compiler does not report
 | `IsoBoxReadableStream` | `createIsoBoxReadableStream` |
 | `fourCcToUint32` | A field with a four-character code is a string. To convert a code, compute `new DataView(Uint8Array.from(code, char => char.charCodeAt(0)).buffer).getUint32(0)`. |
 | `readAudioSampleEntryBox(type, view)`, `readVisualSampleEntryBox(type, view)` | `readAudioSampleEntry(cursor, type)` and `readVisualSampleEntry(cursor, type)`. The cursor is the first argument. |
-| `createAudioSampleEntryReader(type)`, `createVisualSampleEntryReader(type)` | `readAudioSampleEntry` and `readVisualSampleEntry`. Put the function in the `readers` map under the box type, such as `{ av01: readVisualSampleEntry }`. |
+| `createAudioSampleEntryReader(type)`, `createVisualSampleEntryReader(type)` | `readAudioSampleEntry` and `readVisualSampleEntry`. Put each function in the `readers` map under the key of a sample entry type, such as `{ av01: readVisualSampleEntry }`. |
 | `EventMessageBoxBase`, `EventMessageBoxV0`, `EventMessageBoxV1` | `EventMessageBox`. Read the field of the version, such as `box.presentationTimeDelta ?? box.presentationTime`. |
 | `isFullBox` | `isIsoBoxType`, or a test such as `'version' in box && 'flags' in box` |
 | The child types, such as `MovieBoxChild` and `VisualSampleEntryBoxChild` | `ParsedIsoBox` |
@@ -682,7 +682,7 @@ An error of a reader reaches the caller of `readIsoBoxes`. See [Incomplete boxes
 
 `readIsoBoxes` finds a reader by the exact type and by the trimmed type. A reader under the key `url` reads the `"url "` box. The box type has a trailing space.
 
-`IsoBoxMap` names the sample entry types of these codecs: `ac-3`, `ac-4`, `av01`, `dav1`, `dva1`, `dvav`, `dvh1`, `dvhe`, `ec-3`, `fLaC`, `Opus`, and `vp09`. The default configuration has no reader for these types. Add `readAudioSampleEntry` or `readVisualSampleEntry` to the `readers` map under the type, such as `{ "ec-3": readAudioSampleEntry }`.
+`IsoBoxMap` names the sample entry types of these codecs: `ac-3`, `ac-4`, `av01`, `dav1`, `dva1`, `dvav`, `dvh1`, `dvhe`, `ec-3`, `fLaC`, `Opus`, and `vp09`. The default configuration has no reader for these types. Add `readAudioSampleEntry` or `readVisualSampleEntry` to the `readers` map under the key of the sample entry type, such as `{ "ec-3": readAudioSampleEntry }`.
 
 ## Reading `uuid` boxes
 
