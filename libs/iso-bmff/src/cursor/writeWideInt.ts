@@ -27,7 +27,7 @@ import { writeUint32 } from './writeUint32.ts'
 export function writeWideInt(cursor: IsoBoxWriteCursor, value: number | bigint, size: 4 | 8): void {
 	if (typeof value === 'bigint') {
 		if (BigInt.asIntN(size * 8, value) !== value) {
-			failRange('writeWideInt: value', `fit in ${size} bytes`, value)
+			failRange('writeWideInt: value', `an integer that fits in ${size} bytes`, value)
 		}
 
 		if (size === 8) {
