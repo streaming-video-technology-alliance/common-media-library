@@ -1,38 +1,5 @@
-import { seekIsoBox } from '@svta/cml-iso-bmff'
+import { readTrun, seekIsoBox } from '@svta/cml-iso-bmff'
 import { equal, ok } from 'node:assert'
-
-/**
- * Parse the trun box from an m4s segment to extract sample sizes.
- */
-export function parseTrunSamples(view: DataView, trunOffset: number): { size: number }[] {
-	const versionAndFlags = view.getUint32(trunOffset + 8)
-	const flags = versionAndFlags & 0xffffff
-
-	const dataOffsetPresent = !!(flags & 0x001)
-	const firstSampleFlagsPresent = !!(flags & 0x004)
-	const sampleDurationPresent = !!(flags & 0x100)
-	const sampleSizePresent = !!(flags & 0x200)
-	const sampleFlagsPresent = !!(flags & 0x400)
-	const sampleCTOPresent = !!(flags & 0x800)
-
-	const sampleCount = view.getUint32(trunOffset + 12)
-	let pos = trunOffset + 16
-
-	if (dataOffsetPresent) pos += 4
-	if (firstSampleFlagsPresent) pos += 4
-
-	const samples: { size: number }[] = []
-	for (let i = 0; i < sampleCount; i++) {
-		if (sampleDurationPresent) pos += 4
-		const size = sampleSizePresent ? view.getUint32(pos) : 0
-		if (sampleSizePresent) pos += 4
-		if (sampleFlagsPresent) pos += 4
-		if (sampleCTOPresent) pos += 4
-		samples.push({ size })
-	}
-
-	return samples
-}
 
 /**
  * Parse an m4s segment and return the DataView, mdat body start offset, and sample sizes.
@@ -49,9 +16,11 @@ export function parseSegment(file: Buffer): {
 	const trun = seekIsoBox(moof, ['traf', 'trun'])
 	ok(trun, 'traf or trun box not found or truncated')
 
-	const dataOffset = view.getInt32(trun.start + 16)
+	const { dataOffset, samples: records } = readTrun(trun)
+	ok(dataOffset !== undefined, 'trun box has no data_offset')
+	ok(records, 'trun box has no sample records')
 	const mdatBodyStart = moof.start + dataOffset
-	const samples = parseTrunSamples(view, trun.start)
+	const samples = records.map(({ sampleSize }) => ({ size: sampleSize ?? 0 }))
 
 	return { view, mdatBodyStart, samples }
 }
