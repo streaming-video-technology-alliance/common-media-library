@@ -1,7 +1,21 @@
-import type { TrackExtendsBox } from '../boxes/TrackExtendsBox.ts'
-import type { TrackFragmentHeaderBox } from '../boxes/TrackFragmentHeaderBox.ts'
 import type { TrackRunBox } from '../boxes/TrackRunBox.ts'
-import type { IsoInt64 } from '../IsoInt64.ts'
+
+/**
+ * The sample defaults that `resolveTrunSamples` reads from a `tfhd` box or a `trex` box.
+ *
+ * A `TrackFragmentHeaderBox` and a `TrackExtendsBox` are assignable to the type.
+ * An object with only these fields is also valid, for defaults that do not come from a parsed box.
+ *
+ * @public
+ */
+export type TrackRunSampleDefaults = {
+	/** The default duration of a sample, in the timescale of the track. */
+	readonly defaultSampleDuration?: number
+	/** The default size of a sample in bytes. */
+	readonly defaultSampleSize?: number
+	/** The default flags of a sample. */
+	readonly defaultSampleFlags?: number
+}
 
 /**
  * One sample of a `trun` box with the values that the `tfhd` and `trex` defaults supply.
@@ -37,8 +51,11 @@ export type ResolvedTrackRunSample = {
  * The size of that box sets no limit on `sampleCount`. For data from the network, check `sampleCount` before the call.
  *
  * @param trun - The `trun` box.
- * @param tfhd - The `tfhd` box of the same `traf` box, or `null`.
- * @param trex - The `trex` box of the track, from the `moov` box.
+ * The function reads only the three default fields of the `tfhd` box and the `trex` box.
+ * Each parameter also accepts an object with only those fields.
+ *
+ * @param tfhd - The `tfhd` box of the same `traf` box, or its sample defaults, or `null`.
+ * @param trex - The `trex` box of the track, from the `moov` box, or its three sample defaults.
  * @returns One object for each sample of the `trun` box, in the order of the box. Every field is a number.
  *
  * @example
@@ -48,8 +65,8 @@ export type ResolvedTrackRunSample = {
  */
 export function resolveTrunSamples(
 	trun: TrackRunBox,
-	tfhd: TrackFragmentHeaderBox<IsoInt64> | null | undefined,
-	trex: TrackExtendsBox,
+	tfhd: TrackRunSampleDefaults | null | undefined,
+	trex: Required<TrackRunSampleDefaults>,
 ): Required<ResolvedTrackRunSample>[]
 /**
  * Resolves the fields of each sample of a `trun` box from the defaults of the `tfhd` box, with no `trex` box.
@@ -63,21 +80,21 @@ export function resolveTrunSamples(
  * The size of that box sets no limit on `sampleCount`. For data from the network, check `sampleCount` before the call.
  *
  * @param trun - The `trun` box.
- * @param tfhd - The `tfhd` box of the same `traf` box. The parameter is optional and accepts `null`.
- * @param trex - The `trex` box of the track. The parameter is optional and accepts `null`.
+ * @param tfhd - The `tfhd` box of the same `traf` box, or its sample defaults. The parameter is optional and accepts `null`.
+ * @param trex - The `trex` box of the track, or its sample defaults. The parameter is optional and accepts `null`.
  * @returns One object for each sample of the `trun` box, in the order of the box.
  *
  * @public
  */
 export function resolveTrunSamples(
 	trun: TrackRunBox,
-	tfhd?: TrackFragmentHeaderBox<IsoInt64> | null,
-	trex?: TrackExtendsBox | null,
+	tfhd?: TrackRunSampleDefaults | null,
+	trex?: TrackRunSampleDefaults | null,
 ): ResolvedTrackRunSample[]
 export function resolveTrunSamples(
 	trun: TrackRunBox,
-	tfhd?: TrackFragmentHeaderBox<IsoInt64> | null,
-	trex?: TrackExtendsBox | null,
+	tfhd?: TrackRunSampleDefaults | null,
+	trex?: TrackRunSampleDefaults | null,
 ): ResolvedTrackRunSample[] {
 	const duration = tfhd?.defaultSampleDuration ?? trex?.defaultSampleDuration
 	const size = tfhd?.defaultSampleSize ?? trex?.defaultSampleSize

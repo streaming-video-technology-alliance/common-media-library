@@ -175,6 +175,36 @@ describe('resolveTrunSamples', function () {
 		])
 	})
 
+	it('should accept sample defaults that do not come from a parsed box', function () {
+		// #region defaults
+		const samples = resolveTrunSamples(
+			TRUN,
+			{ defaultSampleDuration: 500 },
+			{ defaultSampleDuration: 1000, defaultSampleSize: 2000, defaultSampleFlags: 0 },
+		)
+		// #endregion defaults
+
+		expectType<Equal<(typeof samples)[number]['sampleDuration'], number>>(true)
+		assert.deepStrictEqual(
+			samples,
+			resolveTrunSamples(
+				TRUN,
+				{ ...TFHD, defaultSampleDuration: 500, defaultSampleFlags: undefined },
+				{ ...TREX, defaultSampleFlags: 0 },
+			),
+		)
+		assert.strictEqual(samples[0]?.sampleDuration, 500)
+		assert.strictEqual(samples[1]?.sampleFlags, 0)
+	})
+
+	it('should return optional fields for trex defaults with a missing field', function () {
+		const samples = resolveTrunSamples(TRUN, null, { defaultSampleDuration: 1000 })
+
+		expectType<Equal<(typeof samples)[number]['sampleFlags'], number | undefined>>(true)
+		assert.strictEqual(samples[1]?.sampleDuration, 1000)
+		assert.strictEqual(samples[1]?.sampleFlags, undefined)
+	})
+
 	it('should accept null for the tfhd box and the trex box', function () {
 		const samples = resolveTrunSamples(TRUN, null, null)
 
