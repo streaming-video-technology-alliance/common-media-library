@@ -31,6 +31,22 @@ function leaf(type: string, value: number): Uint8Array {
 	return boxBytes(type, [value, 1])
 }
 
+// A box with a largesize field
+function largeBox(type: string, body: Uint8Array): Uint8Array {
+	const box = new Uint8Array(16 + body.length)
+	const view = new DataView(box.buffer)
+
+	view.setUint32(0, 1)
+	box.set(
+		[...type].map(char => char.charCodeAt(0)),
+		4,
+	)
+	view.setUint32(12, box.length)
+	box.set(body, 16)
+
+	return box
+}
+
 function firstBytes(cursors: IsoBoxReadCursor[]): number[] {
 	return cursors.map(cursor => readUint8(cursor))
 }
@@ -116,6 +132,38 @@ describe('seekIsoBoxes', function () {
 		assert.deepStrictEqual(firstBytes(seekIsoBoxes(data, ['aaaa', 'bbbb'])), [1])
 	})
 
+	it('should search a path that has one type at two levels', function () {
+		const data = reduceUint8Arrays([
+			boxBytes('aaaa', leaf('aaaa', 1), leaf('bbbb', 9), leaf('aaaa', 2)),
+			leaf('aaaa', 9),
+			boxBytes('aaaa', boxBytes('bbbb', leaf('aaaa', 9)), leaf('aaaa', 3)),
+		])
+
+		assert.deepStrictEqual(firstBytes(seekIsoBoxes(data, ['aaaa', 'aaaa'])), [1, 2, 3])
+		assert.deepStrictEqual(
+			firstBytes(
+				seekIsoBoxes(boxBytes('aaaa', leaf('aaaa', 9), boxBytes('aaaa', leaf('aaaa', 4))), [
+					'aaaa',
+					'aaaa',
+					'aaaa',
+				]),
+			),
+			[4],
+		)
+	})
+
+	it('should compare every character of a type', function () {
+		const data = reduceUint8Arrays([
+			leaf('baaa', 9),
+			leaf('abaa', 9),
+			leaf('aaaa', 1),
+			leaf('aaba', 9),
+			leaf('aaab', 9),
+		])
+
+		assert.deepStrictEqual(firstBytes(seekIsoBoxes(data, ['aaaa'])), [1])
+	})
+
 	it('should return an empty array for a missing box', function () {
 		const data = load('mss_moof_tfdt.mp4')
 
@@ -178,6 +226,41 @@ describe('seekIsoBoxes', function () {
 		)
 	})
 
+	it('should search the child boxes of a box with a size of 0', function () {
+		const last = boxBytes('aaaa', leaf('bbbb', 2), leaf('bbbb', 3))
+
+		new DataView(last.buffer).setUint32(0, 0)
+
+		const data = reduceUint8Arrays([boxBytes('aaaa', leaf('bbbb', 1)), last])
+
+		assert.deepStrictEqual(firstBytes(seekIsoBoxes(data, ['aaaa', 'bbbb'])), [1, 2, 3])
+	})
+
+	it('should accept a DataView and an ArrayBuffer', function () {
+		const bytes = reduceUint8Arrays([
+			new Uint8Array(3),
+			new Uint8Array(load('captions_fragmented.mp4')),
+		])
+		const expected = tfdtTimes('captions_fragmented.mp4')
+		const view = new DataView(bytes.buffer, bytes.byteOffset + 3, bytes.length - 3)
+		const buffer = bytes.buffer.slice(bytes.byteOffset + 3, bytes.byteOffset + bytes.length)
+
+		assert.deepStrictEqual(
+			seekIsoBoxes(view, TFDT_PATH).map(cursor => readTfdt(cursor).baseMediaDecodeTime),
+			expected,
+		)
+		assert.deepStrictEqual(
+			seekIsoBoxes(buffer, TFDT_PATH).map(cursor => readTfdt(cursor).baseMediaDecodeTime),
+			expected,
+		)
+	})
+
+	it('should accept a readonly path', function () {
+		const path = ['moof', 'traf', 'tfdt'] as const
+
+		assert.strictEqual(seekIsoBoxes(load('mss_moof_tfdt.mp4'), path).length, 1)
+	})
+
 	it('should count the positions from the first byte of a subarray input', function () {
 		const data = new Uint8Array(load('captions_fragmented.mp4'))
 		const input = reduceUint8Arrays([new Uint8Array(5), data]).subarray(5)
@@ -210,7 +293,7 @@ describe('seekIsoBoxes', function () {
 		const found = seekIsoBoxes(cursor, ['aaaa'])
 
 		assert.deepStrictEqual(firstBytes(found), [3, 4])
-		assert.strictEqual(cursor.pos, 26)
+		assert.deepStrictEqual([cursor.start, cursor.pos, cursor.end], [9, 26, 44])
 	})
 
 	it('should search the child boxes of a cursor after the caller moves its position', function () {
@@ -272,11 +355,22 @@ describe('seekIsoBoxes', function () {
 
 		assert.ok(tfdt)
 		expectType<Equal<typeof cursors, IsoBoxReadCursor<bigint>[]>>(true)
+		assert.strictEqual(tfdt.view, cursor.view)
 		assert.strictEqual(tfdt.readers, readers)
 		assert.strictEqual(tfdt.int64, readInt64AsBigInt)
 		assert.strictEqual(
 			readTfdt(tfdt).baseMediaDecodeTime,
 			BigInt(tfdtTimes('mss_moof_tfdt.mp4')[0] ?? -1),
+		)
+	})
+
+	it('should reject a configuration with a cursor input at compile time', function () {
+		const cursor = createIsoBoxReadCursor(load('mss_moof_tfdt.mp4'))
+
+		assert.strictEqual(
+			// @ts-expect-error A cursor has its configuration, so the call takes no third argument.
+			seekIsoBoxes(cursor, TFDT_PATH, { int64: readInt64AsBigInt }).length,
+			1,
 		)
 	})
 
@@ -301,10 +395,17 @@ describe('seekIsoBoxes', function () {
 		assert.strictEqual(readUint8(cursor), 7)
 	})
 
+	it('should start the list of boxes of a uuid box at the first byte of usertype', function () {
+		const data = boxBytes('uuid', leaf('bbbb', 1), leaf('bbbb', 2))
+
+		assert.deepStrictEqual(firstBytes(seekIsoBoxes(data, ['uuid', 'bbbb'])), [1, 2])
+	})
+
 	it('should stop before a uuid box with no room for usertype', function () {
 		const short = boxBytes('uuid', new Uint8Array(15))
 
 		assert.deepStrictEqual(seekIsoBoxes(boxBytes('uuid'), ['uuid']), [])
+		assert.deepStrictEqual(seekIsoBoxes(boxBytes('uuid', new Uint8Array(15)), ['uuid']), [])
 		assert.deepStrictEqual(
 			firstBytes(
 				seekIsoBoxes(reduceUint8Arrays([leaf('aaaa', 1), short, leaf('aaaa', 2)]), ['aaaa']),
@@ -314,14 +415,7 @@ describe('seekIsoBoxes', function () {
 	})
 
 	it('should return a cursor after the header of a box with a largesize', function () {
-		const large = new Uint8Array(17)
-		const view = new DataView(large.buffer)
-
-		view.setUint32(0, 1)
-		view.setUint32(4, 0x6d646174) // mdat
-		view.setUint32(12, 17)
-		large[16] = 0xaa
-
+		const large = largeBox('mdat', new Uint8Array([0xaa]))
 		const cursors = seekIsoBoxes(reduceUint8Arrays([boxBytes('free'), large, large]), ['mdat'])
 
 		assert.deepStrictEqual(
@@ -335,20 +429,25 @@ describe('seekIsoBoxes', function () {
 	})
 
 	it('should search the child boxes of a box with a largesize', function () {
-		const child = leaf('bbbb', 5)
-		const large = new Uint8Array(16 + child.length)
-		const view = new DataView(large.buffer)
-
-		view.setUint32(0, 1)
-		view.setUint32(4, 0x61616161) // aaaa
-		view.setUint32(12, large.length)
-		large.set(child, 16)
-
-		const [cursor] = seekIsoBoxes(large, ['aaaa', 'bbbb'])
+		const [cursor] = seekIsoBoxes(largeBox('aaaa', leaf('bbbb', 5)), ['aaaa', 'bbbb'])
 
 		assert.ok(cursor)
 		assert.strictEqual(cursor.start, 16)
 		assert.strictEqual(readUint8(cursor), 5)
+	})
+
+	it('should return a box with a largesize below the first level', function () {
+		const data = boxBytes('aaaa', leaf('bbbb', 1), largeBox('bbbb', leaf('cccc', 5)))
+		const cursors = seekIsoBoxes(data, ['aaaa', 'bbbb'])
+
+		assert.deepStrictEqual(
+			cursors.map(cursor => [cursor.start, cursor.pos, cursor.end]),
+			[
+				[8, 16, 17],
+				[17, 33, 42],
+			],
+		)
+		assert.deepStrictEqual(firstBytes(seekIsoBoxes(data, ['aaaa', 'bbbb', 'cccc'])), [5])
 	})
 
 	it('should find a box whose type has a byte above 0x7f', function () {
@@ -388,11 +487,16 @@ describe('seekIsoBoxes', function () {
 			seekIsoBoxes(boxBytes('free'), []).map(found => [found.start, found.pos, found.end]),
 			[[0, 0, 8]],
 		)
+		assert.deepStrictEqual(
+			seekIsoBoxes(new Uint8Array(0), []).map(found => [found.start, found.pos, found.end]),
+			[[0, 0, 0]],
+		)
 	})
 
 	it('should throw a RangeError for a type that does not have 4 characters', function () {
 		assert.throws(() => seekIsoBoxes(boxBytes('free'), ['fre']), /"fre"/)
 		assert.throws(() => seekIsoBoxes(boxBytes('free'), ['freee']), RangeError)
+		assert.throws(() => seekIsoBoxes(new Uint8Array(0), ['x']), RangeError)
 	})
 
 	it('should throw a RangeError for a bad type after a missing box', function () {
