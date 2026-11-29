@@ -55,6 +55,8 @@ export type TrackRunTotals = {
  *
  * @throws RangeError if the sample records of `sample_count` pass the end of the box. The message is the message of `readTrun`.
  *
+ * @throws RangeError if a header field passes the end of the box.
+ *
  * @example
  * {@includeCode ../../test/readers/readTrunTotals.test.ts#example}
  *

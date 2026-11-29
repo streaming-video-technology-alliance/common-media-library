@@ -1,10 +1,14 @@
 import {
 	assert,
 	describe,
+	filterBoxes,
 	findBox,
 	it,
+	readTfhd,
+	readTrex,
 	readTrun,
 	readTrunTotals,
+	resolveTrunSamples,
 	seekIsoBox,
 	seekIsoBoxes,
 } from '../util/box.ts'
@@ -12,27 +16,40 @@ import { load } from '../util/load.ts'
 import { boxBytes } from '../util/wideBoxes.ts'
 
 describe('readTrunTotals', function () {
-	it('should read the sample count and the totals of a trun box', function () {
+	it('should read the sample count and the duration of each trun box', function () {
 		// #region example
-		const segment = load('mss_moof_tfdt.mp4')
+		const file = load('captions_fragmented.mp4')
+		const trex = seekIsoBox(file, ['moov', 'mvex', 'trex'])
+		const trexDuration = trex ? readTrex(trex).defaultSampleDuration : 0
 		let sampleCount = 0
 		let duration = 0
 
-		for (const cursor of seekIsoBoxes(segment, ['moof', 'traf', 'trun'])) {
-			const totals = readTrunTotals(cursor)
+		for (const traf of seekIsoBoxes(file, ['moof', 'traf'])) {
+			const tfhd = seekIsoBox(traf, ['tfhd'])
+			const defaultDuration =
+				(tfhd ? readTfhd(tfhd).defaultSampleDuration : undefined) ?? trexDuration
 
-			sampleCount += totals.sampleCount
-			duration += totals.totalSampleDuration ?? 0 // 0 for a box with no sample durations
+			for (const cursor of seekIsoBoxes(traf, ['trun'])) {
+				const totals = readTrunTotals(cursor)
+
+				sampleCount += totals.sampleCount
+				// A box with no sample durations takes the default for each sample.
+				duration += totals.totalSampleDuration ?? totals.sampleCount * defaultDuration
+			}
 		}
 		// #endregion example
 
-		const trun = findBox('mss_moof_tfdt.mp4', 'trun', { readers: { trun: readTrun } })
-		const samples = trun.samples ?? []
+		const trexBox = findBox('captions_fragmented.mp4', 'trex', { readers: { trex: readTrex } })
+		const tfhds = filterBoxes('captions_fragmented.mp4', 'tfhd', { readers: { tfhd: readTfhd } })
+		const truns = filterBoxes('captions_fragmented.mp4', 'trun', { readers: { trun: readTrun } })
+		const samples = truns.flatMap((trun, i) => resolveTrunSamples(trun, tfhds[i], trexBox))
 
-		assert.strictEqual(sampleCount, 93)
+		assert.strictEqual(truns.length, tfhds.length)
+		assert.ok(truns.some(trun => !(trun.flags & 0x100)))
+		assert.strictEqual(sampleCount, samples.length)
 		assert.strictEqual(
 			duration,
-			samples.reduce((sum, sample) => sum + (sample.sampleDuration ?? 0), 0),
+			samples.reduce((sum, sample) => sum + sample.sampleDuration, 0),
 		)
 	})
 
@@ -52,6 +69,71 @@ describe('readTrunTotals', function () {
 			totalSampleSize: samples.reduce((sum, sample) => sum + (sample.sampleSize ?? 0), 0),
 		})
 		assert.strictEqual(cursor.pos, cursor.end)
+	})
+
+	it('should return the totals that readTrun gives for each trun box of the fixtures', function () {
+		const files = ['test_frag.mp4', 'emsg.m4s', 'subsample.m4s', 'vttc.mp4', 'webvtt.m4s']
+		let count = 0
+		let offsets = 0
+
+		for (const file of files) {
+			const truns = filterBoxes(file, 'trun', { readers: { trun: readTrun } })
+			const cursors = [...seekIsoBoxes(load(file), ['moof', 'traf', 'trun'])]
+
+			assert.strictEqual(cursors.length, truns.length, file)
+
+			cursors.forEach((cursor, i) => {
+				const trun = truns[i]
+				const samples = trun.samples ?? []
+
+				assert.deepStrictEqual(
+					readTrunTotals(cursor),
+					{
+						version: trun.version,
+						flags: trun.flags,
+						sampleCount: samples.length,
+						dataOffset: trun.dataOffset,
+						firstSampleFlags: trun.firstSampleFlags,
+						totalSampleDuration:
+							trun.flags & 0x100
+								? samples.reduce((sum, sample) => sum + (sample.sampleDuration ?? 0), 0)
+								: undefined,
+						totalSampleSize:
+							trun.flags & 0x200
+								? samples.reduce((sum, sample) => sum + (sample.sampleSize ?? 0), 0)
+								: undefined,
+					},
+					`${file} trun ${i}`,
+				)
+				assert.strictEqual(cursor.pos, cursor.end)
+				count++
+				offsets += trun.flags & 0x800 ? 1 : 0
+			})
+		}
+
+		assert.ok(offsets > 0)
+		assert.strictEqual(count, 7)
+	})
+
+	it('should sum uint32 values at and above 2^31 without a sign or a wrap', function () {
+		const bytes = boxBytes(
+			'trun',
+			[0, 1],
+			[0x300, 3],
+			[2, 4],
+			[0xffffffff, 4],
+			[0x80000000, 4],
+			[0xffffffff, 4],
+			[0x80000000, 4],
+		)
+		const cursor = seekIsoBox(bytes, ['trun'])
+
+		assert.ok(cursor)
+
+		const totals = readTrunTotals(cursor)
+
+		assert.strictEqual(totals.totalSampleDuration, 0x1fffffffe)
+		assert.strictEqual(totals.totalSampleSize, 0x100000000)
 	})
 
 	it('should sum each field at its position in the sample record', function () {
