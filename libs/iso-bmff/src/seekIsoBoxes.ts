@@ -1,4 +1,5 @@
 import type { IsoBoxReadCursorState } from './cursor/IsoBoxReadCursorState.ts'
+import { createCursorAt } from './cursor/createCursorAt.ts'
 import { createIsoBoxReadCursor } from './createIsoBoxReadCursor.ts'
 import type { IsoBoxData } from './IsoBoxData.ts'
 import type { IsoBoxReadConfig } from './IsoBoxReadConfig.ts'
@@ -7,28 +8,6 @@ import type { IsoBoxType } from './IsoBoxType.ts'
 import type { IsoInt64 } from './IsoInt64.ts'
 import { readIsoBoxSize } from './readIsoBoxSize.ts'
 import { fourCcToUint32 } from './utils/fourCcToUint32.ts'
-
-function createCursorAt(
-	state: IsoBoxReadCursorState,
-	start: number,
-	pos: number,
-	end: number,
-): IsoBoxReadCursorState {
-	const cursor: IsoBoxReadCursorState = {
-		view: state.view,
-		start,
-		pos,
-		end,
-		readers: state.readers,
-		int64: state.int64,
-	}
-
-	if (state.depth) {
-		cursor.depth = state.depth
-	}
-
-	return cursor
-}
 
 // Adds a cursor for each box at the path, from the list of boxes of one level
 function collectIsoBoxes(
