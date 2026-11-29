@@ -6,6 +6,7 @@ import type { IsoBoxReadCursor } from './IsoBoxReadCursor.ts'
 import type { IsoBoxType } from './IsoBoxType.ts'
 import type { IsoInt64 } from './IsoInt64.ts'
 import { readIsoBoxSize } from './readIsoBoxSize.ts'
+import { fourCcToUint32 } from './utils/fourCcToUint32.ts'
 
 // Moves the cursor to the first box at the path, from the list of boxes of one level
 function seekFirstIsoBox(
@@ -16,13 +17,7 @@ function seekFirstIsoBox(
 	end: number,
 ): boolean {
 	const { view } = cursor
-	const type = path[level]
-	const code =
-		((type.charCodeAt(0) << 24) |
-			(type.charCodeAt(1) << 16) |
-			(type.charCodeAt(2) << 8) |
-			type.charCodeAt(3)) >>>
-		0
+	const code = fourCcToUint32(path[level])
 
 	for (let size; (size = readIsoBoxSize(view, at, end)); at += size) {
 		if (view.getUint32(at + 4) === code) {

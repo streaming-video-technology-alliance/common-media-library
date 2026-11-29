@@ -653,6 +653,7 @@ Amended on 2026-11-28, by pull request [#771](https://github.com/streaming-video
 - **`seekIsoBox` and a later box.** If a box of a type has no box at the rest of the path, `seekIsoBox` now searches the next box of that type. Before this change, the function searched only the first box of each type. The result is now the first cursor of `seekIsoBoxes` for the same input. `findBox(data, path)[0]` of hls.js has the same rule. For a missing box, the function now searches every box of each type in the path.
 - **Depth.** A cursor from `seekIsoBox` or `seekIsoBoxes` keeps the nesting depth of its input, as a cursor from `iterateChildBoxes` does. Before this change, a custom reader that called a seek function and then `readChildBoxes` did not reach the limit of 128 levels.
 - **Characters above U+00FF.** Each character of a type in a path must be U+00FF or below. `seekIsoBox` and `seekIsoBoxes` do not check that rule, and the result is not defined for other characters. A check costs 22 to 24 bytes after gzip for each function. With the check, a call takes 8 to 15 percent more time.
+- **Shared code.** `seekIsoBox` and `seekIsoBoxes` convert a type to a number with `fourCcToUint32`. The function is internal, and it has the code of the public function that the box types RFC removed. Against two copies of that code, the bundle of both functions is 22 bytes larger after gzip.
 - **Reason.** A goal of the package is to replace the box code of hls.js, dash.js, and moq-playa. These players are the planned callers of the function. So the rule of #770 for a function with no caller does not apply. The `findBox` function of hls.js has the search rule of `seekIsoBoxes`, so one call replaces one call. The table shows how hls.js uses the result of `findBox`. The nested loops of moq-playa search by the same rule. dash.js has five calls that use a list of boxes.
 
   | `findBox` calls in hls.js                      | Calls |
@@ -672,31 +673,31 @@ Amended on 2026-11-28, by pull request [#771](https://github.com/streaming-video
 
   | Bundle                           | Minified    | After gzip |
   | -------------------------------- | ----------- | ---------- |
-  | `seekIsoBoxes`                   | 1,097 bytes | 602 bytes  |
+  | `seekIsoBoxes`                   | 1,122 bytes | 614 bytes  |
   | `seekIsoBox`, before this change | 952 bytes   | 540 bytes  |
-  | `seekIsoBox`                     | 1,062 bytes | 595 bytes  |
-  | `seekIsoBox` and `seekIsoBoxes`  | 1,728 bytes | 737 bytes  |
+  | `seekIsoBox`                     | 1,083 bytes | 602 bytes  |
+  | `seekIsoBox` and `seekIsoBoxes`  | 1,673 bytes | 759 bytes  |
 
   | Time of one `seekIsoBox` call                      | Before this change | After this change |
   | -------------------------------------------------- | ------------------ | ----------------- |
   | `tfdt` box of a segment with 1 `moof` box          | 127 ns             | 161 ns            |
-  | `stsd` box at a path of 6 levels                   | 182 ns             | 269 ns            |
-  | Missing box at a path of 3 levels, 60 `moof` boxes | 142 ns             | 5,786 ns          |
-  | Missing box at a path of 1 level, 60 `moof` boxes  | 1,810 ns           | 1,812 ns          |
+  | `stsd` box at a path of 6 levels                   | 182 ns             | 268 ns            |
+  | Missing box at a path of 3 levels, 60 `moof` boxes | 141 ns             | 5,785 ns          |
+  | Missing box at a path of 1 level, 60 `moof` boxes  | 1,807 ns           | 1,804 ns          |
 
   | Bundle of a task, after gzip          | Loops of `iterateChildBoxes` | Loop of `seekIsoBox` | `seekIsoBoxes` |
   | ------------------------------------- | ---------------------------- | -------------------- | -------------- |
-  | Every `tfdt` box with `readTfdt`      | 778 bytes                    | 907 bytes            | 876 bytes      |
-  | Every `trun` box with `readTrun`      | 991 bytes                    | 1,120 bytes          | 1,093 bytes    |
-  | Every `emsg` box with `readEmsg`      | 1,183 bytes                  | 1,321 bytes          | 1,312 bytes    |
-  | `tkhd` and `mdhd` of every `trak` box | 1,331 bytes                  | 1,203 bytes          | 1,320 bytes    |
+  | Every `tfdt` box with `readTfdt`      | 778 bytes                    | 912 bytes            | 885 bytes      |
+  | Every `trun` box with `readTrun`      | 991 bytes                    | 1,125 bytes          | 1,102 bytes    |
+  | Every `emsg` box with `readEmsg`      | 1,183 bytes                  | 1,324 bytes          | 1,320 bytes    |
+  | `tkhd` and `mdhd` of every `trak` box | 1,334 bytes                  | 1,207 bytes          | 1,340 bytes    |
 
   | Time of a task                                             | Loops of `iterateChildBoxes` | Loop of `seekIsoBox` | `seekIsoBoxes` |
   | ---------------------------------------------------------- | ---------------------------- | -------------------- | -------------- |
-  | Every `tfdt` box                                           | 29,495 ns                    | 7,476 ns             | 5,734 ns       |
-  | Every `trun` box                                           | 29,821 ns                    | 8,090 ns             | 6,454 ns       |
-  | Every `emsg` box, with no `emsg` box in the segment        | 8,407 ns                     | 1,795 ns             | 1,940 ns       |
-  | `tkhd` and `mdhd` of every `trak` box, with 2 `trak` boxes | 761 ns                       | 577 ns               | 645 ns         |
+  | Every `tfdt` box                                           | 29,265 ns                    | 7,503 ns             | 5,689 ns       |
+  | Every `trun` box                                           | 29,713 ns                    | 8,111 ns             | 6,386 ns       |
+  | Every `emsg` box, with no `emsg` box in the segment        | 8,417 ns                     | 1,789 ns             | 1,935 ns       |
+  | `tkhd` and `mdhd` of every `trak` box, with 2 `trak` boxes | 759 ns                       | 578 ns               | 645 ns         |
 
   | Heap of a task                                             | Loops of `iterateChildBoxes` | Loop of `seekIsoBox` | `seekIsoBoxes` |
   | ---------------------------------------------------------- | ---------------------------- | -------------------- | -------------- |

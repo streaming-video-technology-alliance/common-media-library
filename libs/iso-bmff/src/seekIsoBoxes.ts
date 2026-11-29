@@ -6,6 +6,7 @@ import type { IsoBoxReadCursor } from './IsoBoxReadCursor.ts'
 import type { IsoBoxType } from './IsoBoxType.ts'
 import type { IsoInt64 } from './IsoInt64.ts'
 import { readIsoBoxSize } from './readIsoBoxSize.ts'
+import { fourCcToUint32 } from './utils/fourCcToUint32.ts'
 
 function createCursorAt(
 	state: IsoBoxReadCursorState,
@@ -115,13 +116,7 @@ export function seekIsoBoxes(
 			throw new RangeError(`A four-character code must have 4 characters, received "${type}"`)
 		}
 
-		codes.push(
-			((type.charCodeAt(0) << 24) |
-				(type.charCodeAt(1) << 16) |
-				(type.charCodeAt(2) << 8) |
-				type.charCodeAt(3)) >>>
-				0,
-		)
+		codes.push(fourCcToUint32(type))
 	}
 
 	if (codes.length) {
