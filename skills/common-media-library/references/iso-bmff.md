@@ -8,7 +8,7 @@ Documentation: [cml.svta.org/packages/iso-bmff](https://cml.svta.org/packages/is
 ## When to use
 
 - Read the boxes of an init or media segment, with the content or the position of each box: `readIsoBoxes`, `findIsoBox`, `filterIsoBoxes`, `traverseIsoBoxes`, `iterateChildBoxes`
-- Read the track timescale, the sample entry type (such as `avc1`), or the duration and size of each sample from moov and moof: `readMdhd`, `readStsd`, `readTrex`, `readTfhd`, `readTrun`, `resolveTrunSamples`, `readTrunTotals`
+- Read the track timescale, the sample entry type (such as `avc1`), or the duration and size of each sample or of a whole `trun` box from moov and moof: `readMdhd`, `readStsd`, `readTrex`, `readTfhd`, `readTrun`, `resolveTrunSamples`, `readTrunTotals`
 - Read the base media decode time, the segment index, or event messages, from one box or from every box at a path: `seekIsoBox`, `seekIsoBoxes`, `readTfdt`, `readSidx`, `readEmsg`
 - Read a 64-bit field, such as a tfdt time at a 10 MHz timescale, exactly or with an overflow report: `readInt64AsBigInt`, `createInt64OverflowReader`
 - Read pssh and encryption boxes: `readPssh`, `readTenc`, `readSchm`
@@ -847,7 +847,7 @@ if (trun) {
 
 ### Reading the totals of a `trun` box
 
-A player often needs the number of samples and the duration of a fragment, and no field of one sample. `readTrunTotals` reads the header fields of a `trun` box and the sum of the sample durations and the sample sizes. The function creates no object for each sample. Find each `trun` box with `seekIsoBoxes`, then pass the cursor to the function:
+A player often needs the number of samples and the duration of a track fragment, and no field of one sample. `readTrunTotals` reads the header fields of a `trun` box and the sum of the sample durations and the sample sizes. The function creates no object for each sample. Find each `trun` box with `seekIsoBoxes`, then pass the cursor to the function:
 
 ```typescript
 import { readTfhd, readTrex, readTrunTotals, seekIsoBox, seekIsoBoxes } from "@svta/cml-iso-bmff";
@@ -872,7 +872,7 @@ if (traf) {
 }
 ```
 
-A total has the values of the sample records only. `totalSampleDuration` is `undefined` for a box with no flag 0x000100, and `totalSampleSize` is `undefined` for a box with no flag 0x000200. Your code then applies the default of the `tfhd` box. If the `tfhd` box has no default, your code applies the default of the `trex` box. The `trex` box is the one with the `trackId` of the `tfhd` box. The result is not a box object, so the function is not a reader of the `readers` map. To read a field of one sample, use `readTrun` and `resolveTrunSamples`.
+A total uses only the values of the sample records. `totalSampleDuration` is `undefined` for a box with no flag 0x000100. `totalSampleSize` is `undefined` for a box with no flag 0x000200. In that case, your code applies the default of the `tfhd` box. If the `tfhd` box has no default, your code applies the default of the `trex` box. The `trex` box is the one with the `trackId` of the `tfhd` box. The result is not a box object, so the function is not a reader of the `readers` map. To read a field of one sample, use `readTrun` and `resolveTrunSamples`.
 
 ## Reading 64-bit fields
 

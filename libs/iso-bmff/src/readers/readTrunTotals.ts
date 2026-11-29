@@ -25,12 +25,12 @@ export type TrackRunTotals = {
 	firstSampleFlags: number | undefined
 	/**
 	 * The sum of the `sample_duration` field of every sample record.
-	 * The field is `undefined` for a box with no flag 0x000100. The duration of each sample is then a default of the `tfhd` box or the `trex` box.
+	 * The field is `undefined` for a box with no flag 0x000100. The duration of each sample is then the default of the `tfhd` box. If the `tfhd` box has no default, the duration is the default of the `trex` box.
 	 */
 	totalSampleDuration: number | undefined
 	/**
 	 * The sum of the `sample_size` field of every sample record.
-	 * The field is `undefined` for a box with no flag 0x000200. The size of each sample is then a default of the `tfhd` box or the `trex` box.
+	 * The field is `undefined` for a box with no flag 0x000200. The size of each sample is then the default of the `tfhd` box. If the `tfhd` box has no default, the size is the default of the `trex` box.
 	 */
 	totalSampleSize: number | undefined
 }
@@ -40,20 +40,23 @@ export type TrackRunTotals = {
  *
  * ISO/IEC 14496-12:2015 - 8.8.8
  *
- * Use the function when your code needs the number of samples, the duration, or the size of a track run, and no field of one sample.
+ * Use the function for the number of samples, the duration, or the size of a `trun` box.
+ * The function reads no field of one sample.
  * `readTrun` creates one object for each sample. This function creates one object for the box.
  *
- * The totals have the values of the sample records only. The function applies no default.
- * For a box with no sample durations, the duration of the run is `sampleCount` times the default of the `tfhd` box or the `trex` box.
+ * The totals use only the values of the sample records. The function applies no default.
+ * For a box with no sample durations, multiply `sampleCount` by the default sample duration.
+ * That default comes from the `tfhd` box. If the `tfhd` box has no default, it comes from the `trex` box.
  *
  * The function moves the cursor past the sample records. A total is a `number`.
- * A total above 2^53 - 1 loses precision. A box needs more than 2^21 samples to reach that value.
+ * A total above 2^53 - 1 loses precision. Each field is at most 2^32 - 1.
+ * So only a box with more than 2^21 samples can have a total above 2^53 - 1.
  *
  * @param cursor - The read cursor at the first byte after the box header
  *
  * @returns The header fields and the totals
  *
- * @throws RangeError if the sample records of `sample_count` pass the end of the box. The message is the message of `readTrun`.
+ * @throws RangeError if the sample records of `sample_count` pass the end of the box. The message is the same as in `readTrun`.
  *
  * @throws RangeError if a header field passes the end of the box.
  *
