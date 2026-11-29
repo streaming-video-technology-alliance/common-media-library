@@ -27,15 +27,17 @@ export function writeMdhd(cursor: IsoBoxWriteCursor, box: MediaHeaderBox<IsoInt6
 	const { language } = box
 	const size = box.version === 1 ? 8 : 4
 	const start = beginIsoFullBox(cursor, 'mdhd', box.version, box.flags)
-	let lang = typeof language === 'string' && language.length === 3 ? 0 : -1
+	let valid = typeof language === 'string' && language.length === 3
+	let lang = 0
 
-	for (let i = 0; lang >= 0 && i < 3; i++) {
+	for (let i = 0; valid && i < 3; i++) {
 		const code = language.charCodeAt(i) - 0x60
 
-		lang = code < 0x20 ? (lang << 5) | code : -1
+		valid = code >= 0 && code < 0x20
+		lang = (lang << 5) | code
 	}
 
-	if (lang < 0) {
+	if (!valid) {
 		failRange('language', '3 characters from U+0060 to U+007F', language)
 	}
 
