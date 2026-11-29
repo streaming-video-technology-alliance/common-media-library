@@ -947,6 +947,9 @@ export function readTrgr<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): Track
 export function readTrun(cursor: IsoBoxReadCursor<IsoInt64>): TrackRunBox;
 
 // @public
+export function readTrunTotals(cursor: IsoBoxReadCursor<IsoInt64>): TrackRunTotals;
+
+// @public
 export function readUdta<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): UserDataBox<V>;
 
 // @public
@@ -1321,6 +1324,12 @@ export type TrackRunSampleDefaults = {
     readonly defaultSampleDuration?: number;
     readonly defaultSampleSize?: number;
     readonly defaultSampleFlags?: number;
+};
+
+// @public
+export type TrackRunTotals = {
+    sampleCount: number;
+    totalSampleDuration: number | undefined;
 };
 
 // @public

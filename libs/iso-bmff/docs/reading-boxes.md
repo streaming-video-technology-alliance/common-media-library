@@ -461,6 +461,35 @@ if (trun) {
 }
 ```
 
+### Reading the totals of a `trun` box
+
+A player often needs the number of samples and the duration of a track fragment, and no field of one sample. `readTrunTotals` reads the number of samples of a `trun` box and the sum of the sample durations. The function creates no object for each sample. Find each `trun` box with `seekIsoBoxes`, then pass the cursor to the function:
+
+```typescript
+import { readTfhd, readTrex, readTrunTotals, seekIsoBox, seekIsoBoxes } from "@svta/cml-iso-bmff";
+
+const trex = seekIsoBox(initSegment, ["moov", "mvex", "trex"]);
+const trexDuration = trex ? readTrex(trex).defaultSampleDuration : 0;
+const traf = seekIsoBox(buffer, ["moof", "traf"]);
+
+if (traf) {
+	const tfhd = seekIsoBox(traf, ["tfhd"]);
+	const defaultDuration = (tfhd ? readTfhd(tfhd).defaultSampleDuration : undefined) ?? trexDuration;
+	let duration = 0;
+
+	for (const cursor of seekIsoBoxes(traf, ["trun"])) {
+		const totals = readTrunTotals(cursor);
+
+		// A box with no sample durations takes the default for each sample.
+		duration += totals.totalSampleDuration ?? totals.sampleCount * defaultDuration;
+	}
+
+	console.log(duration);
+}
+```
+
+The total uses only the values of the sample records. `totalSampleDuration` is `undefined` for a box with no flag 0x000100. In that case, your code applies the default of the `tfhd` box. If the `tfhd` box has no default, your code applies the default of the `trex` box. The `trex` box is the one with the `trackId` of the `tfhd` box. The result is not a box object, so the function is not a reader of the `readers` map. To read a field of one sample, use `readTrun` and `resolveTrunSamples`.
+
 ## Reading 64-bit fields
 
 The built-in readers return every integer field as a `number`. A `number` holds integers up to 2^53 - 1 exactly. A 64-bit field can exceed that limit, and the reader then returns a rounded value. One example is `baseMediaDecodeTime` in a version 1 `tfdt` box with a 10 MHz timescale and a wall-clock origin.
