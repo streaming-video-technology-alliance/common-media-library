@@ -58,7 +58,7 @@ and this project adheres to
 - `readIsoBoxHeaderSize` returns the size of a box header: 8 bytes, or 16 bytes for a box with `largesize` ([#767](https://github.com/streaming-video-technology-alliance/common-media-library/pull/767)).
 - `isIsoBoxReadError` narrows a caught value to the new `IsoBoxReadError` type, a `RangeError` with the `box` field ([#767](https://github.com/streaming-video-technology-alliance/common-media-library/pull/767)).
 - `resolveTrunSamples` returns the duration, the size, the flags, and the composition time offset of each sample of a `trun` box. A missing field takes the default of the `tfhd` box, then of the `trex` box ([#767](https://github.com/streaming-video-technology-alliance/common-media-library/pull/767)).
-- `resolveTrunSamples` takes the new type `TrackRunSampleDefaults` for the `tfhd` and `trex` parameters. The type has the three sample default fields only. A `tfhd` box and a `trex` box are still valid arguments. An object with only the default fields is now valid too, for defaults that do not come from a parsed box.
+- `TrackRunSampleDefaults` is the type of the sample defaults for `resolveTrunSamples`. The `tfhd` and `trex` parameters accept a box or an object with only those defaults ([#769](https://github.com/streaming-video-technology-alliance/common-media-library/pull/769)).
 
 ### Changed
 

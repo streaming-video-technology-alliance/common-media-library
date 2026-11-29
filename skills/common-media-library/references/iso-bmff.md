@@ -836,21 +836,33 @@ if (trun && trex) {
 
 The `trex` box is the one of the track of the fragment, with `tfhd.trackId === trex.trackId`. The function does not check the track. With a `trex` box, every field of the result is a number. With no `trex` box, a field is `undefined` when no box has a value for it.
 
-The function reads only `defaultSampleDuration`, `defaultSampleSize`, and `defaultSampleFlags` of the two boxes. Each parameter has the type `TrackRunSampleDefaults` and also accepts an object with only those fields. Use such an object for defaults that your code stores without the boxes:
+The function reads only `defaultSampleDuration`, `defaultSampleSize`, and `defaultSampleFlags` of the two boxes. Each parameter also accepts an object with only those fields. The type of such an object is `TrackRunSampleDefaults`. For a number in every field of the result, the `trex` object needs all three fields. Use such an object for defaults that your code stores without the boxes:
 
 ```typescript
-import { readIsoBoxes, readTrun, resolveTrunSamples, isIsoBoxType, findIsoBox } from "@svta/cml-iso-bmff";
+import {
+	findIsoBox,
+	isIsoBoxType,
+	readIsoBoxes,
+	readTfhd,
+	readTrun,
+	resolveTrunSamples,
+	type TrackRunSampleDefaults,
+} from "@svta/cml-iso-bmff";
 
-const segment = readIsoBoxes(buffer, { readers: { trun: readTrun } });
+const trackDefaults: Required<TrackRunSampleDefaults> = {
+	defaultSampleDuration: 3000,
+	defaultSampleSize: 0,
+	defaultSampleFlags: 0x01010000,
+};
+
+const segment = readIsoBoxes(buffer, { readers: { tfhd: readTfhd, trun: readTrun } });
+const tfhd = findIsoBox(segment, (box) => isIsoBoxType("tfhd", box));
 const trun = findIsoBox(segment, (box) => isIsoBoxType("trun", box));
 
 if (trun) {
-	const samples = resolveTrunSamples(
-		trun,
-		{ defaultSampleDuration: 1024 },
-		{ defaultSampleDuration: 0, defaultSampleSize: 0, defaultSampleFlags: 0 },
-	);
-	console.log(samples.length);
+	const samples = resolveTrunSamples(trun, tfhd, trackDefaults);
+	const duration = samples.reduce((sum, sample) => sum + sample.sampleDuration, 0);
+	console.log(duration);
 }
 ```
 
@@ -2643,10 +2655,18 @@ export type ResolvedTrackRunSample = {
 };
 
 // @public
-export function resolveTrunSamples(trun: TrackRunBox, tfhd: TrackRunSampleDefaults | null | undefined, trex: Required<TrackRunSampleDefaults>): Required<ResolvedTrackRunSample>[];
+export function resolveTrunSamples(trun: TrackRunBox, tfhd: (TrackRunSampleDefaults & {
+    readonly type?: "tfhd";
+}) | null | undefined, trex: Required<TrackRunSampleDefaults> & {
+    readonly type?: "trex";
+}): Required<ResolvedTrackRunSample>[];
 
 // @public
-export function resolveTrunSamples(trun: TrackRunBox, tfhd?: TrackRunSampleDefaults | null, trex?: TrackRunSampleDefaults | null): ResolvedTrackRunSample[];
+export function resolveTrunSamples(trun: TrackRunBox, tfhd?: (TrackRunSampleDefaults & {
+    readonly type?: "tfhd";
+}) | null, trex?: (TrackRunSampleDefaults & {
+    readonly type?: "trex";
+}) | null): ResolvedTrackRunSample[];
 
 // @public
 export type RestrictedSchemeInfoBox<V extends IsoInt64 = number> = {

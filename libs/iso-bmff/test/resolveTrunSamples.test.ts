@@ -197,6 +197,13 @@ describe('resolveTrunSamples', function () {
 		assert.strictEqual(samples[1]?.sampleFlags, 0)
 	})
 
+	it('should reject a trex box for the tfhd parameter and a tfhd box for the trex parameter', function () {
+		// @ts-expect-error: the boxes are in the wrong order
+		const samples = resolveTrunSamples(TRUN, TREX, TFHD)
+
+		assert.strictEqual(samples.length, 2)
+	})
+
 	it('should return optional fields for trex defaults with a missing field', function () {
 		const samples = resolveTrunSamples(TRUN, null, { defaultSampleDuration: 1000 })
 

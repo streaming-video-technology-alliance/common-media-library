@@ -1024,10 +1024,18 @@ export type ResolvedTrackRunSample = {
 };
 
 // @public
-export function resolveTrunSamples(trun: TrackRunBox, tfhd: TrackRunSampleDefaults | null | undefined, trex: Required<TrackRunSampleDefaults>): Required<ResolvedTrackRunSample>[];
+export function resolveTrunSamples(trun: TrackRunBox, tfhd: (TrackRunSampleDefaults & {
+    readonly type?: "tfhd";
+}) | null | undefined, trex: Required<TrackRunSampleDefaults> & {
+    readonly type?: "trex";
+}): Required<ResolvedTrackRunSample>[];
 
 // @public
-export function resolveTrunSamples(trun: TrackRunBox, tfhd?: TrackRunSampleDefaults | null, trex?: TrackRunSampleDefaults | null): ResolvedTrackRunSample[];
+export function resolveTrunSamples(trun: TrackRunBox, tfhd?: (TrackRunSampleDefaults & {
+    readonly type?: "tfhd";
+}) | null, trex?: (TrackRunSampleDefaults & {
+    readonly type?: "trex";
+}) | null): ResolvedTrackRunSample[];
 
 // @public
 export type RestrictedSchemeInfoBox<V extends IsoInt64 = number> = {
