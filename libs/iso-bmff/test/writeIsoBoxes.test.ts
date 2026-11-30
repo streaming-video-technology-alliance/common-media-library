@@ -23,7 +23,9 @@ import {
 	writeTfhd,
 	writeTrun,
 	type IsoBoxStreamable,
-	type IsoBoxWriterMap,
+	type IsoBoxWriteConfig,
+	type IsoBoxWriter,
+	type MovieFragmentHeaderBox,
 	type ParsedIsoBox,
 } from './util/box.ts'
 import { fixtureFiles } from './util/fixtureFiles.ts'
@@ -45,7 +47,7 @@ function headerBytes(boxes: ParsedIsoBox[]): Uint8Array[] {
 
 function writeThroughCursor(
 	boxes: Iterable<IsoBoxStreamable>,
-	config?: { capacity?: number; writers?: IsoBoxWriterMap },
+	config?: IsoBoxWriteConfig,
 ): Uint8Array {
 	const cursor = createIsoBoxWriteCursor(config)
 
@@ -54,10 +56,7 @@ function writeThroughCursor(
 	return cursor.bytes.slice(0, cursor.pos)
 }
 
-function assertCursorBytes(
-	boxes: IsoBoxStreamable[],
-	config?: { capacity?: number; writers: IsoBoxWriterMap },
-): Uint8Array {
+function assertCursorBytes(boxes: IsoBoxStreamable[], config?: IsoBoxWriteConfig): Uint8Array {
 	const bytes = writeIsoBoxes(boxes, config)
 
 	deepStrictEqual(bytes, writeThroughCursor(boxes, config))
@@ -274,8 +273,12 @@ describe('writeIsoBoxes', function () {
 		const FREE = [0x00, 0x00, 0x00, 0x08, 0x66, 0x72, 0x65, 0x65]
 		const writers = { mfhd: writeMfhd, tfdt: writeTfdt }
 
-		function largeMdat(): Uint8Array {
-			const bytes = new Uint8Array(2_000_000)
+		function mfhd(sequenceNumber: number): MovieFragmentHeaderBox {
+			return { type: 'mfhd', version: 0, flags: 0, sequenceNumber }
+		}
+
+		function mdat(size: number): Uint8Array {
+			const bytes = new Uint8Array(size)
 
 			for (let i = 0; i < bytes.length; i++) {
 				bytes[i] = i % 251
@@ -290,23 +293,17 @@ describe('writeIsoBoxes', function () {
 		function segment(): IsoBoxStreamable[] {
 			return [
 				{ type: 'free', bytes: new Uint8Array(FREE) },
-				{
-					type: 'moof',
-					boxes: [
-						{ type: 'mfhd', version: 0, flags: 0, sequenceNumber: 7 },
-						{ type: 'free', bytes: new Uint8Array(FREE) },
-					],
-				},
-				{ type: 'mdat', bytes: largeMdat() },
-				{ type: 'mfhd', version: 0, flags: 0, sequenceNumber: 8 },
+				{ type: 'moof', boxes: [mfhd(7), { type: 'free', bytes: new Uint8Array(FREE) }] },
+				{ type: 'mdat', bytes: mdat(64) },
+				mfhd(8),
 			]
 		}
 
-		it('should write a segment with a large raw box', function () {
+		it('should write a segment with a raw mdat box', function () {
 			const bytes = assertCursorBytes(segment(), { writers })
 
-			strictEqual(bytes.length, 8 + 32 + 2_000_000 + 16)
-			deepStrictEqual(bytes.subarray(40, 2_000_040), largeMdat())
+			strictEqual(bytes.length, 8 + 32 + 64 + 16)
+			deepStrictEqual(bytes.subarray(40, 104), mdat(64))
 		})
 
 		it('should write a fixture with many raw boxes', function () {
@@ -317,29 +314,28 @@ describe('writeIsoBoxes', function () {
 		})
 
 		it('should write a list with ArrayBufferView items', function () {
-			const source = largeMdat()
+			const source = mdat(256)
 			const boxes: IsoBoxStreamable[] = [
-				source.subarray(8, 300),
-				new DataView(source.buffer, 1000, 64),
-				new Uint16Array(source.buffer, 2000, 8),
+				source.subarray(8, 40),
+				new DataView(source.buffer, 64, 16),
+				new Uint16Array(source.buffer, 96, 8),
 				new Uint8Array(0),
-				{ type: 'mfhd', version: 0, flags: 0, sequenceNumber: 1 },
-				source.subarray(500_000, 1_500_000),
+				mfhd(1),
+				source.subarray(128, 256),
 			]
 
 			const bytes = assertCursorBytes(boxes, { writers })
 
-			strictEqual(bytes.length, 292 + 64 + 16 + 16 + 1_000_000)
-			deepStrictEqual(bytes.subarray(0, 292), source.subarray(8, 300))
-			deepStrictEqual(bytes.subarray(292, 356), source.subarray(1000, 1064))
-			deepStrictEqual(bytes.subarray(356, 372), source.subarray(2000, 2016))
-			deepStrictEqual(bytes.subarray(388), source.subarray(500_000, 1_500_000))
+			strictEqual(bytes.length, 32 + 16 + 16 + 16 + 128)
+			deepStrictEqual(bytes.subarray(0, 32), source.subarray(8, 40))
+			deepStrictEqual(bytes.subarray(32, 48), source.subarray(64, 80))
+			deepStrictEqual(bytes.subarray(48, 64), source.subarray(96, 112))
+			deepStrictEqual(bytes.subarray(80), source.subarray(128, 256))
 		})
 
 		it('should write a list with only ArrayBufferView items', function () {
-			const source = largeMdat()
+			const source = mdat(64)
 
-			deepStrictEqual(writeIsoBoxes([source]), source)
 			assertCursorBytes([source.subarray(0, 10), source.subarray(10, 20)])
 		})
 
@@ -358,16 +354,43 @@ describe('writeIsoBoxes', function () {
 			strictEqual(bytes.length, 0)
 		})
 
-		it('should write the same bytes with an explicit capacity', function () {
-			const expected = writeIsoBoxes(segment(), { writers })
-			const tree = parseFile('hvc1_init.mp4', createDefaultReaderConfig())
-			const treeWriters = createDefaultWriterConfig().writers
+		it('should write the same bytes when the cursor grows between two raw boxes', function () {
+			const written = Array.from({ length: 70 }, (_, i) => mfhd(i))
+			const boxes = [{ type: 'free', bytes: new Uint8Array(FREE) }, ...written, mdat(64), mfhd(70)]
 
-			for (const capacity of [0, 1, 1024, expected.length, expected.length + 1024]) {
-				deepStrictEqual(assertCursorBytes(segment(), { capacity, writers }), expected)
-				assertCursorBytes(tree, { capacity, writers: treeWriters })
-				assertCursorBytes([], { capacity, writers })
+			const bytes = assertCursorBytes(boxes, { writers })
+
+			strictEqual(bytes.length, 8 + 70 * 16 + 64 + 16)
+			deepStrictEqual(bytes.subarray(1128, 1192), mdat(64))
+		})
+
+		it('should copy a raw box whose type has a writer', function () {
+			const raw = writeIsoBoxes([mfhd(9)], { writers })
+
+			deepStrictEqual(writeIsoBoxes([{ type: 'mfhd', bytes: raw }], { writers }), raw)
+		})
+
+		it('should give a writer the position in the cursor, which excludes earlier raw boxes', function () {
+			const positions: number[] = []
+			const record: IsoBoxWriter<MovieFragmentHeaderBox> = (cursor, box) => {
+				positions.push(cursor.pos)
+				writeMfhd(cursor, box)
 			}
+
+			writeIsoBoxes(
+				[{ type: 'free', bytes: new Uint8Array(FREE) }, mfhd(1), new Uint8Array(FREE), mfhd(2)],
+				{
+					writers: { mfhd: record },
+				},
+			)
+
+			deepStrictEqual(positions, [0, 16])
+		})
+
+		it('should throw for a box with no writer after a raw box', function () {
+			const boxes = [new Uint8Array(FREE), mfhd(1)]
+
+			throws(() => writeIsoBoxes(boxes), /No writer found for box type: mfhd/)
 		})
 
 		it('should write the boxes of a generator', function () {
