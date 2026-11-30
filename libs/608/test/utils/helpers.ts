@@ -1,63 +1,5 @@
+import { readTrun, seekIsoBox } from '@svta/cml-iso-bmff'
 import { equal, ok } from 'node:assert'
-
-/**
- * Parse the trun box from an m4s segment to extract sample sizes.
- */
-export function parseTrunSamples(view: DataView, trunOffset: number): { size: number }[] {
-	const versionAndFlags = view.getUint32(trunOffset + 8)
-	const flags = versionAndFlags & 0xffffff
-
-	const dataOffsetPresent = !!(flags & 0x001)
-	const firstSampleFlagsPresent = !!(flags & 0x004)
-	const sampleDurationPresent = !!(flags & 0x100)
-	const sampleSizePresent = !!(flags & 0x200)
-	const sampleFlagsPresent = !!(flags & 0x400)
-	const sampleCTOPresent = !!(flags & 0x800)
-
-	const sampleCount = view.getUint32(trunOffset + 12)
-	let pos = trunOffset + 16
-
-	if (dataOffsetPresent) pos += 4
-	if (firstSampleFlagsPresent) pos += 4
-
-	const samples: { size: number }[] = []
-	for (let i = 0; i < sampleCount; i++) {
-		if (sampleDurationPresent) pos += 4
-		const size = sampleSizePresent ? view.getUint32(pos) : 0
-		if (sampleSizePresent) pos += 4
-		if (sampleFlagsPresent) pos += 4
-		if (sampleCTOPresent) pos += 4
-		samples.push({ size })
-	}
-
-	return samples
-}
-
-/**
- * Find an ISO BMFF box by type within a DataView.
- */
-export function findBox(
-	view: DataView,
-	type: string,
-	start: number,
-	end: number,
-): { offset: number; size: number } | null {
-	let pos = start
-	while (pos < end - 8) {
-		const size = view.getUint32(pos)
-		const boxType = String.fromCharCode(
-			view.getUint8(pos + 4),
-			view.getUint8(pos + 5),
-			view.getUint8(pos + 6),
-			view.getUint8(pos + 7),
-		)
-		if (boxType === type) {
-			return { offset: pos, size }
-		}
-		pos += size
-	}
-	return null
-}
 
 /**
  * Parse an m4s segment and return the DataView, mdat body start offset, and sample sizes.
@@ -69,16 +11,16 @@ export function parseSegment(file: Buffer): {
 } {
 	const view = new DataView(file.buffer, file.byteOffset, file.byteLength)
 
-	const moof = findBox(view, 'moof', 0, view.byteLength)
-	ok(moof, 'moof box not found')
-	const traf = findBox(view, 'traf', moof.offset + 8, moof.offset + moof.size)
-	ok(traf, 'traf box not found')
-	const trun = findBox(view, 'trun', traf.offset + 8, traf.offset + traf.size)
-	ok(trun, 'trun box not found')
+	const moof = seekIsoBox(file, ['moof'])
+	ok(moof, 'moof box not found or truncated')
+	const trun = seekIsoBox(moof, ['traf', 'trun'])
+	ok(trun, 'traf or trun box not found or truncated')
 
-	const dataOffset = view.getInt32(trun.offset + 16)
-	const mdatBodyStart = moof.offset + dataOffset
-	const samples = parseTrunSamples(view, trun.offset)
+	const { dataOffset, samples: records } = readTrun(trun)
+	ok(dataOffset !== undefined, 'trun box has no data_offset')
+	ok(records, 'trun box has no sample records')
+	const mdatBodyStart = moof.start + dataOffset
+	const samples = records.map(({ sampleSize }) => ({ size: sampleSize ?? 0 }))
 
 	return { view, mdatBodyStart, samples }
 }

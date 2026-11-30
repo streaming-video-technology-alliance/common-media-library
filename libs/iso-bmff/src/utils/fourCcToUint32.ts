@@ -1,21 +1,17 @@
 /**
- * Converts a 4-character string (e.g., FourCC code) to a Uint32 number.
- * Each character's code point is treated as a byte in big-endian order.
+ * Converts a four-character code to an unsigned 32-bit integer. The first character is the highest byte.
  *
- * @param str - A 4-character FourCC string
- * @returns The uint32 representation of the FourCC code
+ * @param code - The code. Each character is one byte.
+ * @returns The integer.
  *
- * @public
- *
- * @example
- * {@includeCode ../../test/fourCcToUint32.test.ts#example}
+ * @internal
  */
-export function fourCcToUint32(str: string): number {
+export function fourCcToUint32(code: string): number {
 	return (
-		((str.charCodeAt(0) << 24) |
-			(str.charCodeAt(1) << 16) |
-			(str.charCodeAt(2) << 8) |
-			str.charCodeAt(3)) >>>
+		((code.charCodeAt(0) << 24) |
+			(code.charCodeAt(1) << 16) |
+			(code.charCodeAt(2) << 8) |
+			code.charCodeAt(3)) >>>
 		0
 	)
 }

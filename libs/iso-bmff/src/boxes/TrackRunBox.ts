@@ -8,13 +8,30 @@ import type { TrackRunSample } from './TrackRunSample.ts'
  *
  * Note: the 'trun' box has a direct relation to the 'tfhd' box for defaults.
  * These defaults are not set explicitly here, but are left to resolve for the user.
+ * `resolveTrunSamples` resolves the defaults for each sample.
+ *
+ * The flags 0x000100 to 0x000800 select the fields of each sample record.
+ * A box with none of these flags has records of 0 bytes, as ISO/IEC 14496-12, clause 8.8.8.3 allows.
+ * That box has `sampleCount` and no `samples`. Any other box has `samples` and no `sampleCount`.
+ * The count of either form is `samples ? samples.length : sampleCount`.
  *
  * @public
  */
 export type TrackRunBox = FullBox & {
 	type: 'trun'
-	sampleCount: number
 	dataOffset?: number
 	firstSampleFlags?: number
-	samples: TrackRunSample[]
-}
+} & (
+		| {
+				/** `undefined` for a box with `samples`. The number of samples is the length of `samples`. */
+				sampleCount?: undefined
+				/** One record for each sample, for a box with at least one of the flags 0x000100 to 0x000800. */
+				samples: TrackRunSample[]
+		  }
+		| {
+				/** The number of samples of a box with none of the flags 0x000100 to 0x000800. */
+				sampleCount: number
+				/** `undefined` for a box with `sampleCount`. Each sample takes its values from the defaults. */
+				samples?: undefined
+		  }
+	)
