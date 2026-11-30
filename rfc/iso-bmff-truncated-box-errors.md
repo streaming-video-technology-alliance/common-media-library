@@ -181,13 +181,13 @@ With `'throw'`, `readIsoBoxes` reads 14 of the 15 test fixtures with no error, w
 
   | Bundle                                                                                                   | Minified before | Minified change | Gzipped before | Gzipped change | Gzipped change, one message |
   | -------------------------------------------------------------------------------------------------------- | --------------- | --------------- | -------------- | -------------- | --------------------------- |
-  | `readIsoBoxes`                                                                                           | 1597 B          | +330 B          | 927 B          | +127 B         | +65 B                       |
-  | `readIsoBoxes` with `readTrun`, `readTfhd`, `readTfdt`, `readMfhd`                                       | 3259 B          | +330 B          | 1566 B         | +126 B         | +57 B                       |
-  | `nextIsoBox` and `createIsoBoxReadCursor`                                                                | 767 B           | +335 B          | 484 B          | +142 B         | +83 B                       |
-  | `iterateChildBoxes` and `createIsoBoxReadCursor`                                                         | 991 B           | +352 B          | 574 B          | +145 B         | +87 B                       |
-  | `seekIsoBox`                                                                                             | 1149 B          | +352 B          | 629 B          | +141 B         | +80 B                       |
-  | `seekIsoBoxes`                                                                                           | 1142 B          | +350 B          | 633 B          | +138 B         | +74 B                       |
-  | `readIsoBoxes`, `nextIsoBox`, `iterateChildBoxes`, `seekIsoBox`, `seekIsoBoxes`, `createIsoBoxReadCursor` | 3077 B          | +395 B          | 1463 B         | +140 B         | +81 B                       |
+  | `readIsoBoxes`                                                                                           | 1597 B          | +312 B          | 927 B          | +127 B         | +65 B                       |
+  | `readIsoBoxes` with `readTrun`, `readTfhd`, `readTfdt`, `readMfhd`                                       | 3259 B          | +312 B          | 1566 B         | +125 B         | +57 B                       |
+  | `nextIsoBox` and `createIsoBoxReadCursor`                                                                | 767 B           | +317 B          | 484 B          | +143 B         | +83 B                       |
+  | `iterateChildBoxes` and `createIsoBoxReadCursor`                                                         | 991 B           | +334 B          | 574 B          | +144 B         | +87 B                       |
+  | `seekIsoBox`                                                                                             | 1149 B          | +334 B          | 629 B          | +140 B         | +80 B                       |
+  | `seekIsoBoxes`                                                                                           | 1142 B          | +332 B          | 633 B          | +137 B         | +74 B                       |
+  | `readIsoBoxes`, `nextIsoBox`, `iterateChildBoxes`, `seekIsoBox`, `seekIsoBoxes`, `createIsoBoxReadCursor` | 3077 B          | +377 B          | 1463 B         | +139 B         | +81 B                       |
 
   The bundler is `vp pack` with `--minify`, ESM output, and the browser platform. Each bundle imports the `src` folder of the package. `@svta/cml-utils` is external. `gzip -9` counted the bytes from standard input, with no source map comment. Each "before" value is the same bundle at commit `a736f9f83`. Each "after" value is the prototype. Two builds of the prototype gave the same bytes.
 
