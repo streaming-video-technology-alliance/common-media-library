@@ -235,7 +235,7 @@ For a box with a user type that has no writer, the writer throws an error. The m
 
 ## Writing with a cursor
 
-`writeIsoBoxes` creates a write cursor, writes every box, and returns a copy of the written bytes with the exact size. Your code can also write on a cursor directly. The written bytes are `cursor.bytes.subarray(0, cursor.pos)`, with no copy:
+`writeIsoBoxes` creates a write cursor, writes the boxes, and returns a new `Uint8Array` with the exact size. If `boxes` is an `Array`, the function copies each top-level `ArrayBufferView` and raw box one time, into the result. Every other box goes into the buffer of the cursor. Your code can also write on a cursor directly. The written bytes are `cursor.bytes.subarray(0, cursor.pos)`, with no copy:
 
 ```typescript
 import {
@@ -263,6 +263,8 @@ const segment = cursor.bytes.subarray(0, cursor.pos);
 The cursor doubles its buffer when a field does not fit. Each growth copies the written bytes. A `capacity` above the final size avoids the growth. The default capacity is 1024 bytes.
 
 The growth replaces `cursor.view` and `cursor.bytes`. Write through the field functions, and read `cursor.bytes` after the last write.
+
+A writer writes into the buffer of the cursor, so an `mdat` box with a `data` field goes into that buffer. To copy a large `mdat` box one time, put the complete box with its header in the `boxes` array of `writeIsoBoxes`. Use a raw box or an `ArrayBufferView`.
 
 ## Writing 64-bit fields
 
