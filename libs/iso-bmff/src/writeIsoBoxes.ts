@@ -1,6 +1,7 @@
 import { createIsoBoxWriteCursor } from './createIsoBoxWriteCursor.ts'
 import type { IsoBoxStreamable } from './IsoBoxStreamable.ts'
 import type { IsoBoxWriteConfig } from './IsoBoxWriteConfig.ts'
+import type { IsoRawBox } from './IsoRawBox.ts'
 import { writeChildBoxes } from './writeChildBoxes.ts'
 
 /**
@@ -8,6 +9,10 @@ import { writeChildBoxes } from './writeChildBoxes.ts'
  *
  * The function writes each box in the order of `writeChildBoxes`.
  * It copies an `ArrayBufferView` or a raw box, then calls a writer, then writes the `boxes` field of a container.
+ *
+ * For an array, the function copies each top-level `ArrayBufferView` and raw box one time, into the result.
+ * The function reads those bytes after it writes the last box.
+ * For any other iterable, the function copies each box at the time of its iteration.
  *
  * @param boxes - The boxes to write
  * @param config - The optional configuration with the writers. With no writers, the function writes only byte arrays, raw boxes, and containers.
@@ -28,8 +33,46 @@ export function writeIsoBoxes(
 	config?: IsoBoxWriteConfig,
 ): Uint8Array<ArrayBuffer> {
 	const cursor = createIsoBoxWriteCursor(config)
+	const direct = Array.isArray(boxes)
+	const parts: (number | Uint8Array)[] = []
+	let size = 0
 
-	writeChildBoxes(cursor, boxes)
+	for (const box of boxes) {
+		const bytes = ArrayBuffer.isView(box)
+			? new Uint8Array(box.buffer, box.byteOffset, box.byteLength)
+			: (box as Partial<IsoRawBox>).bytes
 
-	return cursor.bytes.slice(0, cursor.pos)
+		if (direct && bytes instanceof Uint8Array) {
+			parts.push(cursor.pos, bytes)
+			size += bytes.length
+		} else {
+			writeChildBoxes(cursor, [box])
+		}
+	}
+
+	if (!size) {
+		return cursor.bytes.slice(0, cursor.pos)
+	}
+
+	const result = new Uint8Array(cursor.pos + size)
+	let from = 0
+	let to = 0
+
+	for (let i = 0; i < parts.length; i += 2) {
+		const pos = parts[i] as number
+		const bytes = parts[i + 1] as Uint8Array
+
+		if (pos > from) {
+			result.set(cursor.bytes.subarray(from, pos), to)
+			to += pos - from
+			from = pos
+		}
+
+		result.set(bytes, to)
+		to += bytes.length
+	}
+
+	result.set(cursor.bytes.subarray(from, cursor.pos), to)
+
+	return result
 }
