@@ -37,5 +37,6 @@ export function createIsoBoxReadCursor(
 		end: view.byteLength,
 		readers: config?.readers,
 		int64: config?.int64,
+		truncated: config?.truncated,
 	}
 }

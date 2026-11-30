@@ -43,6 +43,11 @@ export type IsoBoxReadCursor<V extends IsoInt64 = number> = {
 		IsoBoxType,
 		{ r(cursor: IsoBoxReadCursor<V>, type: IsoBoxType): { type: IsoBoxType } | undefined }['r']
 	>
+
+	/**
+	 * What a walk over a list of boxes does before a truncated box. See `IsoBoxReadConfig`.
+	 */
+	readonly truncated?: 'stop' | 'throw'
 } & ([V] extends [bigint]
 	? {
 			/**

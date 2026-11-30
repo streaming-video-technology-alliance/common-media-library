@@ -1,3 +1,4 @@
+import { checkTruncated } from './cursor/checkTruncated.ts'
 import { decodeFourCc } from './cursor/decodeFourCc.ts'
 import type { IsoBoxReadCursor } from './IsoBoxReadCursor.ts'
 import type { IsoBoxType } from './IsoBoxType.ts'
@@ -22,6 +23,7 @@ export function nextIsoBox(cursor: IsoBoxReadCursor<IsoInt64>): IsoBoxType | nul
 	const size = readIsoBoxSize(cursor.view, at, cursor.end)
 
 	if (!size) {
+		checkTruncated(cursor, at, cursor.end)
 		return null
 	}
 

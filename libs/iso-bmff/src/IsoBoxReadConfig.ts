@@ -16,6 +16,10 @@ export type IsoBoxReadConfig<V extends IsoInt64 = number> = {
 	 * Map of each box type to the reader of that box.
 	 */
 	readers?: NoInfer<IsoBoxReaderMap<V>>
+	/**
+	 * What a walk over a list of boxes does before a truncated box. With `'stop'`, the walk ends. With `'throw'`, the walk throws a `RangeError`. The default is `'stop'`.
+	 */
+	truncated?: 'stop' | 'throw'
 } & ([V] extends [bigint]
 	? {
 			/**

@@ -31,5 +31,9 @@ export function createCursorAt(
 		cursor.depth = state.depth
 	}
 
+	if (state.truncated) {
+		cursor.truncated = state.truncated
+	}
+
 	return cursor
 }

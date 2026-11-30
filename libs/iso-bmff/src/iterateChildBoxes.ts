@@ -1,4 +1,5 @@
 import type { IsoBoxReadCursorState } from './cursor/IsoBoxReadCursorState.ts'
+import { checkTruncated } from './cursor/checkTruncated.ts'
 import { createCursorAt } from './cursor/createCursorAt.ts'
 import { decodeFourCc } from './cursor/decodeFourCc.ts'
 import type { IsoBoxReadCursor } from './IsoBoxReadCursor.ts'
@@ -17,6 +18,7 @@ function* iterate<V extends IsoInt64>(
 		const size = readIsoBoxSize(view, at, end)
 
 		if (!size) {
+			checkTruncated(state, at, end)
 			return
 		}
 
