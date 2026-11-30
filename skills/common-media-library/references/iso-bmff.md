@@ -418,6 +418,8 @@ const boxes = readIsoBoxes(buffer, createDefaultReaderConfig());
 
 Each call of `createDefaultReaderConfig()` returns a new configuration object. A player can create the configuration once and pass it to every read.
 
+A minor release can add a reader to the default configuration. See [Changes in a minor release](#changes-in-a-minor-release).
+
 `readIsoBoxes` accepts an `ArrayBuffer` and any view, such as a `Uint8Array`, a `DataView`, or a Node.js `Buffer`. The function does not copy the data. Pass the view itself. Do not pass the `buffer` property of a view, because that buffer can contain other data.
 
 ## Using specific readers
@@ -676,13 +678,14 @@ The cursor follows these rules:
 - `readIsoBoxes` uses one cursor for every box. A reader must not keep the cursor after it returns. A reader that needs bytes later keeps the result of `readBytes`.
 - The declaration of `IsoCustomBoxMap` applies to every file of the program. Two declarations of one box type need the same type.
 - Do not declare `uuid` in `IsoCustomBoxMap`. Declare the box types of `uuid` in `IsoCustomUuidBoxMap`.
+- A minor release can add a box type to `IsoBoxMap`. See [Changes in a minor release](#changes-in-a-minor-release).
 - A reader under a key returns the box type of that key. The reader can add fields. A reader with another result type is a compile error.
 
 An error of a reader reaches the caller of `readIsoBoxes`. See [Incomplete boxes](#incomplete-boxes).
 
 `readIsoBoxes` finds a reader by the exact type and by the trimmed type. A reader under the key `url` reads the `"url "` box. The box type has a trailing space.
 
-`IsoBoxMap` names the sample entry types of these codecs: `ac-3`, `ac-4`, `av01`, `dav1`, `dva1`, `dvav`, `dvh1`, `dvhe`, `ec-3`, `fLaC`, `Opus`, and `vp09`. The default configuration has no reader for these types. Add `readAudioSampleEntry` or `readVisualSampleEntry` to the `readers` map under the key of the sample entry type, such as `{ "ec-3": readAudioSampleEntry }`.
+`IsoBoxMap` names the sample entry types of these codecs: `ac-3`, `ac-4`, `av01`, `dav1`, `dva1`, `dvav`, `dvh1`, `dvhe`, `ec-3`, `fLaC`, `Opus`, and `vp09`. The default configuration reads these types with `readAudioSampleEntry` and `readVisualSampleEntry`. In a `readers` map of your own, add the function under the key of the sample entry type, such as `{ "ec-3": readAudioSampleEntry }`.
 
 ## Reading `uuid` boxes
 
@@ -1114,6 +1117,15 @@ for (const box of boxes) {
 
 The built-in writers write a `bigint` field with the exact value. See [Writing 64-bit fields](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/writing-boxes.md#writing-64-bit-fields).
 
+## Changes in a minor release
+
+A minor release of the package can make two changes that affect existing code:
+
+- **A new default reader or writer.** `createDefaultReaderConfig` can get a reader for a box type that had none. A box of that type was a raw box before, and it is a parsed box after. `createDefaultWriterConfig` gets the writer in the same release. If your code needs a fixed set of readers, pass a `readers` map of your own. See [Using specific readers](#using-specific-readers).
+- **A new box type in `IsoBoxMap`.** If your program declares that box type in `IsoCustomBoxMap`, the program no longer compiles. Delete your declaration. Your reader and your writer can remain under the key if they use the box type of the package.
+
+The changelog of each release lists the new readers, writers, and box types.
+
 <!-- libs/iso-bmff/docs/utilities.md -->
 ---
 title: Utilities
@@ -1299,6 +1311,8 @@ sourceBuffer.appendBuffer(bytes);
 
 Each call of `createDefaultWriterConfig()` returns a new configuration object. A player can create the configuration once and pass it to every write.
 
+A minor release can add a writer to the default configuration. See [Changes in a minor release](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#changes-in-a-minor-release).
+
 ## Using specific writers
 
 For optimal bundle size with tree shaking, import only the writers you need:
@@ -1371,7 +1385,7 @@ readableStream.pipeTo(stream.writable);
 
 ## Writing a custom box
 
-The `writers` map takes a writer under a key of `IsoBoxMap`. For a box type that the package does not name, add the type to `IsoCustomBoxMap` first. The write functions then check a box of that type, and `readIsoBoxes` has that box type too.
+The `writers` map takes a writer under a key of `IsoBoxMap`. For a box type that the package does not name, add the type to `IsoCustomBoxMap` first. The write functions then check a box of that type, and `readIsoBoxes` has that box type too. A minor release can add a box type to `IsoBoxMap`. See [Changes in a minor release](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#changes-in-a-minor-release).
 
 A writer takes a write cursor and a box object, and returns nothing. The writer writes the header with `beginIsoBox` or `beginIsoFullBox`, then the fields with the write field functions, then the size with `endIsoBox`. A writer does not compute the size of its box:
 

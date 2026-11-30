@@ -1,5 +1,6 @@
 import type { IsoBoxWriteConfig } from '../IsoBoxWriteConfig.ts'
 import { writeArdi } from './writeArdi.ts'
+import { writeAudioSampleEntry } from './writeAudioSampleEntry.ts'
 import { writeAvc1 } from './writeAvc1.ts'
 import { writeAvc2 } from './writeAvc2.ts'
 import { writeAvc3 } from './writeAvc3.ts'
@@ -61,6 +62,7 @@ import { writeTrun } from './writeTrun.ts'
 import { writeUrl } from './writeUrl.ts'
 import { writeUrn } from './writeUrn.ts'
 import { writeVlab } from './writeVlab.ts'
+import { writeVisualSampleEntry } from './writeVisualSampleEntry.ts'
 import { writeVmhd } from './writeVmhd.ts'
 import { writeVttC } from './writeVttC.ts'
 import { writeVtte } from './writeVtte.ts'
@@ -79,19 +81,29 @@ import { writeVtte } from './writeVtte.ts'
 export function createDefaultWriterConfig(): Required<IsoBoxWriteConfig> {
 	return {
 		writers: {
+			'ac-3': writeAudioSampleEntry,
+			'ac-4': writeAudioSampleEntry,
 			ardi: writeArdi,
+			av01: writeVisualSampleEntry,
 			avc1: writeAvc1,
 			avc2: writeAvc2,
 			avc3: writeAvc3,
 			avc4: writeAvc4,
 			co64: writeCo64,
 			ctts: writeCtts,
+			dav1: writeVisualSampleEntry,
 			dref: writeDref,
+			dva1: writeVisualSampleEntry,
+			dvav: writeVisualSampleEntry,
+			dvh1: writeVisualSampleEntry,
+			dvhe: writeVisualSampleEntry,
+			'ec-3': writeAudioSampleEntry,
 			elng: writeElng,
 			elst: writeElst,
 			emsg: writeEmsg,
 			enca: writeEnca,
 			encv: writeEncv,
+			fLaC: writeAudioSampleEntry,
 			free: writeFree,
 			frma: writeFrma,
 			ftyp: writeFtyp,
@@ -110,6 +122,7 @@ export function createDefaultWriterConfig(): Required<IsoBoxWriteConfig> {
 			mfro: writeMfro,
 			mp4a: writeMp4a,
 			mvhd: writeMvhd,
+			Opus: writeAudioSampleEntry,
 			payl: writePayl,
 			prft: writePrft,
 			prsl: writePrsl,
@@ -142,6 +155,7 @@ export function createDefaultWriterConfig(): Required<IsoBoxWriteConfig> {
 			'urn ': writeUrn,
 			vlab: writeVlab,
 			vmhd: writeVmhd,
+			vp09: writeVisualSampleEntry,
 			vttC: writeVttC,
 			vtte: writeVtte,
 		},
