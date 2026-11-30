@@ -21,7 +21,6 @@ const CONTAINER_SET: ReadonlySet<string> = /* @__PURE__ */ new Set(CONTAINERS)
  *
  * The function stops before a truncated box: the data ends inside the box, or the size is below the header size.
  * The position of the cursor is then the first byte of that box.
- * If the cursor has the `truncated` option `'throw'`, the function throws a `RangeError` before that box.
  * After an error, the position of the cursor is the first byte of the box that failed, and `start` and `end` do not change.
  *
  * @param cursor - The cursor at the first byte of the first box.

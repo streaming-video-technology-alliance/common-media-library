@@ -20,7 +20,6 @@ import type { ParsedIsoBox } from './ParsedIsoBox.ts'
  * The function stops before a box if the data ends inside the header or the body of that box.
  * The function also stops before a box with a size below the size of its header.
  * By default, the function then returns the boxes before that box and does not throw for that box.
- * With the `truncated` option `'throw'`, the function throws a `RangeError` before that box.
  *
  * @param raw - The raw ISO data
  * @param config - The readers map, the `int64` option, and the `truncated` option.

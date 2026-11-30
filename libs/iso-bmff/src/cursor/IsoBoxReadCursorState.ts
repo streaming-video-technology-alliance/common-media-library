@@ -15,6 +15,6 @@ export type IsoBoxReadCursorState = {
 	end: number
 	readers?: IsoBoxReadCursor<IsoInt64>['readers']
 	int64?: IsoInt64Reader<IsoInt64>
-	truncated?: 'stop' | 'throw'
+	truncated?: IsoBoxReadCursor<IsoInt64>['truncated']
 	depth?: number
 }

@@ -24,9 +24,7 @@ export function checkTruncated(state: IsoBoxReadCursorState, at: number, end: nu
 		}
 
 		throw new RangeError(
-			size <= left
-				? `Truncated box at ${at}: size ${size} is below the header size`
-				: `Truncated box at ${at}: data ends at ${end}`,
+			`Truncated box at ${at}: ${size <= left ? `size ${size} is below the header size` : `data ends at ${end}`}`,
 		)
 	}
 }

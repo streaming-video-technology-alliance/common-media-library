@@ -56,9 +56,8 @@ function seekFirstIsoBox(
  * The function knows no box type. A box such as `meta` or `stsd` has fields before its child boxes.
  * For such a box, move `pos` past the fields, then call the function again with that cursor.
  *
- * If the cursor has the `truncated` option `'throw'`, the function throws a `RangeError` before a truncated box.
  * The search ends at the first box at the path, so the function does not read the boxes after that box.
- * A truncated box after the result gives no error. To check every box of each list in the path, use `seekIsoBoxes`.
+ * With the `truncated` option `'throw'`, a truncated box after the result gives no error. To check every box of each list in the path, use `seekIsoBoxes`.
  *
  * @param data - The data, or a read cursor. The search starts at the position of a cursor, and the function does not move that cursor. The result keeps the readers map, the `int64` option, and the `truncated` option of a cursor.
  * @param path - The type of each box, from the outer box to the box to find. With an empty path, the result is a cursor at the position of the input. Each character of a type is one byte, so it must be U+00FF or below. The function does not check that rule, and the result is not defined for other characters.

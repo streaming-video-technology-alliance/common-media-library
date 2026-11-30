@@ -48,7 +48,6 @@ function collectIsoBoxes(
  *
  * The search of a list of boxes stops before a truncated box. If that list is the body of a box, the search continues after that box.
  * By default, a truncated box gives a shorter array and no error.
- * If the cursor has the `truncated` option `'throw'`, the function throws a `RangeError` before a truncated box.
  *
  * The function knows no box type. A box such as `meta` or `stsd` has fields before its child boxes.
  * For such a box, move `pos` past the fields, then call the function again with that cursor.
