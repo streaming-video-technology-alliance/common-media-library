@@ -168,7 +168,7 @@ A cursor from `iterateChildBoxes`, `seekIsoBox` or `seekIsoBoxes` has the `trunc
 
 ### Implementation
 
-The branch `feat/iso-bmff-truncated-option` has the implementation, based on commit `a736f9f83` of `main` (release 2.0.0). One internal function, `checkTruncated`, has the comparison, the choice of the message, and the `throw`. Five functions call it where their loop stops: `readChildBoxes`, `nextIsoBox`, `iterateChildBoxes`, `seekIsoBox` and `seekIsoBoxes`. `readIsoBoxes` reaches the check through `readChildBoxes`. A new test file, `truncated.test.ts`, has 20 tests for the rules of this section. The 1590 tests of the package pass, and the lint and the type check pass.
+The implementation is [#783](https://github.com/streaming-video-technology-alliance/common-media-library/pull/783), based on commit `a736f9f83` of `main` (release 2.0.0). One internal function, `checkTruncated`, has the comparison, the choice of the message, and the `throw`. Five functions call it where their loop stops: `readChildBoxes`, `nextIsoBox`, `iterateChildBoxes`, `seekIsoBox` and `seekIsoBoxes`. `readIsoBoxes` reaches the check through `readChildBoxes`. A new test file, `truncated.test.ts`, has 20 tests for the rules of this section. The 1590 tests of the package pass, and the lint and the type check pass.
 
 With `'throw'`, `readIsoBoxes` reads 14 of the 15 test fixtures with no error, with and without the default readers. The other fixture, `spliced_10000.m4v`, throws at position 9663 of its 10000 bytes.
 
@@ -227,4 +227,4 @@ The maintainer decided each question on 2026-11-30. The rules of this RFC state 
 
 Accepted on 2026-11-30. The maintainer decided the three [unresolved questions](#unresolved-questions) on the same date.
 
-The option gives a validator a check that each validator now writes itself, and that a validator can forget. The default `'stop'` keeps the partial-data rule of the [cursor API RFC](iso-bmff-cursor-api.md#contract), so the option is not a breaking change. The implementation follows in its own pull request, with the changelog entry and a section of the reading guide.
+The option gives a validator a check that each validator now writes itself, and that a validator can forget. The default `'stop'` keeps the partial-data rule of the [cursor API RFC](iso-bmff-cursor-api.md#contract), so the option is not a breaking change. The implementation follows in [#783](https://github.com/streaming-video-technology-alliance/common-media-library/pull/783), with the changelog entry and a section of the reading guide.
