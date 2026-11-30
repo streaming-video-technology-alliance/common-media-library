@@ -705,3 +705,22 @@ Amended on 2026-11-28, by pull request [#771](https://github.com/streaming-video
   | Every `trun` box                                           | 136,963 bytes                | 31,471 bytes         | 5,916 bytes    |
   | Every `emsg` box, with no `emsg` box in the segment        | 36,659 bytes                 | 196 bytes            | 412 bytes      |
   | `tkhd` and `mdhd` of every `trak` box, with 2 `trak` boxes | 3,173 bytes                  | 2,189 bytes          | 2,389 bytes    |
+
+Amended on 2026-11-29, by pull requests [#769](https://github.com/streaming-video-technology-alliance/common-media-library/pull/769) and [#772](https://github.com/streaming-video-technology-alliance/common-media-library/pull/772):
+
+- **Sample defaults.** `TrackRunSampleDefaults` is the type of the sample defaults for `resolveTrunSamples`. The type has `defaultSampleDuration`, `defaultSampleSize`, and `defaultSampleFlags`, and each field is optional. The `tfhd` and `trex` parameters accept a box or an object with only those defaults.
+- **Totals of a `trun` box.** `readTrunTotals(cursor)` returns `TrackRunTotals`, with `sampleCount` and `totalSampleDuration`. The function creates one object for the box and no object for a sample.
+- **Contract.** `totalSampleDuration` is `undefined` for a box with no flag 0x000100. The caller then applies the default of the `tfhd` box or the `trex` box. The function throws the `RangeError` of `readTrun` when the sample records pass the end of the box. The result has no `type` field, so the function is not a reader of the readers map.
+- **Reason.** A player checks the number of samples and the duration of every fragment. `readTrun` creates one object for each sample.
+- **Cost.** The package gets three exports: `TrackRunSampleDefaults`, `readTrunTotals`, and `TrackRunTotals`. The table shows the time to read one `trun` box and sum the sample durations on Node 24.
+
+  | Samples | `readTrun` and a loop | `readTrunTotals` |
+  | ------- | ------------------- | ---------------- |
+  | 1       | 52 ns               | 9 ns             |
+  | 30      | 399 ns              | 41 ns            |
+  | 120     | 1,441 ns            | 129 ns           |
+
+Amended on 2026-11-29, by the final check of [#756](https://github.com/streaming-video-technology-alliance/common-media-library/pull/756):
+
+- **Version of `@svta/cml-drm` and `@svta/cml-c2pa`.** Both packages get a minor version. The statement "Both packages get a major version" no longer applies. The API report of drm only gets wider input types, and the API report of c2pa does not change. The peer range for `@svta/cml-iso-bmff` changes to 2.0.0 or later.
+- **Release candidate.** The version `2.0.0-rc.0` comes before 2.0.0, under the npm tag `prerelease`. A player can test the API before the release.
