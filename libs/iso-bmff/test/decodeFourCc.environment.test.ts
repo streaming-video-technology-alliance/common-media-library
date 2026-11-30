@@ -9,7 +9,10 @@ function viewOf(type: string): DataView {
 describe('decodeFourCc with an empty cache', () => {
 	it('should empty a full cache before it adds a code', () => {
 		const fromCharCode = vi.spyOn(String, 'fromCharCode')
-		const views = Array.from({ length: 129 }, (_, i) => new DataView(new Uint8Array([0x61, 0x62, i, 0x7a]).buffer))
+		const views = Array.from(
+			{ length: 129 },
+			(_, i) => new DataView(new Uint8Array([0x61, 0x62, i, 0x7a]).buffer),
+		)
 		const types = Array.from({ length: 129 }, (_, i) => `ab${String.fromCharCode(i)}z`)
 
 		fromCharCode.mockClear()
