@@ -1,5 +1,7 @@
 ---
-status: accepted
+status: implemented
+implemented-in: @svta/cml-iso-bmff@2.0.0
+implementation-pr: https://github.com/streaming-video-technology-alliance/common-media-library/pull/756
 ---
 
 # RFC: Cursor API for ISO BMFF readers and writers
@@ -724,3 +726,7 @@ Amended on 2026-11-29, by the final check of [#756](https://github.com/streaming
 
 - **Version of `@svta/cml-drm` and `@svta/cml-c2pa`.** Both packages get a minor version. The statement "Both packages get a major version" no longer applies. The API report of drm only gets wider input types, and the API report of c2pa does not change. The peer range for `@svta/cml-iso-bmff` changes to 2.0.0 or later.
 - **Release candidate.** The version `2.0.0-rc.0` comes before 2.0.0, under the npm tag `prerelease`. A player can test the API before the release.
+
+Amended on 2026-11-29, by the release prep of 2.0.0:
+
+- **Release candidate.** Version 2.0.0 has no release candidate. The statement on `2.0.0-rc.0` no longer applies. Two players tested the code of version 2 before the release.
