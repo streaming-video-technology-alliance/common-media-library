@@ -8,10 +8,14 @@ function viewOf(type: string): DataView {
 
 describe('decodeFourCc with an empty cache', () => {
 	it('should return four null characters for the code 0 in the first call', () => {
-		const view = new DataView(new ArrayBuffer(8))
+		strictEqual(decodeFourCc(new DataView(new ArrayBuffer(4)), 0), '\0\0\0\0')
+	})
 
-		strictEqual(decodeFourCc(view, 0), '\0\0\0\0')
-		strictEqual(decodeFourCc(view, 4), '\0\0\0\0')
+	it('should return four null characters for the code 0 after another code takes its slot', () => {
+		// Slot 0 for both codes.
+		strictEqual(decodeFourCc(viewOf('schi'), 0), 'schi')
+		strictEqual(decodeFourCc(new DataView(new ArrayBuffer(4)), 0), '\0\0\0\0')
+		strictEqual(decodeFourCc(viewOf('schi'), 0), 'schi')
 	})
 
 	it('should create the string of a repeated code once', () => {

@@ -26,14 +26,6 @@ describe('decodeFourCc', function () {
 		// #endregion example
 	})
 
-	it('should return an equal string for a repeated code', function () {
-		const first = decode(codeOf('tfdt'))
-		const second = decode(codeOf('tfdt'))
-
-		assert.strictEqual(first, 'tfdt')
-		assert.strictEqual(second, first)
-	})
-
 	it('should return the string of each of two codes that share a slot', function () {
 		// Slot 28 for both codes.
 		const moof = codeOf('moof')
@@ -60,18 +52,6 @@ describe('decodeFourCc', function () {
 		assert.deepStrictEqual(CODES.map(decode), expected)
 		assert.deepStrictEqual(CODES.map(decode), expected)
 		assert.deepStrictEqual(CODES.toReversed().map(decode), expected.toReversed())
-
-		for (const code of CODES) {
-			assert.strictEqual(decode(code), decode(code))
-		}
-	})
-
-	it('should return four null characters for the code 0', function () {
-		const zero: Code = [0, 0, 0, 0]
-
-		assert.strictEqual(decode(zero), '\0\0\0\0')
-		assert.strictEqual(decode(zero), '\0\0\0\0')
-		assert.strictEqual(decode(zero).length, 4)
 	})
 
 	it('should return one character for each byte above 0x7f', function () {
