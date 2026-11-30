@@ -1,5 +1,7 @@
 ---
-status: accepted
+status: implemented
+implemented-in: @svta/cml-iso-bmff@2.1.0
+implementation-pr: https://github.com/streaming-video-technology-alliance/common-media-library/pull/783
 ---
 
 # RFC: Read option to throw on a truncated box

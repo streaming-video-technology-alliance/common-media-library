@@ -1,6 +1,6 @@
 {
 	"name": "@svta/cml-iso-bmff",
-	"version": "2.0.0",
+	"version": "2.1.0",
 	"description": "Read and write ISO Base Media File Format (ISO BMFF) boxes",
 	"license": "Apache-2.0",
 	"type": "module",
