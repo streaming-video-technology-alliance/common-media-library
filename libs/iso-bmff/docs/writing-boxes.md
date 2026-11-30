@@ -68,6 +68,8 @@ sourceBuffer.appendBuffer(bytes);
 
 Each call of `createDefaultWriterConfig()` returns a new configuration object. A player can create the configuration once and pass it to every write.
 
+A minor release can add a writer to the default configuration. See [Changes in a minor release](reading-boxes.md#changes-in-a-minor-release).
+
 ## Using specific writers
 
 For optimal bundle size with tree shaking, import only the writers you need:
@@ -140,7 +142,7 @@ readableStream.pipeTo(stream.writable);
 
 ## Writing a custom box
 
-The `writers` map takes a writer under a key of `IsoBoxMap`. For a box type that the package does not name, add the type to `IsoCustomBoxMap` first. The write functions then check a box of that type, and `readIsoBoxes` has that box type too.
+The `writers` map takes a writer under a key of `IsoBoxMap`. For a box type that the package does not name, add the type to `IsoCustomBoxMap` first. The write functions then check a box of that type, and `readIsoBoxes` has that box type too. A minor release can add a box type to `IsoBoxMap`. See [Changes in a minor release](reading-boxes.md#changes-in-a-minor-release).
 
 A writer takes a write cursor and a box object, and returns nothing. The writer writes the header with `beginIsoBox` or `beginIsoFullBox`, then the fields with the write field functions, then the size with `endIsoBox`. A writer does not compute the size of its box:
 

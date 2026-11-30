@@ -92,12 +92,7 @@ export type IsoBoxMap<V extends IsoInt64 = number> = IsoBuiltInBoxMap<V> & IsoCu
 /**
  * Map of each box type that the package names to the type of that box.
  *
- * The default configuration has no reader and no writer for these sample entry types:
- * `ac-3`, `ac-4`, `av01`, `dav1`, `dva1`, `dvav`, `dvh1`, `dvhe`, `ec-3`, `fLaC`, `Opus`, and `vp09`.
- * Read one of these types with `readAudioSampleEntry` or `readVisualSampleEntry`.
- * Write one of these types with `writeAudioSampleEntry` or `writeVisualSampleEntry`.
- *
- * The default configuration has no reader and no writer for `uuid` either. The type of `uuid` is `IsoUuidBox`, the union of the box types of `IsoCustomUuidBoxMap`.
+ * The default configuration has no reader and no writer for `uuid`. The type of `uuid` is `IsoUuidBox`, the union of the box types of `IsoCustomUuidBoxMap`.
  * Create the reader and the writer with `createUuidReader` and `createUuidWriter`.
  *
  * @public

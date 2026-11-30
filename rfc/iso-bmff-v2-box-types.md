@@ -652,3 +652,19 @@ Amended on 2026-11-29, by issue [#743](https://github.com/streaming-video-techno
 - **Reader factories.** `createAudioSampleEntryReader` and `createVisualSampleEntryReader` leave the package. In a readers map, `createVisualSampleEntryReader('av01')` becomes `readVisualSampleEntry`.
 - **Result type.** A box from `{ av01: readVisualSampleEntry }` narrows to `VisualSampleEntry<'av01', number>`. With `readInt64AsBigInt`, the box narrows to `VisualSampleEntry<'av01', bigint>`.
 - **Readers of one type.** The nine readers of one sample entry type, such as `readAvc1` and `readMp4a`, do not change.
+
+Amended on 2026-11-29, by issues [#686](https://github.com/streaming-video-technology-alliance/common-media-library/issues/686) and [#687](https://github.com/streaming-video-technology-alliance/common-media-library/issues/687):
+
+- **Default configurations.** `createDefaultReaderConfig` and `createDefaultWriterConfig` have a reader and a writer for the 12 sample entry types of the amendment of 2026-11-23. The functions are `readAudioSampleEntry`, `readVisualSampleEntry`, `writeAudioSampleEntry`, and `writeVisualSampleEntry`. The package gets no new export.
+- **Reason.** A default reader that arrives after 2.0.0 changes a raw box into a parsed box. Players read these 12 types, so that change would reach existing code.
+- **A new default reader or writer in a minor release.** A minor release can add a reader to `createDefaultReaderConfig` and a writer to `createDefaultWriterConfig`. A box of that type changes from a raw box to a parsed box. An adopter who needs a fixed set of readers passes a readers map.
+- **A new box type in a minor release.** A minor release can add a key to `IsoBuiltInBoxMap`. A program that declares the same key in `IsoCustomBoxMap` no longer compiles. A probe showed the errors TS2322 and TS2345. The adopter deletes the declaration.
+- **Alternative not taken.** A declaration in `IsoCustomBoxMap` that replaces a built-in key. The amendment of 2026-11-23 rejected it.
+- **Guide.** The reading guide states both rules in the section "Changes in a minor release".
+
+The table shows the cost of the 12 keys. Each bundle has one default configuration and every dependency, from esbuild with `--bundle --minify --format=esm`, then `gzip -9`.
+
+| Bundle | Minified before | Minified after | gzip before | gzip after |
+|---|---:|---:|---:|---:|
+| `createDefaultReaderConfig` | 13,588 | 13,678 | 4,635 | 4,688 |
+| `createDefaultWriterConfig` | 14,428 | 14,518 | 4,688 | 4,745 |

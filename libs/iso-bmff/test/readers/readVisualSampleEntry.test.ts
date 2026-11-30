@@ -9,31 +9,10 @@ import {
 import assert from 'node:assert'
 import { describe, it } from 'vite-plus/test'
 import { expectType, type Equal } from '../util/expectType.ts'
-
-// A sample entry of 86 bytes: the box header, then the visual sample entry fields.
-function visualSampleEntryBytes(type: string): Uint8Array<ArrayBuffer> {
-	const bytes = new Uint8Array(86)
-	const view = new DataView(bytes.buffer)
-
-	view.setUint32(0, 86)
-	bytes.set(
-		[...type].map(char => char.charCodeAt(0)),
-		4,
-	)
-	view.setUint16(14, 1)
-	view.setUint16(32, 1920)
-	view.setUint16(34, 1080)
-	view.setUint32(36, 0x00480000)
-	view.setUint32(40, 0x00480000)
-	view.setUint16(48, 1)
-	view.setUint16(82, 24)
-	view.setInt16(84, -1)
-
-	return bytes
-}
+import { visualSampleEntryBytes } from '../util/sampleEntryBytes.ts'
 
 describe('readVisualSampleEntry', function () {
-	it('should read a sample entry of a type with no default reader', function () {
+	it('should read a sample entry from a readers map with one reader', function () {
 		// #region example
 		// A vp09 sample entry of 86 bytes: the box header, then the visual sample entry fields, all 0.
 		const bytes = new Uint8Array(86)

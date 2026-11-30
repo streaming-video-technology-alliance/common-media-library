@@ -8,8 +8,12 @@ import {
 	it,
 	readInt64AsBigInt,
 	readIsoBoxes,
+	readAudioSampleEntry,
 	readTfdt,
+	readVisualSampleEntry,
 } from '../util/box.ts'
+import { readFile } from 'node:fs/promises'
+import { audioSampleEntryBytes, visualSampleEntryBytes } from '../util/sampleEntryBytes.ts'
 import { boxBytes } from '../util/wideBoxes.ts'
 
 // A version 1 tfdt box. baseMediaDecodeTime is 2^53 + 1, which a number cannot hold.
@@ -92,5 +96,41 @@ describe('createDefaultReaderConfig', function () {
 
 		assert.strictEqual(config.int64, int64)
 		assert.deepStrictEqual(config.readers, createDefaultReaderConfig().readers)
+	})
+
+	it('should read each audio sample entry type of IsoBoxMap as a parsed entry', function () {
+		const config = createDefaultReaderConfig()
+
+		for (const type of ['ac-3', 'ac-4', 'ec-3', 'fLaC', 'Opus'] as const) {
+			const [entry] = readIsoBoxes(audioSampleEntryBytes(type), config)
+
+			assert.strictEqual(config.readers?.[type], readAudioSampleEntry, type)
+			assert.ok(entry && isIsoBoxType(type, entry), type)
+			assert.strictEqual(entry.channelCount, 2, type)
+			assert.strictEqual(entry.sampleRate, 48000, type)
+		}
+	})
+
+	it('should read each visual sample entry type of IsoBoxMap as a parsed entry', function () {
+		const config = createDefaultReaderConfig()
+
+		for (const type of ['av01', 'dav1', 'dva1', 'dvav', 'dvh1', 'dvhe', 'vp09'] as const) {
+			const [entry] = readIsoBoxes(visualSampleEntryBytes(type), config)
+
+			assert.strictEqual(config.readers?.[type], readVisualSampleEntry, type)
+			assert.ok(entry && isIsoBoxType(type, entry), type)
+			assert.strictEqual(entry.width, 1920, type)
+			assert.strictEqual(entry.height, 1080, type)
+		}
+	})
+
+	it('should read the ac-4 sample entry of a file as a parsed entry', async function () {
+		const isoFile = await readFile(new URL('../fixtures/SRMP_AC4.mp4', import.meta.url))
+		const boxes = readIsoBoxes(isoFile, createDefaultReaderConfig())
+		const stsd = findIsoBox(boxes, box => isIsoBoxType('stsd', box))
+		const entry = stsd?.boxes[0]
+
+		assert.ok(entry && isIsoBoxType('ac-4', entry))
+		assert.ok(entry.channelCount > 0)
 	})
 })

@@ -12,27 +12,10 @@ import assert from 'node:assert'
 import { readFile } from 'node:fs/promises'
 import { describe, it } from 'vite-plus/test'
 import { expectType, type Equal } from '../util/expectType.ts'
-
-// A sample entry of 36 bytes: the box header, then the audio sample entry fields.
-function audioSampleEntryBytes(type: string): Uint8Array<ArrayBuffer> {
-	const bytes = new Uint8Array(36)
-	const view = new DataView(bytes.buffer)
-
-	view.setUint32(0, 36)
-	bytes.set(
-		[...type].map(char => char.charCodeAt(0)),
-		4,
-	)
-	view.setUint16(14, 1)
-	view.setUint16(24, 2)
-	view.setUint16(26, 16)
-	view.setUint32(32, 48000 * 65536)
-
-	return bytes
-}
+import { audioSampleEntryBytes } from '../util/sampleEntryBytes.ts'
 
 describe('readAudioSampleEntry', function () {
-	it('should read a sample entry of a type with no default reader', async function () {
+	it('should read a sample entry from a readers map with two readers', async function () {
 		// #region example
 		const isoFile = await readFile(new URL('../fixtures/SRMP_AC4.mp4', import.meta.url))
 		const boxes = readIsoBoxes(isoFile, {

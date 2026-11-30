@@ -2,6 +2,7 @@ import type { IsoBoxReadConfig } from '../IsoBoxReadConfig.ts'
 import type { IsoInt64 } from '../IsoInt64.ts'
 import type { IsoInt64Reader } from '../IsoInt64Reader.ts'
 import { readArdi } from './readArdi.ts'
+import { readAudioSampleEntry } from './readAudioSampleEntry.ts'
 import { readAvc1 } from './readAvc1.ts'
 import { readAvc2 } from './readAvc2.ts'
 import { readAvc3 } from './readAvc3.ts'
@@ -63,6 +64,7 @@ import { readTrun } from './readTrun.ts'
 import { readUrl } from './readUrl.ts'
 import { readUrn } from './readUrn.ts'
 import { readVlab } from './readVlab.ts'
+import { readVisualSampleEntry } from './readVisualSampleEntry.ts'
 import { readVmhd } from './readVmhd.ts'
 import { readVttC } from './readVttC.ts'
 import { readVtte } from './readVtte.ts'
@@ -93,19 +95,29 @@ export function createDefaultReaderConfig(options?: { int64?: IsoInt64Reader }):
 	return {
 		...options,
 		readers: {
+			'ac-3': readAudioSampleEntry,
+			'ac-4': readAudioSampleEntry,
 			ardi: readArdi,
+			av01: readVisualSampleEntry,
 			avc1: readAvc1,
 			avc2: readAvc2,
 			avc3: readAvc3,
 			avc4: readAvc4,
 			co64: readCo64,
 			ctts: readCtts,
+			dav1: readVisualSampleEntry,
 			dref: readDref,
+			dva1: readVisualSampleEntry,
+			dvav: readVisualSampleEntry,
+			dvh1: readVisualSampleEntry,
+			dvhe: readVisualSampleEntry,
+			'ec-3': readAudioSampleEntry,
 			elng: readElng,
 			elst: readElst,
 			emsg: readEmsg,
 			enca: readEnca,
 			encv: readEncv,
+			fLaC: readAudioSampleEntry,
 			free: readFree,
 			frma: readFrma,
 			ftyp: readFtyp,
@@ -124,6 +136,7 @@ export function createDefaultReaderConfig(options?: { int64?: IsoInt64Reader }):
 			mfro: readMfro,
 			mp4a: readMp4a,
 			mvhd: readMvhd,
+			Opus: readAudioSampleEntry,
 			payl: readPayl,
 			prft: readPrft,
 			prsl: readPrsl,
@@ -156,6 +169,7 @@ export function createDefaultReaderConfig(options?: { int64?: IsoInt64Reader }):
 			'urn ': readUrn,
 			vlab: readVlab,
 			vmhd: readVmhd,
+			vp09: readVisualSampleEntry,
 			vttC: readVttC,
 			vtte: readVtte,
 		},

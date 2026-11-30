@@ -61,7 +61,10 @@ const TRUN = [...FULL, 'dataOffset', 'firstSampleFlags', 'sampleCount', 'samples
 // Each line: the box type, the body of the box, and the keys of the box type.
 // With a body of zero bytes, the flags and the version exclude every optional field.
 const ROWS: [type: string, body: Uint8Array, keys: string[]][] = [
+	['ac-3', new Uint8Array(28), AUDIO],
+	['ac-4', new Uint8Array(28), AUDIO],
 	['ardi', new Uint8Array(5), [...FULL, 'audioRenderingIndication']],
+	['av01', new Uint8Array(78), VISUAL],
 	['avc1', new Uint8Array(78), VISUAL],
 	['avc2', new Uint8Array(78), VISUAL],
 	['avc3', new Uint8Array(78), VISUAL],
@@ -70,7 +73,13 @@ const ROWS: [type: string, body: Uint8Array, keys: string[]][] = [
 	['ctts', new Uint8Array(8), [...FULL, 'entryCount', 'entries']],
 	// A version 2 box has the count and no entries.
 	['ctts', new Uint8Array([2, 0, 0, 0, 0, 0, 0, 1]), [...FULL, 'entryCount', 'entries']],
+	['dav1', new Uint8Array(78), VISUAL],
 	['dref', new Uint8Array(8), [...FULL, 'boxes']],
+	['dva1', new Uint8Array(78), VISUAL],
+	['dvav', new Uint8Array(78), VISUAL],
+	['dvh1', new Uint8Array(78), VISUAL],
+	['dvhe', new Uint8Array(78), VISUAL],
+	['ec-3', new Uint8Array(28), AUDIO],
 	['elng', new Uint8Array(4), [...FULL, 'extendedLanguage']],
 	['elst', new Uint8Array(8), [...FULL, 'entries']],
 	['emsg', new Uint8Array(22), EMSG],
@@ -80,6 +89,7 @@ const ROWS: [type: string, body: Uint8Array, keys: string[]][] = [
 	['emsg', new Uint8Array([2, 0, 0, 0]), EMSG],
 	['enca', new Uint8Array(28), AUDIO],
 	['encv', new Uint8Array(78), VISUAL],
+	['fLaC', new Uint8Array(28), AUDIO],
 	['free', new Uint8Array(0), ['type', 'data']],
 	['frma', new Uint8Array(4), ['type', 'dataFormat']],
 	['ftyp', new Uint8Array(8), ['type', 'majorBrand', 'minorVersion', 'compatibleBrands']],
@@ -125,6 +135,7 @@ const ROWS: [type: string, body: Uint8Array, keys: string[]][] = [
 			'nextTrackId',
 		],
 	],
+	['Opus', new Uint8Array(28), AUDIO],
 	['payl', new Uint8Array(0), ['type', 'cueText']],
 	[
 		'prft',
@@ -231,6 +242,7 @@ const ROWS: [type: string, body: Uint8Array, keys: string[]][] = [
 	['urn ', new Uint8Array(4), [...FULL, 'name', 'location']],
 	['vlab', new Uint8Array(0), ['type', 'sourceLabel']],
 	['vmhd', new Uint8Array(12), [...FULL, 'graphicsMode', 'opColor']],
+	['vp09', new Uint8Array(78), VISUAL],
 	['vttC', new Uint8Array(0), ['type', 'config']],
 	['vtte', new Uint8Array(0), ['type']],
 ]
