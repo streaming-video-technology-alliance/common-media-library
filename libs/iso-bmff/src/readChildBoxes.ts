@@ -1,4 +1,5 @@
 import type { IsoBoxReadCursorState } from './cursor/IsoBoxReadCursorState.ts'
+import { checkTruncated } from './cursor/checkTruncated.ts'
 import { decodeFourCc } from './cursor/decodeFourCc.ts'
 import type { IsoBoxReadCursor } from './IsoBoxReadCursor.ts'
 import type { IsoInt64 } from './IsoInt64.ts'
@@ -23,10 +24,11 @@ const CONTAINER_SET: ReadonlySet<string> = /* @__PURE__ */ new Set(CONTAINERS)
  * After an error, the position of the cursor is the first byte of the box that failed, and `start` and `end` do not change.
  *
  * @param cursor - The cursor at the first byte of the first box.
- * @param count - The maximum number of boxes. With no count, the function reads every box to `cursor.end`.
+ * @param count - The maximum number of boxes. With no count, the function reads every box to `cursor.end`. With a count, the function does not read the bytes after the last box of the count.
  * @returns The boxes.
  *
  * @throws RangeError if `count` is negative or `NaN`.
+ * @throws RangeError if the cursor has the `truncated` option `'throw'` and the function reaches a truncated box. The message has the position of the box and the cause.
  * @throws RangeError if a reader throws a `RangeError`.
  * @throws RangeError if a box is deeper than 128 levels. The message has the box type and the limit.
  *
@@ -54,6 +56,7 @@ export function readChildBoxes<V extends IsoInt64 = number>(
 		const size = readIsoBoxSize(view, boxStart, end)
 
 		if (!size) {
+			checkTruncated(state, boxStart, end)
 			break
 		}
 

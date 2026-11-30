@@ -1,4 +1,5 @@
 import type { IsoBoxReadCursorState } from './cursor/IsoBoxReadCursorState.ts'
+import { checkTruncated } from './cursor/checkTruncated.ts'
 import { createCursorAt } from './cursor/createCursorAt.ts'
 import { decodeFourCc } from './cursor/decodeFourCc.ts'
 import type { IsoBoxReadCursor } from './IsoBoxReadCursor.ts'
@@ -17,6 +18,7 @@ function* iterate<V extends IsoInt64>(
 		const size = readIsoBoxSize(view, at, end)
 
 		if (!size) {
+			checkTruncated(state, at, end)
 			return
 		}
 
@@ -33,7 +35,7 @@ function* iterate<V extends IsoInt64>(
  *
  * The function parses no content of a box. For each box, the result has the type of the box and a new cursor for that box.
  * In that cursor, `start` is the first byte of the box header, `pos` is the first byte after the header, and `end` is the first byte after the box.
- * For a `uuid` box, `pos` is the first byte of `usertype`. The cursor has the readers map and the `int64` option of the input.
+ * For a `uuid` box, `pos` is the first byte of `usertype`. The cursor has the readers map, the `int64` option, and the `truncated` option of the input.
  *
  * The function reads `pos` and `end` of the input cursor when it is called, and does not move the input cursor.
  * A later move of the input cursor does not change the iteration. Each cursor of the result is independent, so a move of one cursor moves no other.
@@ -45,6 +47,8 @@ function* iterate<V extends IsoInt64>(
  *
  * @param cursor - The cursor at the first byte of the first box.
  * @returns An iterator of the type and the cursor of each box.
+ *
+ * @throws RangeError from `next()` if the input cursor has the `truncated` option `'throw'` and the iteration reaches a truncated box. The message has the position of the box and the cause.
  *
  * @example
  * {@includeCode ../test/iterateChildBoxes.test.ts#example}

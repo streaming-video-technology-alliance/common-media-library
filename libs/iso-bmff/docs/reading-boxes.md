@@ -70,7 +70,7 @@ const cursor = seekIsoBox(buffer, ["moof", "traf", "tfdt"]);
 const time = cursor ? readTfdt(cursor).baseMediaDecodeTime : null;
 ```
 
-The function returns `null` for a missing box and for a truncated box. If your code reads partial data, a `null` result means that the box can be in the next bytes. The third argument takes the `int64` option, as `readIsoBoxes` does.
+The function returns `null` for a missing box. By default, the function also returns `null` for a truncated box. If your code reads partial data, a `null` result means that the box can be in the next bytes. The third argument takes the `int64` option and the `truncated` option, as `readIsoBoxes` does. See [Throwing for an incomplete box](#throwing-for-an-incomplete-box).
 
 If a box of a type has no box at the rest of the path, `seekIsoBox` searches the next box of that type. So the path `["moov", "trak", "edts"]` finds the `edts` box of the second track if the first track has none. For a missing box, the function searches every box of each type in the path.
 
@@ -117,7 +117,7 @@ for (const trak of seekIsoBoxes(initSegment, ["moov", "trak"])) {
 
 The result is an empty array if the data has no box at the path. `seekIsoBoxes` also accepts a read cursor in place of the data. The search then starts at the position of that cursor, and the function does not move that cursor. The third argument takes the `int64` option. For a box with fields before its child boxes, move the position of a cursor past the fields first, as for `seekIsoBox`.
 
-The search of a list of boxes stops before a truncated box. If that list is the body of a box, the search continues after that box. A truncated box gives a shorter array and no error. If your code reads partial data, a missing cursor means that the box can be in the next bytes. To detect a truncated box, step over the list with `nextIsoBox`. See [Stepping over boxes](#stepping-over-boxes).
+The search of a list of boxes stops before a truncated box. If that list is the body of a box, the search continues after that box. By default, a truncated box gives a shorter array and no error. If your code reads partial data, a missing cursor means that the box can be in the next bytes. To detect a truncated box, pass `truncated: 'throw'`. See [Throwing for an incomplete box](#throwing-for-an-incomplete-box).
 
 `seekIsoBoxes` creates no object for a box that is not at the path. To read boxes of more than one type from one list, use `iterateChildBoxes`.
 
@@ -139,7 +139,7 @@ while (type) {
 }
 ```
 
-The function returns `null` at the end of the cursor and before a truncated box. The position then stays at the first byte of that box.
+The function returns `null` at the end of the cursor. By default, the function also returns `null` before a truncated box. The position then stays at the first byte of that box.
 
 `readIsoBoxSize` returns the size of the box at a position of a `DataView`. Use it for a loop that has no read cursor:
 
@@ -193,7 +193,7 @@ if (moof) {
 }
 ```
 
-The iteration stops before a truncated box. The cursors have the readers map and the `int64` option of the input. So `readChildBoxes(child)` reads the child boxes of a container with the same configuration. The function creates a cursor for each box. In a loop that reads no content, `nextIsoBox` steps over the boxes and creates no cursor.
+By default, the iteration stops before a truncated box. The cursors have the readers map, the `int64` option, and the `truncated` option of the input. So `readChildBoxes(child)` reads the child boxes of a container with the same configuration. The function creates a cursor for each box. In a loop that reads no content, `nextIsoBox` steps over the boxes and creates no cursor.
 
 ## Extending a built-in reader
 
@@ -401,6 +401,33 @@ The size of a box includes its header. The header has 8 bytes, or 16 bytes when 
 The same rule applies to the child boxes of a container and of a sample entry. Some QuickTime files have 4 zero bytes after the last child box of a `udta` box. Other QuickTime files have those bytes at the end of an `avc1` or `hvc1` sample entry. A box header has at least 8 bytes, so the reader stops before those bytes. The box object has the child boxes and no field for those bytes.
 
 A writer builds a container or a sample entry from the child boxes of the box object. A write therefore omits those bytes. The written box is shorter than the source box by those bytes. If the `moov` box precedes the `mdat` box, the chunk offsets of the written file then address other bytes. The `mfraSize` field of an `mfro` box has the same limit. See [Writing a changed `mfra` box](writing-boxes.md#writing-a-changed-mfra-box).
+
+### Throwing for an incomplete box
+
+A validator has complete data, so an incomplete box means that the data is malformed. Pass `truncated: 'throw'` in the configuration. The read functions then throw a `RangeError` before an incomplete box. The read functions are `readIsoBoxes`, `readChildBoxes`, `nextIsoBox`, `iterateChildBoxes`, `seekIsoBox`, and `seekIsoBoxes`. Each cursor that these functions create has the option of its input:
+
+```typescript
+import { createIsoBoxReadCursor, seekIsoBoxes } from "@svta/cml-iso-bmff";
+
+const cursor = createIsoBoxReadCursor(buffer, { truncated: "throw" });
+
+try {
+	const truns = seekIsoBoxes(cursor, ["moof", "traf", "trun"]);
+	console.log(truns.length);
+} catch (error) {
+	if (!(error instanceof RangeError)) throw error;
+	console.log(error.message); // "Truncated box at 112: size 4 is below the header size"
+}
+```
+
+The message has the position of the box and one of two causes. Either the size is below the header size, or the data ends inside the box. The default value of the option is `'stop'`, the behavior of the sections above.
+
+The option has four limits:
+
+- Do not use the option for partial data. A box that the download has not finished is an incomplete box, so the read throws for that box.
+- `seekIsoBox` stops at the first box at the path. The function does not throw for an incomplete box after that box. To check every box of each list in the path, use `seekIsoBoxes`.
+- `readChildBoxes` with a count does not read the bytes after the last box of the count. The readers of `stsd` and `dref` read their entries with a count.
+- The 4 zero bytes after the last child box of a QuickTime `udta` box or sample entry are an incomplete box. So the read throws for those bytes.
 
 ## Resolving the samples of a `trun` box
 
