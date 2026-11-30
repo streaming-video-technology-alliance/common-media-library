@@ -14,35 +14,35 @@ status: draft
 
 ## Summary
 
-A new `truncated` option on `IsoBoxReadConfig` sets what a walk over a list of boxes does before a truncated box. The default, `'stop'`, keeps the behavior of 2.0.0: the walk ends and reports nothing. With `'throw'`, the walk throws a `RangeError`. A cursor keeps the option of its input, so every cursor that a walk creates has it too.
+A new `truncated` option on `IsoBoxReadConfig` sets what the read functions do before a truncated box. The read functions are the six functions that read a list of boxes: `readIsoBoxes`, `readChildBoxes`, `nextIsoBox`, `iterateChildBoxes`, `seekIsoBox` and `seekIsoBoxes`. The default, `'stop'`, keeps the behavior of 2.0.0: the function stops and reports nothing. With `'throw'`, the function throws a `RangeError`. A cursor keeps the option of its input, so every cursor that a read function creates has the option too.
 
 ```ts
 import { createIsoBoxReadCursor, seekIsoBoxes } from '@svta/cml-iso-bmff'
 
 const cursor = createIsoBoxReadCursor(segment, { truncated: 'throw' })
 
-// Throws if a box in a list that the search reads has a size below its
-// header size, or declares more bytes than its parent holds.
+// Throws if a list that the search reads has a truncated box.
 const truns = seekIsoBoxes(cursor, ['moof', 'traf', 'trun'])
 ```
 
 ## Motivation
 
-In 2.0.0, a walk stops before a truncated box. The [cursor API RFC](iso-bmff-cursor-api.md#contract) chose that rule for partial data: "For partial data, a `null` result means that the caller can try again with more bytes." The rule is right for a player that parses a segment while it downloads.
+In 2.0.0, a read function stops before a truncated box. The [cursor API RFC](iso-bmff-cursor-api.md#contract) chose that rule for partial data: "For partial data, a `null` result means that the caller can try again with more bytes." The rule is right for a player that parses a segment while the segment downloads.
 
-A validator has complete data, and needs the opposite rule. For a validator, a truncated box means that the data is malformed. The functions of 2.0.0 give the validator no way to see it:
+A validator has complete data and needs the opposite rule. For a validator, a truncated box means that the data is malformed. The functions of 2.0.0 do not show a truncated box to the validator:
 
 - `seekIsoBox` returns `null` for a missing box and for a truncated box.
 - `seekIsoBoxes` returns a shorter array and no error. The amendment of [#771](https://github.com/streaming-video-technology-alliance/common-media-library/pull/771) states this rule.
-- `iterateChildBoxes`, `readChildBoxes` and `readIsoBoxes` end early. The caller can compare the `end` of the last box with the `end` of the parent, but only if the caller iterates the list itself.
+- `iterateChildBoxes` and `readChildBoxes` stop early. A caller can compare the `end` of the last box with the `end` of the parent. After `readChildBoxes`, the caller can also compare `cursor.pos` with `cursor.end`.
+- `readIsoBoxes` stops early and gives the caller no position.
 
 ### The caller
 
-moq-playa replaced its box code with this package in [littlespex/moq-playa#5](https://github.com/littlespex/moq-playa/pull/5). Two of its functions need the strict rule, and a review of that pull request found a defect in the one that does not have it.
+moq-playa replaced its box code with this package in [littlespex/moq-playa#5](https://github.com/littlespex/moq-playa/pull/5). Two of its functions need the `'throw'` rule. A review of that pull request found a defect in `readSegmentTimeRanges`, which does not check the rule.
 
-`readSegmentTimeRanges` decides whether a CMAF fragment can go to Media Source Extensions. Before the change, its own walk reported a moof or traf child with a size below 8 as `malformed-moof`, and the player dropped the fragment. After the change, the function reads its trun boxes with `seekIsoBoxes`. A child with a bad size now ends the walk with no error. The function scores the trun boxes before that child and ignores the rest, so bytes with no score can reach `appendBuffer`.
+`readSegmentTimeRanges` decides whether a CMAF fragment can go to Media Source Extensions. Before the change, its own loop reported a moof or traf child with a size below 8 as `malformed-moof`. The player then dropped the fragment. After the change, the function reads its trun boxes with `seekIsoBoxes`. A child with a bad size now stops the search with no error. The function checks the trun boxes before that child and ignores the rest. So unchecked bytes can reach `appendBuffer`.
 
-`readFirstSamplePresentationTime` already checks the rule itself. Its helper iterates every child and keeps the `end` of the last one:
+`readFirstSamplePresentationTime` already checks the rule itself. Its helper iterates every child and keeps the `end` of the last child:
 
 ```ts
 function onlyChild(parent: BoxCursor, type: string): BoxCursor | null {
@@ -59,15 +59,15 @@ function onlyChild(parent: BoxCursor, type: string): BoxCursor | null {
 }
 ```
 
-The fix for `readSegmentTimeRanges` without this RFC is a second walk of each list with `nextIsoBox`, and a test of `pos === end` after the walk. That works, but each validator writes the same check, and a validator that forgets it fails open, as this one did.
+Without this RFC, the fix for `readSegmentTimeRanges` is a second read of each list with `nextIsoBox`. After that read, the function tests `pos === end`. That fix works, but each validator must write the same check. A validator that does not write the check accepts malformed data, as `readSegmentTimeRanges` did.
 
-The [#770](https://github.com/streaming-video-technology-alliance/common-media-library/pull/770) rule keeps a function with no caller out of the public API. This option has a caller: the two functions above.
+The [#770](https://github.com/streaming-video-technology-alliance/common-media-library/pull/770) rule excludes a function with no caller from the public API. This option has a caller: the two functions above.
 
 ## Guide-level explanation
 
-### Turn the option on
+### Enable the option
 
-Pass `truncated: 'throw'` in the configuration of `createIsoBoxReadCursor`, `seekIsoBox`, `seekIsoBoxes` or `readIsoBoxes`. Every walk with that cursor, and with every cursor that a walk returns, then throws before a truncated box.
+Pass `truncated: 'throw'` in the configuration of `createIsoBoxReadCursor`, `seekIsoBox`, `seekIsoBoxes` or `readIsoBoxes`. Each read function with that cursor then throws before a truncated box. The same rule applies to each cursor that a read function returns.
 
 ```ts
 import { createIsoBoxReadCursor, iterateChildBoxes } from '@svta/cml-iso-bmff'
@@ -101,7 +101,7 @@ function onlyChild(parent: BoxCursor, type: string): BoxCursor | null {
 
 ### Partial data
 
-Do not use the option for partial data. A box that the download has not finished is a truncated box, and the walk throws for it. The default `'stop'` is the rule for partial data.
+Do not use the option for partial data. A box that the download has not finished is a truncated box, so the read function throws for that box. The default `'stop'` is the rule for partial data.
 
 ## Reference-level explanation
 
@@ -111,19 +111,20 @@ Do not use the option for partial data. A box that the download has not finished
 export type IsoBoxReadConfig<V extends IsoInt64 = number> = {
   readers?: NoInfer<IsoBoxReaderMap<V>>
   /**
-   * What a walk over a list of boxes does before a truncated box.
-   * With `'stop'`, the walk ends. With `'throw'`, the walk throws a `RangeError`.
-   * The default is `'stop'`.
+   * What a function that reads a list of boxes does before a truncated box. The default is `'stop'`.
+   * With `'stop'`, the function stops before the truncated box and throws no error. With `'throw'`, the function throws a `RangeError`.
    */
   truncated?: 'stop' | 'throw'
 } & /* int64, unchanged */
 ```
 
-`IsoBoxReadCursor` gets the same optional field, as it has `readers` and `int64`.
+`IsoBoxReadCursor` gets the same optional field, like `readers` and `int64`. The TSDoc of each read function gets a `@throws` line for the option.
 
 ### Truncated box
 
-The rule of `readIsoBoxSize` defines a truncated box, with no change. A box is truncated if the data ends inside the box, or if its size is below its header size. A `uuid` box with a size below its header plus 16 bytes is truncated. A box with `size` 0 extends to the end of its list and is not truncated.
+The rule of `readIsoBoxSize` defines a truncated box, with no change. A box is truncated if the data ends inside the box, or if its size is below its header size. So 1 to 7 bytes after the last box of a list are a truncated box, because the data ends inside the header. A `uuid` box with a size below its header plus 16 bytes is truncated. A box with `size` 0 extends to the end of its list and is not truncated.
+
+ISO/IEC 14496-12 has no terminator in a list of boxes. QuickTime files can end a `udta` box with 4 zero bytes. With `'throw'`, such a `udta` box throws. This RFC keeps the rule of the specification.
 
 ### Functions
 
@@ -137,15 +138,17 @@ With `truncated: 'throw'`, these functions throw a `RangeError` where 2.0.0 stop
 | `seekIsoBoxes` | Returns a shorter array | Throws |
 | `seekIsoBox` | Returns `null` | Throws |
 
-`seekIsoBox` stops at the first box at the path. A truncated box after that box is not read, so the function does not throw for it. To check a complete list, use `seekIsoBoxes` or `iterateChildBoxes`.
+`seekIsoBox` stops at the first box at the path. The function does not read a truncated box after that box, so it does not throw for that box. To check every box of a list, use `seekIsoBoxes` or `iterateChildBoxes`. So with `'throw'`, `seekIsoBox` can return a box for data where `seekIsoBoxes` throws.
+
+`readChildBoxes` with a count stops after that number of boxes. `stsd` and `dref` read their entries with a count. The function does not read the bytes after the last box of the count. So it does not throw for a truncated box there. A truncated box before the end of the count gives the error of this RFC, not the `entry_count` error of `stsd` and `dref`.
 
 `readIsoBoxSize` does not change. It takes no cursor and no configuration.
 
-A walk stops at the end of its list with no error, in both modes. A list that ends exactly at `end` has no truncated box.
+A read function stops at the end of its list with no error, for both values of the option. A list that ends exactly at `end` has no truncated box.
 
 ### Error
 
-The error is a `RangeError`, as for a field function that reads past `cursor.end`. The message has the position of the truncated box and the end of its list:
+The error is a `RangeError`, like the error of a field function that reads past `cursor.end`. The message has the position of the truncated box and the end of its list:
 
 ```
 Truncated box at position 112: the list ends at 140
@@ -153,47 +156,48 @@ Truncated box at position 112: the list ends at 140
 
 ### Inheritance
 
-A cursor from `iterateChildBoxes`, `seekIsoBox` or `seekIsoBoxes` has the `truncated` value of its input. The three functions create each cursor with the internal function `createCursorAt`. That function copies the field only when it is set, as it does for `depth`, so a walk in the default mode creates the same objects as in 2.0.0. `createIsoBoxReadCursor` sets the field from the configuration, as it sets `readers` and `int64`.
+A cursor from `iterateChildBoxes`, `seekIsoBox` or `seekIsoBoxes` has the `truncated` value of its input. `createIsoBoxReadCursor` sets the field from the configuration, like `readers` and `int64`. The internal function `createCursorAt` creates each other cursor and copies the field. Both functions write the field in the object literal, also when its value is `undefined`. So every cursor has the same fields, with or without the option. Each cursor has one more field than in 2.0.0.
 
 ### Prototype
 
-The branch of this RFC has a prototype on `main` at commit `a736f9f83` (release 2.0.0). One internal function, `checkTruncated`, has the comparison and the `throw`. Each of the six walks calls it in the branch that ends the walk. A new test file, `truncated.test.ts`, has 9 tests for the rules of this section. The 1579 tests of the package pass, and the lint and the type check pass.
+The branch of this RFC has a prototype, based on commit `a736f9f83` of `main` (release 2.0.0). One internal function, `checkTruncated`, has the comparison and the `throw`. Five functions call it where their loop stops: `readChildBoxes`, `nextIsoBox`, `iterateChildBoxes`, `seekIsoBox` and `seekIsoBoxes`. `readIsoBoxes` reaches the check through `readChildBoxes`. A new test file, `truncated.test.ts`, has 19 tests for the rules of this section. The 1589 tests of the package pass, and the lint and the type check pass.
+
+With `'throw'`, `readIsoBoxes` reads 14 of the 15 test fixtures with no error, with and without the default readers. The other fixture, `spliced_10000.m4v`, throws at position 9663 of its 10000 bytes.
 
 ## Drawbacks
 
-- The package gets one more public option and one more field on the cursor.
-- A validator still needs its own rules for anything else. The option does not reject `size` 0 or `largesize`, which `readFirstSamplePresentationTime` rejects as moq-playa policy.
-- **Size.** The check adds bytes to every bundle with a walk, also for an adopter who never sets the option. The table shows the change of each bundle.
+- The package gets one more public option and one more field on each cursor.
+- A validator still needs its own rules for anything else. The option does not reject `size` 0 or `largesize`. `readFirstSamplePresentationTime` rejects both as moq-playa policy.
+- With `'throw'`, a QuickTime `udta` box that ends with 4 zero bytes throws. [Truncated box](#truncated-box) has the rule.
+- **Size.** The check adds bytes to every bundle with a read function, also for an adopter who never sets the option. The table shows the change of each bundle. The last column has the gzipped change with the shorter message of question 2.
 
-  | Bundle                                                                                                   | Minified before | Minified change | Gzipped before | Gzipped change |
-  | -------------------------------------------------------------------------------------------------------- | --------------- | --------------- | -------------- | -------------- |
-  | `readIsoBoxes`                                                                                           | 1597 B          | +131 B          | 944 B          | +47 B          |
-  | `readIsoBoxes` with `readTrun`, `readTfhd`, `readTfdt`, `readMfhd`                                       | 3259 B          | +131 B          | 1588 B         | +38 B          |
-  | `nextIsoBox` and `createIsoBoxReadCursor`                                                                | 767 B           | +136 B          | 499 B          | +64 B          |
-  | `iterateChildBoxes` and `createIsoBoxReadCursor`                                                         | 991 B           | +170 B          | 596 B          | +76 B          |
-  | `seekIsoBox`                                                                                             | 1149 B          | +170 B          | 644 B          | +67 B          |
-  | `seekIsoBoxes`                                                                                           | 1142 B          | +168 B          | 650 B          | +63 B          |
-  | `readIsoBoxes`, `nextIsoBox`, `iterateChildBoxes`, `seekIsoBox`, `seekIsoBoxes`, `createIsoBoxReadCursor` | 3077 B          | +213 B          | 1477 B         | +70 B          |
+  | Bundle                                                                                                   | Minified before | Minified change | Gzipped before | Gzipped change | Gzipped change, short message |
+  | -------------------------------------------------------------------------------------------------------- | --------------- | --------------- | -------------- | -------------- | ----------------------------- |
+  | `readIsoBoxes`                                                                                           | 1597 B          | +155 B          | 927 B          | +65 B          | +46 B                         |
+  | `readIsoBoxes` with `readTrun`, `readTfhd`, `readTfdt`, `readMfhd`                                       | 3259 B          | +155 B          | 1566 B         | +57 B          | +49 B                         |
+  | `nextIsoBox` and `createIsoBoxReadCursor`                                                                | 767 B           | +160 B          | 484 B          | +83 B          | +64 B                         |
+  | `iterateChildBoxes` and `createIsoBoxReadCursor`                                                         | 991 B           | +177 B          | 574 B          | +87 B          | +68 B                         |
+  | `seekIsoBox`                                                                                             | 1149 B          | +177 B          | 629 B          | +80 B          | +60 B                         |
+  | `seekIsoBoxes`                                                                                           | 1142 B          | +175 B          | 633 B          | +74 B          | +56 B                         |
+  | `readIsoBoxes`, `nextIsoBox`, `iterateChildBoxes`, `seekIsoBox`, `seekIsoBoxes`, `createIsoBoxReadCursor` | 3077 B          | +220 B          | 1463 B         | +81 B          | +61 B                         |
 
-  The bundler is `vp pack` with `--minify` and ESM output. `@svta/cml-utils` is external. `gzip -9` counted the bytes, with no source map comment. Each "before" value is the same bundle on `main` at commit `a736f9f83`. Each "after" value is the prototype. Two builds of the prototype gave the same bytes.
+  The bundler is `vp pack` with `--minify`, ESM output, and the browser platform. Each bundle imports the `src` folder of the package. `@svta/cml-utils` is external. `gzip -9` counted the bytes from standard input, with no source map comment. Each "before" value is the same bundle at commit `a736f9f83`. Each "after" value is the prototype. Two builds of the prototype gave the same bytes.
 
-  The message template is about 19 of those bytes after gzip. With the message `Truncated box at ${at}`, each bundle is 19 or 20 bytes smaller after gzip, and the bundle with the four readers is 8 bytes smaller.
-
-- **Time.** The check runs once for each walk, in the branch that ends the walk. `createCursorAt` tests one more field for each cursor. No benchmark measured the time.
+- **Time.** The check runs once for each call of a read function, where its loop stops. `createCursorAt` writes one more field for each cursor. No benchmark measured the time.
 
 ## Rationale and alternatives
 
 ### A check in each caller
 
-The caller walks the list with `nextIsoBox` and tests `pos === end` after the walk. That needs no change to the package. The drawback is the defect in the motivation: a caller that uses `seekIsoBoxes` has no position to test and must walk the list a second time. A caller that forgets the second walk fails open, and no type or test of the package can catch it.
+The caller reads the list with `nextIsoBox` and tests `pos === end` after the loop. That check needs no change to the package. The drawback is the defect in the motivation. A caller that uses `seekIsoBoxes` has no position to test, so the caller must read the list a second time. A caller that forgets the second read accepts malformed data. No type or test of the package can detect that error.
 
 ### `throw` as the default
 
-That rule breaks the partial-data contract of the cursor API RFC, so it needs version 3.0.0. A player that parses a segment while it downloads would then need an option for the default case. Rejected.
+That rule breaks the partial-data contract of the cursor API RFC, so it needs version 3.0.0. A player that parses a segment while the segment downloads would then need an option for the default case. Rejected.
 
 ### A separate error class
 
-An error class for a read past the end of a box, such as the `IsoBoxReadError` that [#770](https://github.com/streaming-video-technology-alliance/common-media-library/pull/770) removed, would let a caller separate malformed data from a wrong argument. A caller that passes a literal path and literal types gets a `RangeError` from the package only for malformed data, so `instanceof RangeError` is enough. No caller needs the class. Not proposed.
+An error class for a read past the end of a box could separate malformed data from a wrong argument. [#770](https://github.com/streaming-video-technology-alliance/common-media-library/pull/770) removed such a class, `IsoBoxReadError`. Consider a caller that passes a literal path and literal box types. That caller gets a `RangeError` from the package only for malformed data, so `instanceof RangeError` is enough. No caller needs the class. Not proposed.
 
 ### A stop position on the result of `seekIsoBoxes`
 
@@ -201,13 +205,13 @@ A property on the array, or a second return value, could give the position where
 
 ## Unresolved questions
 
-1. **Name and values.** `truncated: 'stop' | 'throw'` names the case and the action. A boolean such as `strict: true` is shorter, but it suggests rules that the option does not have, such as a rejection of `size` 0.
-2. **Two messages.** The data can end inside the box, or the size can be below the header size. Should the message separate the two cases? Two messages cost more bytes. One message with the position is enough for a validator that reports a byte offset. A shorter message, `Truncated box at ${at}`, saves about 19 bytes after gzip in each bundle, as [Drawbacks](#drawbacks) shows.
-3. **The `uuid` rule.** A `uuid` box below 24 bytes is truncated by the rule of `readIsoBoxSize`. `@svta/cml-c2pa` and `@svta/cml-drm` call `readIsoBoxSize` with `ignoreUserType`. Should the option have a value that ignores `usertype` too?
+1. **Name and values.** `truncated: 'stop' | 'throw'` names the case and the action. A boolean such as `strict: true` is shorter. But a boolean suggests rules that the option does not have, such as a rejection of `size` 0.
+2. **Two messages.** The data can end inside the box, or the size can be below the header size. Should the message separate the two cases? Two messages cost more bytes. One message with the position is enough for a validator that reports a byte offset. The table in [Drawbacks](#drawbacks) shows the size of a shorter message, `Truncated box at ${at}`.
+3. **The `uuid` rule.** By the rule of `readIsoBoxSize`, a `uuid` box with a size below its header plus 16 bytes is truncated. `@svta/cml-c2pa` and `@svta/cml-drm` call `readIsoBoxSize` with `ignoreUserType`. Should the option have a value that ignores `usertype` too?
 
 ## Future possibilities
 
-- A `readIsoBoxDeclaredSize` function, removed by #770, would let a caller with partial data separate a box that the download has not finished from a box with a bad size. This RFC does not need it.
+- [#770](https://github.com/streaming-video-technology-alliance/common-media-library/pull/770) removed `readIsoBoxDeclaredSize`. With that function, a caller with partial data could separate an unfinished box from a box with a bad size. This RFC does not need the function.
 
 ## Final Decision
 
