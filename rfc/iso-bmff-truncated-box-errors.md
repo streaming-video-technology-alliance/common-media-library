@@ -148,11 +148,19 @@ A read function stops at the end of its list with no error, for both values of t
 
 ### Error
 
-The error is a `RangeError`, like the error of a field function that reads past `cursor.end`. The message has the position of the truncated box and the end of its list:
+The error is a `RangeError`, like the error of a field function that reads past `cursor.end`. The message has the position of the truncated box and one of two causes. For a box with a size below its header size, the message has the size:
 
 ```
-Truncated box at position 112: the list ends at 140
+Truncated box at 112: size 4 is below the header size
 ```
+
+For a box where the data ends inside the box, the message has the end of the list:
+
+```
+Truncated box at 112: data ends at 140
+```
+
+A box with `size` 0 has the size of the rest of its list. So a `uuid` box with `size` 0 and fewer than 24 bytes left has the first message.
 
 ### Inheritance
 
@@ -160,7 +168,7 @@ A cursor from `iterateChildBoxes`, `seekIsoBox` or `seekIsoBoxes` has the `trunc
 
 ### Prototype
 
-The branch of this RFC has a prototype, based on commit `a736f9f83` of `main` (release 2.0.0). One internal function, `checkTruncated`, has the comparison and the `throw`. Five functions call it where their loop stops: `readChildBoxes`, `nextIsoBox`, `iterateChildBoxes`, `seekIsoBox` and `seekIsoBoxes`. `readIsoBoxes` reaches the check through `readChildBoxes`. A new test file, `truncated.test.ts`, has 19 tests for the rules of this section. The 1589 tests of the package pass, and the lint and the type check pass.
+The branch of this RFC has a prototype, based on commit `a736f9f83` of `main` (release 2.0.0). One internal function, `checkTruncated`, has the comparison, the choice of the message, and the `throw`. Five functions call it where their loop stops: `readChildBoxes`, `nextIsoBox`, `iterateChildBoxes`, `seekIsoBox` and `seekIsoBoxes`. `readIsoBoxes` reaches the check through `readChildBoxes`. A new test file, `truncated.test.ts`, has 20 tests for the rules of this section. The 1590 tests of the package pass, and the lint and the type check pass.
 
 With `'throw'`, `readIsoBoxes` reads 14 of the 15 test fixtures with no error, with and without the default readers. The other fixture, `spliced_10000.m4v`, throws at position 9663 of its 10000 bytes.
 
@@ -169,17 +177,17 @@ With `'throw'`, `readIsoBoxes` reads 14 of the 15 test fixtures with no error, w
 - The package gets one more public option and one more field on each cursor.
 - A validator still needs its own rules for anything else. The option does not reject `size` 0 or `largesize`. `readFirstSamplePresentationTime` rejects both as moq-playa policy.
 - With `'throw'`, a QuickTime `udta` box that ends with 4 zero bytes throws. [Truncated box](#truncated-box) has the rule.
-- **Size.** The check adds bytes to every bundle with a read function, also for an adopter who never sets the option. The table shows the change of each bundle. The last column has the gzipped change with the shorter message of question 2.
+- **Size.** The check adds bytes to every bundle with a read function, also for an adopter who never sets the option. The table shows the change of each bundle. The last column has the gzipped change with one message, `Truncated box at position ${at}: the list ends at ${end}`.
 
-  | Bundle                                                                                                   | Minified before | Minified change | Gzipped before | Gzipped change | Gzipped change, short message |
-  | -------------------------------------------------------------------------------------------------------- | --------------- | --------------- | -------------- | -------------- | ----------------------------- |
-  | `readIsoBoxes`                                                                                           | 1597 B          | +155 B          | 927 B          | +65 B          | +46 B                         |
-  | `readIsoBoxes` with `readTrun`, `readTfhd`, `readTfdt`, `readMfhd`                                       | 3259 B          | +155 B          | 1566 B         | +57 B          | +49 B                         |
-  | `nextIsoBox` and `createIsoBoxReadCursor`                                                                | 767 B           | +160 B          | 484 B          | +83 B          | +64 B                         |
-  | `iterateChildBoxes` and `createIsoBoxReadCursor`                                                         | 991 B           | +177 B          | 574 B          | +87 B          | +68 B                         |
-  | `seekIsoBox`                                                                                             | 1149 B          | +177 B          | 629 B          | +80 B          | +60 B                         |
-  | `seekIsoBoxes`                                                                                           | 1142 B          | +175 B          | 633 B          | +74 B          | +56 B                         |
-  | `readIsoBoxes`, `nextIsoBox`, `iterateChildBoxes`, `seekIsoBox`, `seekIsoBoxes`, `createIsoBoxReadCursor` | 3077 B          | +220 B          | 1463 B         | +81 B          | +61 B                         |
+  | Bundle                                                                                                   | Minified before | Minified change | Gzipped before | Gzipped change | Gzipped change, one message |
+  | -------------------------------------------------------------------------------------------------------- | --------------- | --------------- | -------------- | -------------- | --------------------------- |
+  | `readIsoBoxes`                                                                                           | 1597 B          | +330 B          | 927 B          | +127 B         | +65 B                       |
+  | `readIsoBoxes` with `readTrun`, `readTfhd`, `readTfdt`, `readMfhd`                                       | 3259 B          | +330 B          | 1566 B         | +126 B         | +57 B                       |
+  | `nextIsoBox` and `createIsoBoxReadCursor`                                                                | 767 B           | +335 B          | 484 B          | +142 B         | +83 B                       |
+  | `iterateChildBoxes` and `createIsoBoxReadCursor`                                                         | 991 B           | +352 B          | 574 B          | +145 B         | +87 B                       |
+  | `seekIsoBox`                                                                                             | 1149 B          | +352 B          | 629 B          | +141 B         | +80 B                       |
+  | `seekIsoBoxes`                                                                                           | 1142 B          | +350 B          | 633 B          | +138 B         | +74 B                       |
+  | `readIsoBoxes`, `nextIsoBox`, `iterateChildBoxes`, `seekIsoBox`, `seekIsoBoxes`, `createIsoBoxReadCursor` | 3077 B          | +395 B          | 1463 B         | +140 B         | +81 B                       |
 
   The bundler is `vp pack` with `--minify`, ESM output, and the browser platform. Each bundle imports the `src` folder of the package. `@svta/cml-utils` is external. `gzip -9` counted the bytes from standard input, with no source map comment. Each "before" value is the same bundle at commit `a736f9f83`. Each "after" value is the prototype. Two builds of the prototype gave the same bytes.
 
@@ -205,9 +213,11 @@ A property on the array, or a second return value, could give the position where
 
 ## Unresolved questions
 
-1. **Name and values.** `truncated: 'stop' | 'throw'` names the case and the action. A boolean such as `strict: true` is shorter. But a boolean suggests rules that the option does not have, such as a rejection of `size` 0.
-2. **Two messages.** The data can end inside the box, or the size can be below the header size. Should the message separate the two cases? Two messages cost more bytes. One message with the position is enough for a validator that reports a byte offset. The table in [Drawbacks](#drawbacks) shows the size of a shorter message, `Truncated box at ${at}`.
-3. **The `uuid` rule.** By the rule of `readIsoBoxSize`, a `uuid` box with a size below its header plus 16 bytes is truncated. `@svta/cml-c2pa` and `@svta/cml-drm` call `readIsoBoxSize` with `ignoreUserType`. Should the option have a value that ignores `usertype` too?
+The maintainer decided each question on 2026-11-30. The rules of this RFC state the decisions.
+
+1. **Name and values.** `truncated: 'stop' | 'throw'` names the case and the action. A boolean such as `strict: true` is shorter. But a boolean suggests rules that the option does not have, such as a rejection of `size` 0. **Decision:** keep `truncated: 'stop' | 'throw'`. A union can also take another value later, and a boolean cannot.
+2. **Two messages.** The data can end inside the box, or the size can be below the header size. Should the message separate the two cases? Two messages cost more bytes. One message with the position is enough for a validator that reports a byte offset. **Decision:** two messages, with the short texts of [Error](#error). The table in [Drawbacks](#drawbacks) shows the cost against one message. Longer texts, such as `the box has 4 bytes, below its header size`, measured 13 to 26 more bytes after gzip.
+3. **The `uuid` rule.** By the rule of `readIsoBoxSize`, a `uuid` box with a size below its header plus 16 bytes is truncated. `@svta/cml-c2pa` and `@svta/cml-drm` call `readIsoBoxSize` with `ignoreUserType`. Should the option have a value that ignores `usertype` too? **Decision:** no new value. ISO/IEC 14496-12, clause 4.2, puts `usertype` in the header of a `uuid` box. The c2pa and drm loops keep their own rules from before [#768](https://github.com/streaming-video-technology-alliance/common-media-library/pull/768), and neither calls a read function. So no caller needs the value.
 
 ## Future possibilities
 
