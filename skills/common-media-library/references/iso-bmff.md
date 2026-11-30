@@ -87,6 +87,8 @@ The guide uses two terms:
 
 The compiler reports most changes. The tables in this guide list each change and its replacement.
 
+The type declarations of version 2.0.0 need TypeScript 5.7 or later.
+
 ## Reading boxes
 
 `readIsoBoxes` keeps its arguments. Its result changes:
@@ -119,6 +121,7 @@ console.log(tfdt?.baseMediaDecodeTime);
 | A malformed `stsd` or `dref` box returns fewer entries | The read throws a `RangeError` |
 | `readVlab`, `readPayl`, `readIden`, and `readSttg` stop at a null byte | The readers read to the end of the box. A box from release 1.0.7 or earlier gives a trailing U+0000. |
 | A `co64` or `stz2` box with the default readers has no fields | The box has `chunkOffset`, or `fieldSize` and `entrySize` |
+| A `ludt`, `rinf`, `strd`, or `trgr` box has `view` and no `boxes` field | The four types are in `CONTAINERS`. The box has its child boxes in `boxes`. |
 | An error `Truncated box` from a custom reader | The error reaches the caller of `readIsoBoxes`. A truncated box stops the read with no error. |
 
 `seekIsoBox` reads one box without a read of the other boxes. Use it in place of a full read when your code needs one box, such as `tfdt`. See [Reading one box](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#reading-one-box).
@@ -160,8 +163,6 @@ The table shows the replacement for each member of `IsoBoxReadView`. A method wi
 | `view.readUint(8)` | `readWideUint(cursor, 8)` |
 | `view.readInt(1)`, `view.readInt(2)`, `view.readInt(4)` | `readInt8(cursor)`, `readInt16(cursor)`, `readInt32(cursor)` |
 | `view.readInt(8)` | `readWideInt(cursor, 8)` |
-| `view.readUint64()` | `readUint64(cursor)` |
-| `view.readWideUint(size)`, `view.readWideInt(size)` | `readWideUint(cursor, size)`, `readWideInt(cursor, size)` |
 | `view.readTemplate(2)`, `view.readTemplate(4)` | `readTemplate16(cursor)`, `readTemplate32(cursor)` |
 | `view.readString(4)` for a four-character code | `readFourCc(cursor)` |
 | `view.readUtf8(size)` | `readUtf8(cursor, size)` |
@@ -204,6 +205,7 @@ const bytes = writeIsoBoxes(readIsoBoxes(buffer), createDefaultWriterConfig());
 | A writer in the map comes before the bytes of a parsed box | The bytes of a raw box come before a writer. To change a raw box, build a box object with no `bytes` field. |
 | A box object with a reader and no writer writes the bytes of `view` | Add the writer of the type, or remove the reader so that the box stays a raw box |
 | `writeIsoBox` returns a view of the input for an `ArrayBufferView` | `writeIsoBox` returns a new array |
+| `writeFtyp(box)` and every other built-in writer returns an `IsoBoxWriteView` | `writeFtyp(cursor, box)` writes to a write cursor and returns nothing. For the bytes of one box, call `writeIsoBox(box, { writers: { ftyp: writeFtyp } })`. |
 | `createIsoBoxReadableStream` throws an error of the first box | The error rejects the first read |
 | `new IsoBoxReadableStream(boxes, config)` | `createIsoBoxReadableStream(boxes, config)` |
 | `writeSidx` writes the low 16 bits of a reference count above 65535 | `writeSidx` throws a `RangeError` |
@@ -322,7 +324,8 @@ A field rename changes the keys of a reader result. The compiler does not report
 | `TrackReferenceTypeBox` | A raw box. A child of a `tref` box is a raw box. |
 | The aliases `co64`, `stz2`, `url`, and `urn` | `ChunkLargeOffsetBox`, `CompactSampleSizeBox`, `DataEntryUrlBox`, `DataEntryUrnBox`, or a key of `IsoBoxMap` such as `IsoBoxMap['co64']` |
 | `SyncSample`, `Entity` | A `number` in `sampleNumber` and `entityId` |
-| The types of 16 boxes with no reader and no writer: `hmhd`, `iinf`, `iloc`, `imif`, `infe`, `ipro`, `iref`, `nmhd`, `pitm`, `saio`, `saiz`, `sbgp`, `senc`, `sgpd`, `stdp`, and `stsh` | A type that your code declares and adds to `IsoCustomBoxMap`, with a custom reader |
+| The types of 16 boxes with no reader and no writer: `HintMediaHeaderBox` (`hmhd`), `ItemInfoBox` (`iinf`), `ItemLocationBox` (`iloc`), `IpmpInfoBox` (`imif`), `ItemInfoEntry` (`infe`), `ItemProtectionBox` (`ipro`), `ItemReferenceBox` (`iref`), `NullMediaHeaderBox` (`nmhd`), `PrimaryItemBox` (`pitm`), `SampleAuxiliaryInformationOffsetsBox` (`saio`), `SampleAuxiliaryInformationSizesBox` (`saiz`), `SampleToGroupBox` (`sbgp`), `SampleEncryptionBox` (`senc`), `SampleGroupDescriptionBox` (`sgpd`), `DegradationPriorityBox` (`stdp`), and `ShadowSyncSampleBox` (`stsh`) | A type that your code declares and adds to `IsoCustomBoxMap`, with a custom reader |
+| The types that those 16 boxes use: `EncryptedSample`, `SubsampleEncryption`, `ItemExtent`, `ItemLocation`, `SampleToGroupEntry`, `ShadowSyncEntry`, and `SingleItemTypeReferenceBox` | A type that your code declares |
 
 ### Changed fields
 
@@ -332,6 +335,8 @@ A field rename changes the keys of a reader result. The compiler does not report
 | `prsl.entities: { entityId }[]` | `prsl.entityId: number[]` |
 | `reserved1`, `reserved2`, `reserved3` of `mvhd`, `tkhd`, and the sample entries | Removed. The writers write 0. |
 | `reserved` of `smhd`, `sidx`, and `tfra` | Removed. The writers write 0. |
+| `preDefined` of `hdlr`, `mdhd`, `mvhd`, and the audio sample entries is required. `preDefined1`, `preDefined2`, and `preDefined3` of the visual sample entries are required. | The fields are optional. A writer writes 0 for a missing value, and -1 for a missing `preDefined3`. |
+| `reserved` of `hdlr` is required | The field is optional. The writer writes 0 for a missing value. |
 | `defaultIsEncrypted` of `tenc` | `defaultIsProtected`, with the pattern in `defaultCryptByteBlock` and `defaultSkipByteBlock` |
 | `isGroupLabel` of `labl` | `(box.flags & 0x1) !== 0` |
 | `reference` and `sap` of a `sidx` reference | The decoded fields, such as `referenceType` and `sapType` |
@@ -381,6 +386,7 @@ The compiler does not report these changes.
 | `IsoBoxReader<B, T, V>`, with the box type `T` as the second parameter | `IsoBoxReader<B, V>`, with the type `V` of the 64-bit fields as the second parameter. Replace `IsoBoxReader<MyBox, 'abcd', bigint>` with `IsoBoxReader<MyBox, bigint>`. `B` has a `type` field. |
 | `IsoBoxWriter<B>` returns an `ArrayBufferView` | `IsoBoxWriter<B>` takes the cursor and the box, and returns nothing |
 | `IsoBoxReaderMap` and `IsoBoxWriterMap` accept a function under any key | The maps take a key of `IsoBoxMap` only. A reader returns the box type of that key, and a writer takes that box type. Add another box type to `IsoCustomBoxMap`. |
+| `CONTAINERS` is a `string[]`, and code can add a type with `push` | `CONTAINERS` is a `readonly string[]`. To read another container box, add a reader that calls `readChildBoxes`. |
 
 <!-- libs/iso-bmff/docs/reading-boxes.md -->
 ---

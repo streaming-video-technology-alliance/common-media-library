@@ -210,6 +210,8 @@ and this project adheres to
 - The `pre_defined` fields of `hdlr`, `mdhd`, `mvhd`, and the sample entries are now optional. A writer writes 0 for a missing value, and -1 for a missing `preDefined3` of a visual sample entry ([#715](https://github.com/streaming-video-technology-alliance/common-media-library/pull/715)).
 - The `reserved` field of `HandlerBox` is now optional. `writeHdlr` writes 0 for a missing value ([#715](https://github.com/streaming-video-technology-alliance/common-media-library/pull/715)).
 - The writers now write 0 in each reserved field, except `reserved` of `hdlr`. If a source box has another value in a reserved field, the writer writes 0 there ([#715](https://github.com/streaming-video-technology-alliance/common-media-library/pull/715)).
+- `writeSidx`, `writeSubs`, and `writeTenc` report a count above the limit with the message of the other range checks. An example is `sidx references.length must be an integer from 0 to 65535, received 65536` ([#776](https://github.com/streaming-video-technology-alliance/common-media-library/pull/776)).
+- `writeWideInt` reports a `bigint` that does not fit with the text `must be an integer that fits in 4 bytes` ([#776](https://github.com/streaming-video-technology-alliance/common-media-library/pull/776)).
 
 Renames of version 2.0.0:
 

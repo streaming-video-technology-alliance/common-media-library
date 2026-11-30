@@ -646,6 +646,18 @@ Amended on 2026-11-27, by issue [#694](https://github.com/streaming-video-techno
 - **Map types.** The readers map takes a reader of `uuid` that can return `undefined`. The writers map takes a writer of `IsoUuidBox` under `uuid`, as for any other key.
 - **Lint.** `IsoCustomUuidBoxMap` is the second `interface` of the package, for the same reason as `IsoCustomBoxMap`. The lint rule of the repo has an exception for that line too.
 
+The type of the readers map is now:
+
+```ts
+type IsoBoxReaderMap<V extends IsoInt64 = number> = {
+	[K in Exclude<keyof IsoBoxMap, 'uuid'>]?: IsoBoxReader<IsoBoxMap<V>[K], V>
+} & {
+	url?: IsoBoxReader<IsoBoxMap<V>['url '], V>
+	urn?: IsoBoxReader<IsoBoxMap<V>['urn '], V>
+	uuid?: { r(cursor: IsoBoxReadCursor<V>, type: 'uuid'): IsoUuidBox | undefined }['r']
+}
+```
+
 Amended on 2026-11-29, by issue [#743](https://github.com/streaming-video-technology-alliance/common-media-library/issues/743):
 
 - **Sample entry readers.** `readAudioSampleEntry` and `readVisualSampleEntry` are public. Both functions take `(cursor, type)`, the parameters of `IsoBoxReader`. The readers map takes each function under the key of a sample entry type, such as `{ av01: readVisualSampleEntry }`.
