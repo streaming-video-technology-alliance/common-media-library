@@ -2,7 +2,7 @@ import type { IsoBoxReadCursorState } from './IsoBoxReadCursorState.ts'
 
 /**
  * Creates a read cursor for a range of the data of another cursor.
- * The new cursor has the readers, the 64-bit integer reader, and the nesting depth of `state`.
+ * The new cursor has the readers, the 64-bit integer reader, the `truncated` option, and the nesting depth of `state`.
  *
  * @param state - The cursor to copy.
  * @param start - The first byte of the box.
@@ -25,6 +25,7 @@ export function createCursorAt(
 		end,
 		readers: state.readers,
 		int64: state.int64,
+		truncated: state.truncated,
 	}
 
 	if (state.depth) {

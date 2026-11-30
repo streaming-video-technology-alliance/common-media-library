@@ -8,6 +8,10 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Added
+
+- The `truncated` option of `IsoBoxReadConfig` sets what a function that reads a list of boxes does before a truncated box. The default `'stop'` keeps the behavior of 2.0.0. With `'throw'`, `readIsoBoxes`, `readChildBoxes`, `nextIsoBox`, `iterateChildBoxes`, `seekIsoBox` and `seekIsoBoxes` throw a `RangeError` ([#782](https://github.com/streaming-video-technology-alliance/common-media-library/pull/782)).
+
 ## [2.0.0] - 2026-11-29
 
 ### Added

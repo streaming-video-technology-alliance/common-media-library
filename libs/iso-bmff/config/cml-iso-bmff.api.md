@@ -284,6 +284,7 @@ export type IsoBoxMap<V extends IsoInt64 = number> = IsoBuiltInBoxMap<V> & IsoCu
 // @public
 export type IsoBoxReadConfig<V extends IsoInt64 = number> = {
     readers?: NoInfer<IsoBoxReaderMap<V>>;
+    truncated?: "stop" | "throw";
 } & ([V] extends [bigint] ? {
     int64: IsoInt64Reader<V>;
 } : {
@@ -301,6 +302,7 @@ export type IsoBoxReadCursor<V extends IsoInt64 = number> = {
             type: IsoBoxType;
         } | undefined;
     }["r"]>;
+    readonly truncated?: "stop" | "throw";
 } & ([V] extends [bigint] ? {
     readonly int64: IsoInt64Reader<V>;
 } : {

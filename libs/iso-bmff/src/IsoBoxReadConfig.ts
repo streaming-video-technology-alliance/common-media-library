@@ -16,6 +16,21 @@ export type IsoBoxReadConfig<V extends IsoInt64 = number> = {
 	 * Map of each box type to the reader of that box.
 	 */
 	readers?: NoInfer<IsoBoxReaderMap<V>>
+	/**
+	 * What a function that reads a list of boxes does before a truncated box. The default is `'stop'`.
+	 * With `'stop'`, the function stops before the truncated box and throws no error. With `'throw'`, the function throws a `RangeError`.
+	 *
+	 * A box is truncated if the data ends inside the box, or if its size is below its header size.
+	 * So 1 to 7 bytes after the last box of a list are also a truncated box.
+	 * A box with `size` 0 extends to the end of its list and is not truncated.
+	 *
+	 * The option applies to `readIsoBoxes`, `readChildBoxes`, `nextIsoBox`, `iterateChildBoxes`, `seekIsoBox`, and `seekIsoBoxes`.
+	 * Each cursor that these functions create has the option of its input.
+	 * `readChildBoxes` with a count does not read the bytes after the last box of the count.
+	 *
+	 * Do not use `'throw'` for partial data. A box that the download has not finished is a truncated box.
+	 */
+	truncated?: 'stop' | 'throw'
 } & ([V] extends [bigint]
 	? {
 			/**

@@ -43,6 +43,12 @@ export type IsoBoxReadCursor<V extends IsoInt64 = number> = {
 		IsoBoxType,
 		{ r(cursor: IsoBoxReadCursor<V>, type: IsoBoxType): { type: IsoBoxType } | undefined }['r']
 	>
+
+	/**
+	 * What a function that reads a list of boxes does before a truncated box: `'stop'` or `'throw'`. The default is `'stop'`.
+	 * `IsoBoxReadConfig` has the rules of the option. Each cursor that a function creates from this cursor has the same option.
+	 */
+	readonly truncated?: 'stop' | 'throw'
 } & ([V] extends [bigint]
 	? {
 			/**
