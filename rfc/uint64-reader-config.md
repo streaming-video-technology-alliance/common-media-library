@@ -1,5 +1,7 @@
 ---
-status: accepted
+status: implemented
+implemented-in: @svta/cml-iso-bmff@2.0.0
+implementation-pr: https://github.com/streaming-video-technology-alliance/common-media-library/pull/645
 ---
 
 # RFC: `int64` reader option for exact 64-bit fields
