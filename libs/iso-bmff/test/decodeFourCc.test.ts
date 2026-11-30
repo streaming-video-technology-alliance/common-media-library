@@ -7,11 +7,7 @@ function decode(code: Code): string {
 	return decodeFourCc(new DataView(new Uint8Array(code).buffer), 0)
 }
 
-function codeOf(type: string): Code {
-	return [type.charCodeAt(0), type.charCodeAt(1), type.charCodeAt(2), type.charCodeAt(3)]
-}
-
-// 512 codes for a cache of 128 slots, so many codes share a slot.
+// 512 codes for a cache of 128 entries, so the cache becomes full three times.
 const CODES: Code[] = Array.from({ length: 512 }, (_, i) => [0x61 + (i >> 6), 0x62, i & 0x3f, 0x7a])
 
 describe('decodeFourCc', function () {
@@ -26,27 +22,7 @@ describe('decodeFourCc', function () {
 		// #endregion example
 	})
 
-	it('should return the string of each of two codes that share a slot', function () {
-		// Slot 28 for both codes.
-		const moof = codeOf('moof')
-		const emsg = codeOf('emsg')
-
-		assert.deepStrictEqual(
-			[decode(moof), decode(emsg), decode(moof), decode(moof), decode(emsg)],
-			['moof', 'emsg', 'moof', 'moof', 'emsg'],
-		)
-
-		// Slot 58 for both codes, with the other code first.
-		const traf = codeOf('traf')
-		const meta = codeOf('meta')
-
-		assert.deepStrictEqual(
-			[decode(meta), decode(traf), decode(meta), decode(meta), decode(traf)],
-			['meta', 'traf', 'meta', 'meta', 'traf'],
-		)
-	})
-
-	it('should return the string of each code when the codes outnumber the slots', function () {
+	it('should return the string of each code when the codes outnumber the entries of the cache', function () {
 		const expected = CODES.map(code => String.fromCharCode(...code))
 
 		assert.deepStrictEqual(CODES.map(decode), expected)
@@ -68,6 +44,11 @@ describe('decodeFourCc', function () {
 		}
 
 		assert.strictEqual(decode([0xa9, 0x74, 0x6f, 0x6f]), '©too')
+	})
+
+	it('should return four null characters for the code 0', function () {
+		assert.strictEqual(decode([0, 0, 0, 0]), '\0\0\0\0')
+		assert.strictEqual(decode([0, 0, 0, 0]), '\0\0\0\0')
 	})
 
 	it('should read from the byte offset of the view', function () {

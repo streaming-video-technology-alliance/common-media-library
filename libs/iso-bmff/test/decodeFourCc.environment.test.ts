@@ -7,21 +7,33 @@ function viewOf(type: string): DataView {
 }
 
 describe('decodeFourCc with an empty cache', () => {
-	it('should return four null characters for the code 0 in the first call', () => {
-		strictEqual(decodeFourCc(new DataView(new ArrayBuffer(4)), 0), '\0\0\0\0')
-	})
+	it('should empty a full cache before it adds a code', () => {
+		const fromCharCode = vi.spyOn(String, 'fromCharCode')
+		const views = Array.from({ length: 129 }, (_, i) => new DataView(new Uint8Array([0x61, 0x62, i, 0x7a]).buffer))
+		const types = Array.from({ length: 129 }, (_, i) => `ab${String.fromCharCode(i)}z`)
 
-	it('should return four null characters for the code 0 after another code takes its slot', () => {
-		// Slot 0 for both codes.
-		strictEqual(decodeFourCc(viewOf('schi'), 0), 'schi')
-		strictEqual(decodeFourCc(new DataView(new ArrayBuffer(4)), 0), '\0\0\0\0')
-		strictEqual(decodeFourCc(viewOf('schi'), 0), 'schi')
+		fromCharCode.mockClear()
+
+		for (let pass = 0; pass < 2; pass++) {
+			for (let i = 0; i < 128; i++) {
+				strictEqual(decodeFourCc(views[i], 0), types[i])
+			}
+
+			strictEqual(fromCharCode.mock.calls.length, 128)
+		}
+
+		strictEqual(decodeFourCc(views[128], 0), types[128])
+		strictEqual(decodeFourCc(views[128], 0), types[128])
+		strictEqual(fromCharCode.mock.calls.length, 129)
+
+		strictEqual(decodeFourCc(views[0], 0), types[0])
+		strictEqual(decodeFourCc(views[127], 0), types[127])
+		strictEqual(fromCharCode.mock.calls.length, 131)
 	})
 
 	it('should create the string of a repeated code once', () => {
 		const fromCharCode = vi.spyOn(String, 'fromCharCode')
 
-		// Slot 6 and slot 78.
 		for (const type of ['tfdt', 'mdat']) {
 			const view = viewOf(type)
 
@@ -33,21 +45,16 @@ describe('decodeFourCc with an empty cache', () => {
 		strictEqual(fromCharCode.mock.calls.length, 2)
 	})
 
-	it('should create the string again after another code takes the slot', () => {
+	it('should keep the strings of two codes that alternate', () => {
 		const fromCharCode = vi.spyOn(String, 'fromCharCode')
-		// Slot 28 for both codes.
 		const moof = viewOf('moof')
 		const emsg = viewOf('emsg')
 
-		strictEqual(decodeFourCc(moof, 0), 'moof')
-		strictEqual(decodeFourCc(moof, 0), 'moof')
-		strictEqual(fromCharCode.mock.calls.length, 1)
+		for (let i = 0; i < 3; i++) {
+			strictEqual(decodeFourCc(emsg, 0), 'emsg')
+			strictEqual(decodeFourCc(moof, 0), 'moof')
+		}
 
-		strictEqual(decodeFourCc(emsg, 0), 'emsg')
-		strictEqual(decodeFourCc(emsg, 0), 'emsg')
 		strictEqual(fromCharCode.mock.calls.length, 2)
-
-		strictEqual(decodeFourCc(moof, 0), 'moof')
-		strictEqual(fromCharCode.mock.calls.length, 3)
 	})
 })
