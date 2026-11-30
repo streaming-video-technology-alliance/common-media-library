@@ -1,5 +1,5 @@
 ---
-status: draft
+status: accepted
 ---
 
 # RFC: Read option to throw on a truncated box
@@ -166,9 +166,9 @@ A box with `size` 0 has the size of the rest of its list. So a `uuid` box with `
 
 A cursor from `iterateChildBoxes`, `seekIsoBox` or `seekIsoBoxes` has the `truncated` value of its input. `createIsoBoxReadCursor` sets the field from the configuration, like `readers` and `int64`. The internal function `createCursorAt` creates each other cursor and copies the field. Both functions write the field in the object literal, also when its value is `undefined`. So every cursor has the same fields, with or without the option. Each cursor has one more field than in 2.0.0.
 
-### Prototype
+### Implementation
 
-The branch of this RFC has a prototype, based on commit `a736f9f83` of `main` (release 2.0.0). One internal function, `checkTruncated`, has the comparison, the choice of the message, and the `throw`. Five functions call it where their loop stops: `readChildBoxes`, `nextIsoBox`, `iterateChildBoxes`, `seekIsoBox` and `seekIsoBoxes`. `readIsoBoxes` reaches the check through `readChildBoxes`. A new test file, `truncated.test.ts`, has 20 tests for the rules of this section. The 1590 tests of the package pass, and the lint and the type check pass.
+The branch `feat/iso-bmff-truncated-option` has the implementation, based on commit `a736f9f83` of `main` (release 2.0.0). One internal function, `checkTruncated`, has the comparison, the choice of the message, and the `throw`. Five functions call it where their loop stops: `readChildBoxes`, `nextIsoBox`, `iterateChildBoxes`, `seekIsoBox` and `seekIsoBoxes`. `readIsoBoxes` reaches the check through `readChildBoxes`. A new test file, `truncated.test.ts`, has 20 tests for the rules of this section. The 1590 tests of the package pass, and the lint and the type check pass.
 
 With `'throw'`, `readIsoBoxes` reads 14 of the 15 test fixtures with no error, with and without the default readers. The other fixture, `spliced_10000.m4v`, throws at position 9663 of its 10000 bytes.
 
@@ -189,7 +189,7 @@ With `'throw'`, `readIsoBoxes` reads 14 of the 15 test fixtures with no error, w
   | `seekIsoBoxes`                                                                                           | 1142 B          | +332 B          | 633 B          | +137 B         | +74 B                       |
   | `readIsoBoxes`, `nextIsoBox`, `iterateChildBoxes`, `seekIsoBox`, `seekIsoBoxes`, `createIsoBoxReadCursor` | 3077 B          | +377 B          | 1463 B         | +139 B         | +81 B                       |
 
-  The bundler is `vp pack` with `--minify`, ESM output, and the browser platform. Each bundle imports the `src` folder of the package. `@svta/cml-utils` is external. `gzip -9` counted the bytes from standard input, with no source map comment. Each "before" value is the same bundle at commit `a736f9f83`. Each "after" value is the prototype. Two builds of the prototype gave the same bytes.
+  The bundler is `vp pack` with `--minify`, ESM output, and the browser platform. Each bundle imports the `src` folder of the package. `@svta/cml-utils` is external. `gzip -9` counted the bytes from standard input, with no source map comment. Each "before" value is the same bundle at commit `a736f9f83`. Each "after" value is the implementation. Two builds of the implementation gave the same bytes.
 
 - **Time.** The check runs once for each call of a read function, where its loop stops. `createCursorAt` writes one more field for each cursor. No benchmark measured the time.
 
@@ -225,4 +225,6 @@ The maintainer decided each question on 2026-11-30. The rules of this RFC state 
 
 ## Final Decision
 
-Pending review.
+Accepted on 2026-11-30. The maintainer decided the three [unresolved questions](#unresolved-questions) on the same date.
+
+The option gives a validator a check that each validator now writes itself, and that a validator can forget. The default `'stop'` keeps the partial-data rule of the [cursor API RFC](iso-bmff-cursor-api.md#contract), so the option is not a breaking change. The implementation follows in its own pull request, with the changelog entry and a section of the reading guide.

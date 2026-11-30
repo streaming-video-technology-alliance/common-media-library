@@ -1,4 +1,3 @@
-import { checkTruncated } from './cursor/checkTruncated.ts'
 import { decodeFourCc } from './cursor/decodeFourCc.ts'
 import type { IsoBoxReadCursor } from './IsoBoxReadCursor.ts'
 import type { IsoBoxType } from './IsoBoxType.ts'
@@ -11,9 +10,7 @@ import { readIsoBoxSize } from './readIsoBoxSize.ts'
  * The function parses no content of the box. The bytes from the old position to the new position are the complete box.
  *
  * @param cursor - The cursor at the first byte of a box.
- * @returns The type of the box. The result is `null` at `cursor.end`. By default, the result is also `null` before a truncated box. With a `null` result, the position does not move.
- *
- * @throws RangeError if the cursor has the `truncated` option `'throw'` and the box is truncated. The position does not move. The message has the position of the box and the cause.
+ * @returns The type of the box. The result is `null` at `cursor.end` and before a truncated box, and the position does not move.
  *
  * @example
  * {@includeCode ../test/nextIsoBox.test.ts#example}
@@ -25,7 +22,6 @@ export function nextIsoBox(cursor: IsoBoxReadCursor<IsoInt64>): IsoBoxType | nul
 	const size = readIsoBoxSize(cursor.view, at, cursor.end)
 
 	if (!size) {
-		checkTruncated(cursor, at, cursor.end)
 		return null
 	}
 

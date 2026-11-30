@@ -10,7 +10,7 @@ import type { IsoInt64 } from './IsoInt64.ts'
  * The cursor shares memory with the input.
  *
  * @param data - The data to read.
- * @param config - The readers map, the `int64` option, and the `truncated` option.
+ * @param config - The readers map and the `int64` option.
  * @returns A cursor at the first byte of the data.
  *
  * @example
@@ -37,6 +37,5 @@ export function createIsoBoxReadCursor(
 		end: view.byteLength,
 		readers: config?.readers,
 		int64: config?.int64,
-		truncated: config?.truncated,
 	}
 }
