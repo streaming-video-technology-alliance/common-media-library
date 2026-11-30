@@ -29,7 +29,7 @@ import type { ParsedIsoBox } from './ParsedIsoBox.ts'
  *
  * @throws RangeError if a reader throws a `RangeError`, such as for a box that is too short for its fields.
  * @throws RangeError if a box is deeper than 128 levels.
- * @throws RangeError if the `truncated` option is `'throw'` and the data has a truncated box. The message has the position of the box and the end of its list.
+ * @throws RangeError if the `truncated` option is `'throw'` and the data has a truncated box. The message has the position of the box and the cause.
  *
  * @example
  * {@includeCode ../test/readIsoBoxes.test.ts#example}

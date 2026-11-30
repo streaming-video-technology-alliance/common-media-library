@@ -29,7 +29,7 @@ const CONTAINER_SET: ReadonlySet<string> = /* @__PURE__ */ new Set(CONTAINERS)
  * @returns The boxes.
  *
  * @throws RangeError if `count` is negative or `NaN`.
- * @throws RangeError if the cursor has the `truncated` option `'throw'` and the function reaches a truncated box. The message has the position of the box and the end of its list.
+ * @throws RangeError if the cursor has the `truncated` option `'throw'` and the function reaches a truncated box. The message has the position of the box and the cause.
  * @throws RangeError if a reader throws a `RangeError`.
  * @throws RangeError if a box is deeper than 128 levels. The message has the box type and the limit.
  *

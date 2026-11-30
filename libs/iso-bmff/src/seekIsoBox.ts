@@ -65,7 +65,7 @@ function seekFirstIsoBox(
  * @returns A new read cursor for the first box at the path. The result is `null` for a missing box. By default, the result is also `null` for a truncated box.
  *
  * @throws RangeError if a type in the path does not have 4 characters. The message has the type.
- * @throws RangeError if the cursor has the `truncated` option `'throw'` and the search reaches a truncated box. The message has the position of the box and the end of its list.
+ * @throws RangeError if the cursor has the `truncated` option `'throw'` and the search reaches a truncated box. The message has the position of the box and the cause.
  *
  * @example
  * {@includeCode ../test/seekIsoBox.test.ts#example}

@@ -58,7 +58,7 @@ function collectIsoBoxes(
  * @returns A new read cursor for each box at the path. The result is an empty array if the data has no box at the path.
  *
  * @throws RangeError if a type in the path does not have 4 characters. The message has the type.
- * @throws RangeError if the cursor has the `truncated` option `'throw'` and the search reaches a truncated box. The message has the position of the box and the end of its list.
+ * @throws RangeError if the cursor has the `truncated` option `'throw'` and the search reaches a truncated box. The message has the position of the box and the cause.
  *
  * @example
  * {@includeCode ../test/seekIsoBoxes.test.ts#example}

@@ -13,7 +13,7 @@ import { readIsoBoxSize } from './readIsoBoxSize.ts'
  * @param cursor - The cursor at the first byte of a box.
  * @returns The type of the box. The result is `null` at `cursor.end`. By default, the result is also `null` before a truncated box. With a `null` result, the position does not move.
  *
- * @throws RangeError if the cursor has the `truncated` option `'throw'` and the box is truncated. The position does not move. The message has the position of the box and the end of its list.
+ * @throws RangeError if the cursor has the `truncated` option `'throw'` and the box is truncated. The position does not move. The message has the position of the box and the cause.
  *
  * @example
  * {@includeCode ../test/nextIsoBox.test.ts#example}

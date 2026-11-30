@@ -24,8 +24,18 @@ const MOOF = boxBytes('moof', TRAF)
 const TRAF_START = 8
 const BAD_START = TRAF_START + 8 + TFHD.length + TRUN.length
 
-function truncatedAt(at: number, end: number): { name: string; message: string } {
-	return { name: 'RangeError', message: `Truncated box at position ${at}: the list ends at ${end}` }
+function belowHeader(at: number, size: number): { name: string; message: string } {
+	return {
+		name: 'RangeError',
+		message: `Truncated box at ${at}: size ${size} is below the header size`,
+	}
+}
+
+function endsInside(at: number, end: number): { name: string; message: string } {
+	return {
+		name: 'RangeError',
+		message: `Truncated box at ${at}: data ends at ${end}`,
+	}
 }
 
 describe('truncated', function () {
@@ -36,7 +46,7 @@ describe('truncated', function () {
 	it('should throw from seekIsoBoxes with the option', function () {
 		assert.throws(
 			() => seekIsoBoxes(MOOF, ['moof', 'traf', 'trun'], { truncated: 'throw' }),
-			truncatedAt(BAD_START, MOOF.length),
+			belowHeader(BAD_START, 4),
 		)
 	})
 
@@ -49,10 +59,7 @@ describe('truncated', function () {
 	it('should throw from seekIsoBox for a truncated box before the result', function () {
 		const cursor = createIsoBoxReadCursor(MOOF, { truncated: 'throw' })
 
-		assert.throws(
-			() => seekIsoBox(cursor, ['moof', 'traf', 'tfdt']),
-			truncatedAt(BAD_START, MOOF.length),
-		)
+		assert.throws(() => seekIsoBox(cursor, ['moof', 'traf', 'tfdt']), belowHeader(BAD_START, 4))
 	})
 
 	it('should return null from seekIsoBox for a missing box in complete data', function () {
@@ -68,7 +75,7 @@ describe('truncated', function () {
 		assert.strictEqual(traf.truncated, 'throw')
 		nextIsoBox(traf)
 		nextIsoBox(traf)
-		assert.throws(() => nextIsoBox(traf), truncatedAt(BAD_START, MOOF.length))
+		assert.throws(() => nextIsoBox(traf), belowHeader(BAD_START, 4))
 		assert.strictEqual(traf.pos, BAD_START)
 	})
 
@@ -83,7 +90,7 @@ describe('truncated', function () {
 
 		assert.strictEqual(iterator.next().done, false)
 		assert.strictEqual(iterator.next().done, false)
-		assert.throws(() => iterator.next(), truncatedAt(BAD_START, MOOF.length))
+		assert.throws(() => iterator.next(), belowHeader(BAD_START, 4))
 	})
 
 	it('should give every cursor the same fields with and without the option', function () {
@@ -119,14 +126,11 @@ describe('truncated', function () {
 		}
 
 		assert.strictEqual(readChildBoxes(traf(), 2).length, 2)
-		assert.throws(() => readChildBoxes(traf(), 3), truncatedAt(BAD_START, MOOF.length))
+		assert.throws(() => readChildBoxes(traf(), 3), belowHeader(BAD_START, 4))
 	})
 
 	it('should throw from readIsoBoxes for a truncated box in a container', function () {
-		assert.throws(
-			() => readIsoBoxes(MOOF, { truncated: 'throw' }),
-			truncatedAt(BAD_START, MOOF.length),
-		)
+		assert.throws(() => readIsoBoxes(MOOF, { truncated: 'throw' }), belowHeader(BAD_START, 4))
 	})
 
 	it('should throw for a partial box at the end of the data', function () {
@@ -134,7 +138,7 @@ describe('truncated', function () {
 
 		assert.throws(
 			() => readIsoBoxes(data, { truncated: 'throw' }),
-			truncatedAt(TFHD.length, data.length),
+			endsInside(TFHD.length, data.length),
 		)
 	})
 
@@ -142,19 +146,25 @@ describe('truncated', function () {
 		const udta = boxBytes('udta', boxBytes('free'), [0, 4])
 
 		assert.strictEqual(readIsoBoxes(udta).length, 1)
-		assert.throws(() => readIsoBoxes(udta, { truncated: 'throw' }), truncatedAt(16, 20))
+		assert.throws(() => readIsoBoxes(udta, { truncated: 'throw' }), endsInside(16, 20))
 	})
 
 	it('should throw for a uuid box with no complete usertype', function () {
 		const uuid = boxBytes('uuid', new Uint8Array(8))
 
-		assert.throws(() => readIsoBoxes(uuid, { truncated: 'throw' }), truncatedAt(0, 16))
+		assert.throws(() => readIsoBoxes(uuid, { truncated: 'throw' }), belowHeader(0, 16))
 	})
 
 	it('should throw for a box with an incomplete largesize', function () {
 		const data = new Uint8Array([0, 0, 0, 1, 0x66, 0x72, 0x65, 0x65, 0, 0, 0, 0])
 
-		assert.throws(() => readIsoBoxes(data, { truncated: 'throw' }), truncatedAt(0, 12))
+		assert.throws(() => readIsoBoxes(data, { truncated: 'throw' }), endsInside(0, 12))
+	})
+
+	it('should throw for a largesize below the header size', function () {
+		const data = new Uint8Array([0, 0, 0, 1, 0x66, 0x72, 0x65, 0x65, 0, 0, 0, 0, 0, 0, 0, 8])
+
+		assert.throws(() => readIsoBoxes(data, { truncated: 'throw' }), belowHeader(0, 8))
 	})
 
 	it('should not read the bytes after the last entry of entry_count', function () {
@@ -173,7 +183,7 @@ describe('truncated', function () {
 
 		assert.throws(
 			() => readIsoBoxes(dref, { ...createDefaultReaderConfig(), truncated: 'throw' }),
-			truncatedAt(16 + url.length, dref.length),
+			belowHeader(16 + url.length, 4),
 		)
 	})
 
