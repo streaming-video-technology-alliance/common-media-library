@@ -1,9 +1,9 @@
 import type { IsoBoxReadCursorState } from './IsoBoxReadCursorState.ts'
 
 /**
- * Throws for a walk that stopped before the end of its list, if the cursor has the `truncated` option `'throw'`.
- * @param state - The cursor of the walk.
- * @param at - The position where the walk stopped.
+ * If the cursor has the `truncated` option `'throw'`, throws for a read that stopped before the end of its list.
+ * @param state - The cursor of the read.
+ * @param at - The position where the read stopped.
  * @param end - The end of the list.
  * @throws RangeError if `at` is before `end` and the option is `'throw'`.
  * @internal

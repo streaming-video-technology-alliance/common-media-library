@@ -47,16 +47,18 @@ function collectIsoBoxes(
  * For a `uuid` box, `pos` is the first byte of `usertype`.
  *
  * The search of a list of boxes stops before a truncated box. If that list is the body of a box, the search continues after that box.
- * A truncated box gives a shorter array and no error.
+ * By default, a truncated box gives a shorter array and no error.
+ * If the cursor has the `truncated` option `'throw'`, the function throws a `RangeError` before a truncated box.
  *
  * The function knows no box type. A box such as `meta` or `stsd` has fields before its child boxes.
  * For such a box, move `pos` past the fields, then call the function again with that cursor.
  *
- * @param data - The data, or a read cursor. The search starts at the position of a cursor, and the function does not move that cursor. Each cursor of the result keeps the readers map and the `int64` option of the input cursor.
+ * @param data - The data, or a read cursor. The search starts at the position of a cursor, and the function does not move that cursor. Each cursor of the result keeps the readers map, the `int64` option, and the `truncated` option of the input cursor.
  * @param path - The type of each box, from the outer box to the boxes to find. With an empty path, the result has one cursor at the position of the input. Each character of a type is one byte, so it must be U+00FF or below. The function does not check that rule, and the result is not defined for other characters.
  * @returns A new read cursor for each box at the path. The result is an empty array if the data has no box at the path.
  *
  * @throws RangeError if a type in the path does not have 4 characters. The message has the type.
+ * @throws RangeError if the cursor has the `truncated` option `'throw'` and the search reaches a truncated box. The message has the position of the box and the end of its list.
  *
  * @example
  * {@includeCode ../test/seekIsoBoxes.test.ts#example}
@@ -72,7 +74,7 @@ export function seekIsoBoxes<V extends IsoInt64 = number>(
  *
  * @param data - The data.
  * @param path - The type of each box, from the outer box to the boxes to find.
- * @param config - The readers map and the `int64` option of each cursor of the result.
+ * @param config - The readers map, the `int64` option, and the `truncated` option of each cursor of the result.
  * @returns A new read cursor for each box at the path. The result is an empty array if the data has no box at the path.
  *
  * @public

@@ -21,13 +21,15 @@ const CONTAINER_SET: ReadonlySet<string> = /* @__PURE__ */ new Set(CONTAINERS)
  *
  * The function stops before a truncated box: the data ends inside the box, or the size is below the header size.
  * The position of the cursor is then the first byte of that box.
+ * If the cursor has the `truncated` option `'throw'`, the function throws a `RangeError` before that box.
  * After an error, the position of the cursor is the first byte of the box that failed, and `start` and `end` do not change.
  *
  * @param cursor - The cursor at the first byte of the first box.
- * @param count - The maximum number of boxes. With no count, the function reads every box to `cursor.end`.
+ * @param count - The maximum number of boxes. With no count, the function reads every box to `cursor.end`. With a count, the function does not read the bytes after the last box of the count.
  * @returns The boxes.
  *
  * @throws RangeError if `count` is negative or `NaN`.
+ * @throws RangeError if the cursor has the `truncated` option `'throw'` and the function reaches a truncated box. The message has the position of the box and the end of its list.
  * @throws RangeError if a reader throws a `RangeError`.
  * @throws RangeError if a box is deeper than 128 levels. The message has the box type and the limit.
  *

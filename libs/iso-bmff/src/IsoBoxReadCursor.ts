@@ -45,7 +45,8 @@ export type IsoBoxReadCursor<V extends IsoInt64 = number> = {
 	>
 
 	/**
-	 * What a walk over a list of boxes does before a truncated box. See `IsoBoxReadConfig`.
+	 * What a function that reads a list of boxes does before a truncated box: `'stop'` or `'throw'`. The default is `'stop'`.
+	 * `IsoBoxReadConfig` has the rules of the option. Each cursor that a function creates from this cursor has the same option.
 	 */
 	readonly truncated?: 'stop' | 'throw'
 } & ([V] extends [bigint]

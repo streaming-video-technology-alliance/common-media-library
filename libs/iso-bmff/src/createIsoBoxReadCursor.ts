@@ -10,7 +10,7 @@ import type { IsoInt64 } from './IsoInt64.ts'
  * The cursor shares memory with the input.
  *
  * @param data - The data to read.
- * @param config - The readers map and the `int64` option.
+ * @param config - The readers map, the `int64` option, and the `truncated` option.
  * @returns A cursor at the first byte of the data.
  *
  * @example
