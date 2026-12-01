@@ -8,9 +8,10 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-01
+
 ### Changed
 
-- `WebVttParser` sets the flag that reuses the current line in a separate statement. The condition that ends a cue no longer contains the assignment. The parser output does not change ([#578](https://github.com/streaming-video-technology-alliance/common-media-library/issues/578)).
 - The `reuseCue` parameter of `WebVttParser.parse()` no longer has an effect. The parser always keeps the current cue and region between calls. The `parse()` form with two arguments is now deprecated.
 - The README now has a When to use section. The section names the tasks that the package covers and the entry point of each task.
 - The README and the `homepage` field of `package.json` now link to the package page on the website, [cml.svta.org/packages/webvtt](https://cml.svta.org/packages/webvtt/).
@@ -108,7 +109,8 @@ and this project adheres to
 - Convert to mono-repo ([#238](https://github.com/streaming-video-technology-alliance/common-media-library/issues/238))
 - Produce single bundled export for each package ([#260](https://github.com/streaming-video-technology-alliance/common-media-library/issues/260))
 
-[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/webvtt-v1.0.10...HEAD
+[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/webvtt-v1.1.0...HEAD
+[1.1.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/webvtt-v1.0.10...webvtt-v1.1.0
 [1.0.10]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/webvtt-v1.0.9...webvtt-v1.0.10
 [1.0.9]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/webvtt-v1.0.8...webvtt-v1.0.9
 [1.0.8]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/webvtt-v1.0.7...webvtt-v1.0.8
