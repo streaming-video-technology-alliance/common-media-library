@@ -36,6 +36,9 @@ export class WebVttParser {
 	private regionSettings: Settings | null = null
 	private style: string
 	private cue: WebVttCue | null = null
+	private sawCue = false
+	// A line that the next state reads again.
+	private pendingLine: string | null = null
 	private createCue: WebVttCueFactory
 	private createRegion: WebVttRegionFactory
 
@@ -89,10 +92,21 @@ export class WebVttParser {
 	 * Parse the given data.
 	 *
 	 * @param data - The data to parse.
-	 * @param reuseCue - Whether to reuse the cue.
 	 * @returns The parser.
 	 */
-	parse(data?: string, reuseCue: boolean = false): WebVttParser {
+	parse(data?: string): WebVttParser
+	/**
+	 * Parse the given data.
+	 *
+	 * @param data - The data to parse.
+	 * @param reuseCue - Has no effect. The parser always keeps the current cue
+	 * and region between calls.
+	 * @returns The parser.
+	 *
+	 * @deprecated The second argument has no effect. Call `parse(data)` instead.
+	 */
+	parse(data: string | undefined, reuseCue: boolean): WebVttParser
+	parse(data?: string): WebVttParser {
 		// If there is no data then we will just try to parse whatever is in buffer already.
 		// This may occur in circumstances, for example when flush() is called.
 		if (data) {
@@ -169,7 +183,7 @@ export class WebVttParser {
 
 			if (this.state === WebVttParserState.INITIAL) {
 				// We can't start parsing until we have the first line.
-				if (!/\r\n|\n/.test(this.buffer)) {
+				if (this.buffer.indexOf('\n') === -1) {
 					return this
 				}
 
@@ -188,24 +202,30 @@ export class WebVttParser {
 				this.state = WebVttParserState.HEADER
 			}
 
-			let alreadyCollectedLine = false
-			let sawCue = reuseCue
-
-			if (!reuseCue) {
-				this.cue = null
-				this.regionSettings = null
-			}
-
-			while (this.buffer) {
-				// We can't parse a line until we have the full line.
-				if (!/\r\n|\n/.test(this.buffer)) {
+			while (this.pendingLine !== null || this.buffer) {
+				if (this.pendingLine !== null) {
+					line = this.pendingLine
+					this.pendingLine = null
+				} else if (this.buffer.indexOf('\n') !== -1) {
+					line = collectNextLine()
+				} else {
+					// We can't parse a line until we have the full line.
 					return this
 				}
 
-				if (!alreadyCollectedLine) {
-					line = collectNextLine()
-				} else {
-					alreadyCollectedLine = false
+				// A line with '-->' ends the current block and starts a cue.
+				// The BLOCKS, ID, and CUE states read the line as a cue line.
+				if (
+					(this.state === WebVttParserState.HEADER ||
+						this.state === WebVttParserState.REGION ||
+						this.state === WebVttParserState.STYLE ||
+						this.state === WebVttParserState.NOTE ||
+						this.state === WebVttParserState.CUE_TEXT ||
+						this.state === WebVttParserState.BAD_CUE) &&
+					line.indexOf('-->') !== -1
+				) {
+					this.pendingLine = line
+					line = ''
 				}
 
 				switch (this.state) {
@@ -220,26 +240,28 @@ export class WebVttParser {
 						continue
 
 					case WebVttParserState.REGION:
-						if (!line && this.regionSettings) {
-							// create the region
-							const region = this.createRegion()
-							region.id = this.regionSettings.get('id', '')
-							region.width = this.regionSettings.get('width', 100)
-							region.lines = this.regionSettings.get('lines', 3)
-							region.regionAnchorX = this.regionSettings.get('regionanchorX', 0)
-							region.regionAnchorY = this.regionSettings.get('regionanchorY', 100)
-							region.viewportAnchorX = this.regionSettings.get('viewportanchorX', 0)
-							region.viewportAnchorY = this.regionSettings.get('viewportanchorY', 100)
-							region.scroll = this.regionSettings.get('scroll', '')
+						// An empty line terminates the REGION block
+						if (!line) {
+							if (this.regionSettings) {
+								// create the region
+								const region = this.createRegion()
+								region.id = this.regionSettings.get('id', '')
+								region.width = this.regionSettings.get('width', 100)
+								region.lines = this.regionSettings.get('lines', 3)
+								region.regionAnchorX = this.regionSettings.get('regionanchorX', 0)
+								region.regionAnchorY = this.regionSettings.get('regionanchorY', 100)
+								region.viewportAnchorX = this.regionSettings.get('viewportanchorX', 0)
+								region.viewportAnchorY = this.regionSettings.get('viewportanchorY', 100)
+								region.scroll = this.regionSettings.get('scroll', '')
 
-							// Register the region.
-							this.onregion?.(region)
+								// Register the region.
+								this.onregion?.(region)
 
-							// Remember the VTTRegion for later in case we parse any VTTCues that reference it.
-							this.regionList.push(region)
+								// Remember the VTTRegion for later in case we parse any VTTCues that reference it.
+								this.regionList.push(region)
 
-							// An empty line terminates the REGION block
-							this.regionSettings = null
+								this.regionSettings = null
+							}
 							this.state = WebVttParserState.BLOCKS
 							break
 						}
@@ -294,7 +316,9 @@ export class WebVttParser {
 
 					case WebVttParserState.STYLE:
 						if (!line) {
-							this.onstyle?.(this.style)
+							if (this.style) {
+								this.onstyle?.(this.style)
+							}
 							this.style = ''
 							this.state = WebVttParserState.BLOCKS
 							break
@@ -305,7 +329,7 @@ export class WebVttParser {
 					case WebVttParserState.NOTE:
 						// Ignore NOTE blocks.
 						if (!line) {
-							this.state = WebVttParserState.ID
+							this.state = WebVttParserState.BLOCKS
 						}
 						continue
 
@@ -314,20 +338,14 @@ export class WebVttParser {
 							continue
 						}
 
-						// Check for the start of a NOTE blocks
-						if (/^NOTE($[ \t])/.test(line)) {
-							this.state = WebVttParserState.NOTE
-							break
-						}
-
 						// Check for the start of a REGION blocks
-						if (/^REGION/.test(line) && !sawCue) {
+						if (!this.sawCue && /^REGION[\t\f ]*$/.test(line)) {
 							this.state = WebVttParserState.REGION
 							break
 						}
 
 						// Check for the start of a STYLE blocks
-						if (/^STYLE/.test(line) && !sawCue) {
+						if (!this.sawCue && /^STYLE[\t\f ]*$/.test(line)) {
 							this.state = WebVttParserState.STYLE
 							break
 						}
@@ -336,17 +354,17 @@ export class WebVttParser {
 					// Process line as an ID.
 					/* falls through */
 					case WebVttParserState.ID:
+						// 19-29 - Allow any number of line terminators, then initialize new cue values.
+						if (!line) {
+							continue
+						}
 						// Check for the start of NOTE blocks.
 						if (/^NOTE($|[ \t])/.test(line)) {
 							this.state = WebVttParserState.NOTE
 							break
 						}
-						// 19-29 - Allow any number of line terminators, then initialize new cue values.
-						if (!line) {
-							continue
-						}
 
-						sawCue = true
+						this.sawCue = true
 
 						this.cue = this.createCue()
 						this.cue.text ??= ''
@@ -375,16 +393,9 @@ export class WebVttParser {
 						continue
 
 					case WebVttParserState.CUE_TEXT:
-						const hasSubstring = line.indexOf('-->') !== -1
-						if (hasSubstring) {
-							alreadyCollectedLine = true
-						}
-
 						// 34 - If we have an empty line then report the cue.
-						// 35 - If we have the special substring '-->' then report the cue,
-						// but do not collect the line as we need to process the current
-						// one as a new cue.
-						if (!line || hasSubstring) {
+						// 35 - A line with '-->' also reports the cue (see the check above the switch).
+						if (!line) {
 							// We are done parsing this cue.
 							// eslint-disable-next-line @typescript-eslint/no-non-null-assertion
 							this.oncue?.(this.cue!)
@@ -396,7 +407,7 @@ export class WebVttParser {
 							this.cue.text += '\n'
 						}
 						// eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-						this.cue!.text += line.replace(/\u2028/g, '\n').replace(/u2029/g, '\n')
+						this.cue!.text += line.replace(/[\u2028\u2029]/g, '\n')
 						continue
 
 					case WebVttParserState.BAD_CUE: // BADCUE
@@ -433,23 +444,9 @@ export class WebVttParser {
 	 * @returns The parser.
 	 */
 	flush(): WebVttParser {
-		try {
-			// Finish parsing the stream.
-			this.buffer += ''
-			// Synthesize the end of the current cue or region.
-			if (this.cue || this.state === WebVttParserState.HEADER) {
-				this.buffer += '\n\n'
-				this.parse(undefined, true)
-			}
-			// If we've flushed, parsed, and we're still on the INITIAL state then
-			// that means we don't have enough of the stream to parse the first
-			// line.
-			if (this.state === WebVttParserState.INITIAL) {
-				throw new WebVttParsingError(BAD_SIGNATURE)
-			}
-		} catch (e) {
-			this.reportOrThrowError(e)
-		}
+		// Synthesize the end of the last line and the last block.
+		this.buffer += '\n\n'
+		this.parse()
 
 		this.onflush?.()
 
