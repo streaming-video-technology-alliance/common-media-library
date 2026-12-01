@@ -36,6 +36,7 @@ export class WebVttParser {
 	private regionSettings: Settings | null = null
 	private style: string
 	private cue: WebVttCue | null = null
+	private sawCue = false
 	private createCue: WebVttCueFactory
 	private createRegion: WebVttRegionFactory
 
@@ -89,10 +90,12 @@ export class WebVttParser {
 	 * Parse the given data.
 	 *
 	 * @param data - The data to parse.
-	 * @param reuseCue - Whether to reuse the cue.
+	 * @param _reuseCue - Has no effect. The parser always keeps the current cue
+	 * and region between calls.
 	 * @returns The parser.
 	 */
-	parse(data?: string, reuseCue: boolean = false): WebVttParser {
+	// oxlint-disable-next-line no-unused-vars
+	parse(data?: string, _reuseCue?: boolean): WebVttParser {
 		// If there is no data then we will just try to parse whatever is in buffer already.
 		// This may occur in circumstances, for example when flush() is called.
 		if (data) {
@@ -188,30 +191,22 @@ export class WebVttParser {
 				this.state = WebVttParserState.HEADER
 			}
 
-			let alreadyCollectedLine = false
-			let sawCue = reuseCue
-
-			if (!reuseCue) {
-				this.cue = null
-				this.regionSettings = null
-			}
-
 			while (this.buffer) {
 				// We can't parse a line until we have the full line.
 				if (!/\r\n|\n/.test(this.buffer)) {
 					return this
 				}
 
-				if (!alreadyCollectedLine) {
-					line = collectNextLine()
-				} else {
-					alreadyCollectedLine = false
-				}
+				line = collectNextLine()
 
 				switch (this.state) {
 					case WebVttParserState.HEADER:
 						// 13-18 - Allow a header (metadata) under the WEBVTT line.
-						if (/:/.test(line)) {
+						if (line.indexOf('-->') !== -1) {
+							// A line with '-->' terminates the header and starts a cue.
+							this.buffer = line + '\n' + this.buffer
+							this.state = WebVttParserState.ID
+						} else if (/:/.test(line)) {
 							parseHeader(line)
 						} else if (!line) {
 							// An empty line terminates the header and blocks section.
@@ -220,6 +215,12 @@ export class WebVttParser {
 						continue
 
 					case WebVttParserState.REGION:
+						if (!line && !this.regionSettings) {
+							// A REGION block with no settings lines creates no region.
+							this.state = WebVttParserState.BLOCKS
+							break
+						}
+
 						if (!line && this.regionSettings) {
 							// create the region
 							const region = this.createRegion()
@@ -294,7 +295,10 @@ export class WebVttParser {
 
 					case WebVttParserState.STYLE:
 						if (!line) {
-							this.onstyle?.(this.style)
+							// A STYLE block with no style sheet lines creates no style sheet.
+							if (this.style) {
+								this.onstyle?.(this.style)
+							}
 							this.style = ''
 							this.state = WebVttParserState.BLOCKS
 							break
@@ -305,7 +309,7 @@ export class WebVttParser {
 					case WebVttParserState.NOTE:
 						// Ignore NOTE blocks.
 						if (!line) {
-							this.state = WebVttParserState.ID
+							this.state = WebVttParserState.BLOCKS
 						}
 						continue
 
@@ -314,20 +318,14 @@ export class WebVttParser {
 							continue
 						}
 
-						// Check for the start of a NOTE blocks
-						if (/^NOTE($[ \t])/.test(line)) {
-							this.state = WebVttParserState.NOTE
-							break
-						}
-
 						// Check for the start of a REGION blocks
-						if (/^REGION/.test(line) && !sawCue) {
+						if (/^REGION/.test(line) && !this.sawCue) {
 							this.state = WebVttParserState.REGION
 							break
 						}
 
 						// Check for the start of a STYLE blocks
-						if (/^STYLE/.test(line) && !sawCue) {
+						if (/^STYLE/.test(line) && !this.sawCue) {
 							this.state = WebVttParserState.STYLE
 							break
 						}
@@ -346,7 +344,7 @@ export class WebVttParser {
 							continue
 						}
 
-						sawCue = true
+						this.sawCue = true
 
 						this.cue = this.createCue()
 						this.cue.text ??= ''
@@ -377,13 +375,12 @@ export class WebVttParser {
 					case WebVttParserState.CUE_TEXT:
 						const hasSubstring = line.indexOf('-->') !== -1
 						if (hasSubstring) {
-							alreadyCollectedLine = true
+							this.buffer = line + '\n' + this.buffer
 						}
 
 						// 34 - If we have an empty line then report the cue.
 						// 35 - If we have the special substring '-->' then report the cue,
-						// but do not collect the line as we need to process the current
-						// one as a new cue.
+						// and process the line again as a new cue.
 						if (!line || hasSubstring) {
 							// We are done parsing this cue.
 							// eslint-disable-next-line @typescript-eslint/no-non-null-assertion
@@ -396,12 +393,16 @@ export class WebVttParser {
 							this.cue.text += '\n'
 						}
 						// eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-						this.cue!.text += line.replace(/\u2028/g, '\n').replace(/u2029/g, '\n')
+						this.cue!.text += line.replace(/[\u2028\u2029]/g, '\n')
 						continue
 
 					case WebVttParserState.BAD_CUE: // BADCUE
 						// 54-62 - Collect and discard the remaining cue.
-						if (!line) {
+						// A line with '-->' starts a new cue.
+						if (line.indexOf('-->') !== -1) {
+							this.buffer = line + '\n' + this.buffer
+							this.state = WebVttParserState.ID
+						} else if (!line) {
 							this.state = WebVttParserState.ID
 						}
 						continue
@@ -433,23 +434,9 @@ export class WebVttParser {
 	 * @returns The parser.
 	 */
 	flush(): WebVttParser {
-		try {
-			// Finish parsing the stream.
-			this.buffer += ''
-			// Synthesize the end of the current cue or region.
-			if (this.cue || this.state === WebVttParserState.HEADER) {
-				this.buffer += '\n\n'
-				this.parse(undefined, true)
-			}
-			// If we've flushed, parsed, and we're still on the INITIAL state then
-			// that means we don't have enough of the stream to parse the first
-			// line.
-			if (this.state === WebVttParserState.INITIAL) {
-				throw new WebVttParsingError(BAD_SIGNATURE)
-			}
-		} catch (e) {
-			this.reportOrThrowError(e)
-		}
+		// Synthesize the end of the last line and the last block.
+		this.buffer += '\n\n'
+		this.parse()
 
 		this.onflush?.()
 

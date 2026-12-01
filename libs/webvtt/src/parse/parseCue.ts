@@ -46,11 +46,11 @@ export function parseCue(input: string, cue: WebVttCue, regionList: WebVttRegion
 					case 'line': {
 						const vals = v.split(',')
 						const vals0 = vals[0]
-						settings.integer(k, vals0)
-						if (settings.percent(k, vals0)) {
+						if (settings.integer(k, vals0)) {
+							settings.set('snapToLines', true)
+						} else if (settings.percent(k, vals0)) {
 							settings.set('snapToLines', false)
 						}
-						settings.alt(k, vals0, ['auto'])
 						if (vals.length === 2) {
 							settings.alt('lineAlign', vals[1], ['start', 'center', 'end'])
 						}

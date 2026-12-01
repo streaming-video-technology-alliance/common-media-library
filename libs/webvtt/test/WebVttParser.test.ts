@@ -1,6 +1,8 @@
 import type { WebVttCue, WebVttParsingError, WebVttRegion } from '@svta/cml-webvtt'
 import { WebVttParser } from '@svta/cml-webvtt'
 import assert from 'node:assert'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, it } from 'vite-plus/test'
 import './utils/pollyfill.ts'
 
@@ -27,5 +29,91 @@ describe('WebVttParser examples', () => {
 		assert(regions[0].id === 'test')
 		assert(styles.length === 1)
 		//#endregion example
+	})
+})
+
+describe('WebVttParser chunks', () => {
+	type ParseOutput = {
+		cues: WebVttCue[]
+		regions: WebVttRegion[]
+		styles: string[]
+		errors: string[]
+	}
+
+	function parseChunks(chunks: string[]): ParseOutput {
+		const output: ParseOutput = { cues: [], regions: [], styles: [], errors: [] }
+		const parser = new WebVttParser({ useDomTypes: false })
+		parser.oncue = cue => output.cues.push(cue)
+		parser.onregion = region => output.regions.push(region)
+		parser.onstyle = style => output.styles.push(style)
+		parser.onparsingerror = error => output.errors.push(error.message)
+		for (const chunk of chunks) {
+			parser.parse(chunk)
+		}
+		parser.flush()
+		return output
+	}
+
+	const readFixture = (file: string): string =>
+		readFileSync(resolve(import.meta.dirname, file), 'utf-8')
+
+	const inputs: [string, string][] = [
+		['test.vtt', readFixture('test.vtt')],
+		['region.vtt', readFixture('regions/region.vtt')],
+		['id.vtt', readFixture('integration/id.vtt')],
+		['arrows.vtt', readFixture('integration/arrows.vtt')],
+		[
+			'CRLF line breaks',
+			'WEBVTT\r\n\r\nNOTE x\r\n\r\n00:00.000 --> 00:01.000\r\na\r\nb\r\n\r\nid\r\n00:01.000 --> 00:02.000\r\nc\r\n',
+		],
+	]
+
+	for (const [name, input] of inputs) {
+		it(`gives the same result for ${name} at every split position`, () => {
+			const expected = parseChunks([input])
+
+			for (let i = 1; i < input.length; i++) {
+				assert.deepStrictEqual(
+					parseChunks([input.slice(0, i), input.slice(i)]),
+					expected,
+					`split at ${i}`,
+				)
+			}
+		})
+	}
+
+	it('keeps the cue text that arrives in a later chunk', () => {
+		const { cues, errors } = parseChunks(['WEBVTT\n\n00:00.000 --> 00:01.000\n', 'a\n\n'])
+
+		assert.deepStrictEqual(
+			cues.map(cue => cue.text),
+			['a'],
+		)
+		assert.deepStrictEqual(errors, [])
+	})
+
+	it('keeps a timing line that ends one chunk', () => {
+		const { cues } = parseChunks([
+			'WEBVTT\n\n00:00.000 --> 00:01.000\na\n00:01.000 --> 00:02.000\n',
+			'b\n',
+		])
+
+		assert.deepStrictEqual(
+			cues.map(cue => [cue.startTime, cue.text]),
+			[
+				[0, 'a'],
+				[1, 'b'],
+			],
+		)
+	})
+
+	it('ignores a REGION block after a cue and a NOTE block in a later chunk', () => {
+		const { cues, regions } = parseChunks([
+			'WEBVTT\n\n00:00.000 --> 00:01.000\na\n\nNOTE x\n\n',
+			'REGION\nid:foo\n\n',
+		])
+
+		assert.deepStrictEqual(regions, [])
+		assert.strictEqual(cues.length, 1)
 	})
 })

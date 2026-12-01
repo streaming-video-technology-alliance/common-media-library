@@ -18,3 +18,194 @@ describe('parseWebVtt examples', () => {
 		//#endregion example
 	})
 })
+
+describe('parseWebVtt block parsing', () => {
+	type Case = {
+		name: string
+		input: string
+		cues?: string[]
+		regions?: string[]
+		styles?: string[]
+		errors?: string[]
+	}
+
+	const cases: Case[] = [
+		{
+			name: 'starts a cue at a timing line after a bad timing line',
+			input:
+				'WEBVTT\n\n-->\n00:00:00.000 --> 00:00:01.000\ntext0\n\n00:00:01.000 --> 00:00:02.000\ntext1\n',
+			cues: ['text0', 'text1'],
+			errors: ['Malformed time stamp.-->'],
+		},
+		{
+			name: 'ends the header at a timing line after a space line',
+			input: 'WEBVTT\n \n00:00:00.000 --> 00:00:01.000\ntext\n',
+			cues: ['text'],
+		},
+		{
+			name: 'ends the header at a timing line after a tab line',
+			input: 'WEBVTT\n\t\n00:00:00.000 --> 00:00:01.000\ntext\n',
+			cues: ['text'],
+		},
+		{
+			name: 'ends the header at a timing line after the signature',
+			input: 'WEBVTT\n00:00:00.000 --> 00:00:01.000\ntext\n',
+			cues: ['text'],
+		},
+		{
+			name: 'parses a region after a NOTE block',
+			input: 'WEBVTT\n\nNOTE\nnote text\n\nREGION\nid:foo\n\n00:00:00.000 --> 00:00:01.000\ntext\n',
+			cues: ['text'],
+			regions: ['foo'],
+		},
+		{
+			name: 'parses a style after a NOTE block',
+			input: 'WEBVTT\n\nNOTE x\n\nSTYLE\n::cue {}\n\n00:00:00.000 --> 00:00:01.000\ntext\n',
+			cues: ['text'],
+			styles: ['::cue {}\n'],
+		},
+		{
+			name: 'accepts a signature with no line break',
+			input: 'WEBVTT',
+		},
+		{
+			name: 'accepts a signature and a space with no line break',
+			input: 'WEBVTT ',
+		},
+		{
+			name: 'parses a region at the end of the input',
+			input: 'WEBVTT\n\nREGION\nid:foo',
+			regions: ['foo'],
+		},
+		{
+			name: 'parses a style at the end of the input',
+			input: 'WEBVTT\n\nSTYLE\n::cue {}',
+			styles: ['::cue {}\n'],
+		},
+		{
+			name: 'parses a timing line at the end of the input',
+			input: 'WEBVTT\n\n00:00.000 --> 00:01.000',
+			cues: [''],
+		},
+		{
+			name: 'parses a timing line that ends the cue text on the last line',
+			input: 'WEBVTT\n\n00:00.000 --> 00:01.000\na\n00:01.000 --> 00:02.000\n',
+			cues: ['a', ''],
+		},
+		{
+			name: 'ignores a REGION line with no settings',
+			input: 'WEBVTT\n\nREGION\n\n00:00.000 --> 00:01.000\ntext\n',
+			cues: ['text'],
+		},
+		{
+			name: 'ignores a STYLE line with no style sheet',
+			input: 'WEBVTT\n\nSTYLE\n\n00:00.000 --> 00:01.000\ntext\n',
+			cues: ['text'],
+		},
+		{
+			name: 'ignores a REGION line at the end of the input',
+			input: 'WEBVTT\n\nREGION',
+		},
+		{
+			name: 'ignores a STYLE line at the end of the input',
+			input: 'WEBVTT\n\nSTYLE',
+		},
+		{
+			name: 'reports a bad signature for empty input',
+			input: '',
+			errors: ['Malformed WebVTT signature.'],
+		},
+	]
+
+	for (const { name, input, cues = [], regions = [], styles = [], errors = [] } of cases) {
+		it(name, async () => {
+			const result = await parseWebVtt(input, { useDomTypes: false })
+
+			assert.deepStrictEqual(
+				result.cues.map(cue => cue.text),
+				cues,
+			)
+			assert.deepStrictEqual(
+				result.regions.map(region => region.id),
+				regions,
+			)
+			assert.deepStrictEqual(result.styles, styles)
+			assert.deepStrictEqual(
+				result.errors.map(error => error.message),
+				errors,
+			)
+		})
+	}
+})
+
+describe('parseWebVtt repeated settings', () => {
+	const parseCueSettings = async (settings: string) => {
+		const { cues } = await parseWebVtt(`WEBVTT\n\n00:00.000 --> 00:01.000 ${settings}\ntext\n`, {
+			useDomTypes: false,
+		})
+		return cues[0]
+	}
+
+	it('uses the last value of a region setting', async () => {
+		const { cues, regions } = await parseWebVtt(
+			'WEBVTT\n\nREGION\nid:foo\nid:bar\nlines:1\n\nREGION\nid:bar id:foo\nlines:2\n\n' +
+				'00:00.000 --> 00:01.000 region:foo\na\n\n00:00.000 --> 00:01.000 region:bar\nb\n',
+			{ useDomTypes: false },
+		)
+
+		assert.deepStrictEqual(
+			regions.map(region => [region.id, region.lines]),
+			[
+				['bar', 1],
+				['foo', 2],
+			],
+		)
+		assert.strictEqual(cues[0].region?.lines, 2)
+		assert.strictEqual(cues[1].region?.lines, 1)
+	})
+
+	it('uses the last value of a cue setting', async () => {
+		const cue = await parseCueSettings('align:start align:end size:50% size:60%')
+
+		assert.strictEqual(cue.align, 'end')
+		assert.strictEqual(cue.size, 60)
+	})
+
+	it('sets the snap-to-lines flag from the last line setting', async () => {
+		const cue = await parseCueSettings('line:10% line:5')
+
+		assert.strictEqual(cue.line, 5)
+		assert.strictEqual(cue.snapToLines, true)
+	})
+
+	it('ignores a line setting with no digit', async () => {
+		const cue = await parseCueSettings('line:5 line:auto')
+
+		assert.strictEqual(cue.line, 5)
+	})
+
+	it('keeps the position alignment if the last position setting has none', async () => {
+		const cue = await parseCueSettings('position:10%,line-left position:20%')
+
+		assert.strictEqual(cue.position, 20)
+		assert.strictEqual(cue.positionAlign, 'line-left')
+	})
+})
+
+describe('parseWebVtt cue text', () => {
+	it('replaces a paragraph separator with a line break', async () => {
+		const { cues } = await parseWebVtt('WEBVTT\n\n00:00.000 --> 00:01.000\na b\n', {
+			useDomTypes: false,
+		})
+
+		assert.strictEqual(cues[0].text, 'a\nb')
+	})
+
+	it('keeps the text u2029', async () => {
+		const { cues } = await parseWebVtt('WEBVTT\n\n00:00.000 --> 00:01.000\nau2029b\n', {
+			useDomTypes: false,
+		})
+
+		assert.strictEqual(cues[0].text, 'au2029b')
+	})
+})

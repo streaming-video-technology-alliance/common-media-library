@@ -2,8 +2,8 @@ import type { WebVttRegion } from '../WebVttRegion.ts'
 
 export type SettingsValue = WebVttRegion | string | number | boolean | null
 
-// A settings object holds key/value pairs and will ignore anything but the first
-// assignment to a specific key.
+// A settings object holds key/value pairs. A later assignment to a key replaces
+// the earlier value, and an empty string value is ignored.
 export class Settings {
 	private values: Record<string, SettingsValue>
 
@@ -11,9 +11,8 @@ export class Settings {
 		this.values = Object.create(null) as Record<string, SettingsValue>
 	}
 
-	// Only accept the first assignment to any key.
 	set(k: string, v: SettingsValue): void {
-		if (this.get(k) || v === '') {
+		if (v === '') {
 			return
 		}
 
@@ -49,11 +48,13 @@ export class Settings {
 	}
 
 	// Accept a setting if its a valid (signed) integer.
-	integer(k: string, v: string): void {
+	integer(k: string, v: string): boolean {
 		if (/^-?\d+$/.test(v)) {
-			// integer
 			this.set(k, parseInt(v, 10))
+			return true
 		}
+
+		return false
 	}
 
 	// Accept a setting if its a valid percentage.
