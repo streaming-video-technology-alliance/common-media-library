@@ -11,22 +11,25 @@ and this project adheres to
 ### Changed
 
 - `WebVttParser` sets the flag that reuses the current line in a separate statement. The condition that ends a cue no longer contains the assignment. The parser output does not change ([#578](https://github.com/streaming-video-technology-alliance/common-media-library/issues/578)).
-- The `reuseCue` parameter of `WebVttParser.parse()` no longer has an effect. The parser always keeps the current cue and region between calls.
+- The `reuseCue` parameter of `WebVttParser.parse()` no longer has an effect. The parser always keeps the current cue and region between calls. The `parse()` form with two arguments is now deprecated.
 - The README now has a When to use section. The section names the tasks that the package covers and the entry point of each task.
 - The README and the `homepage` field of `package.json` now link to the package page on the website, [cml.svta.org/packages/webvtt](https://cml.svta.org/packages/webvtt/).
 
 ### Fixed
 
 - The published package includes `NOTICE.md`.
-- `WebVttParser.parse()` no longer throws a `TypeError` if a chunk ends inside a cue. `WebVttTransformStream` no longer fails on such a chunk.
+- `WebVttParser.parse()` no longer throws a `TypeError` if a chunk ends inside a cue.
+- `WebVttTransformStream` no longer fails if a chunk ends inside a cue.
 - A REGION block that spans two chunks no longer loses the region settings.
 - The parser no longer reads the block after a REGION block with no settings as region settings.
 - The parser no longer reports an empty style sheet for a STYLE block with no lines.
 - If a region setting or a cue setting occurs more than once, the parser now uses the last valid value.
 - The parser now ignores a `line` or `position` cue setting with an invalid alignment, such as `line:42%,left`.
 - The `position` cue setting no longer accepts the alignment `auto`.
+- The parser no longer reports a signature error for a file with only CR line breaks.
 - The parser no longer replaces the text `u2029` in a cue with a line break. The parser now replaces the U+2029 paragraph separator, the same as the U+2028 line separator.
 - The parser now ends the header at a line with `-->`. The cue of that line is no longer lost ([#785](https://github.com/streaming-video-technology-alliance/common-media-library/issues/785)).
+- A line with `-->` now ends a REGION, STYLE, or NOTE block. The cue of that line is no longer lost ([#785](https://github.com/streaming-video-technology-alliance/common-media-library/issues/785)).
 - A timing line after a malformed timing line now starts a new cue ([#785](https://github.com/streaming-video-technology-alliance/common-media-library/issues/785)).
 - The parser now reads a REGION or STYLE block that follows a NOTE block ([#785](https://github.com/streaming-video-technology-alliance/common-media-library/issues/785)).
 - The parser now keeps a cue with an identifier that starts with `REGION` or `STYLE` ([#785](https://github.com/streaming-video-technology-alliance/common-media-library/issues/785)).

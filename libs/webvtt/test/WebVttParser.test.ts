@@ -64,7 +64,13 @@ describe('WebVttParser chunks', () => {
 		['arrows.vtt', readFixture('integration/arrows.vtt')],
 		[
 			'CRLF line breaks',
-			'WEBVTT\r\n\r\nNOTE x\r\n\r\n00:00.000 --> 00:01.000\r\na\r\nb\r\n\r\nid\r\n00:01.000 --> 00:02.000\r\nc\r\n',
+			'WEBVTT\r\n\r\nNOTE x\r\n\r\nREGION\r\nid:r\r\n\r\nSTYLE\r\n::cue {}\r\n\r\n' +
+				'00:00.000 --> 00:01.000\r\na\r\nb\r\n\r\nid\r\n00:01.000 --> 00:02.000\r\nc\r\n',
+		],
+		[
+			'blocks that end at a timing line',
+			'WEBVTT\n\nREGION\nid:r\n00:00.000 --> 00:01.000\na\n00:01.000 --> 00:02.000\nb\n\n' +
+				'NOTE x\n00:02.000 --> 00:03.000\nc\n',
 		],
 	]
 

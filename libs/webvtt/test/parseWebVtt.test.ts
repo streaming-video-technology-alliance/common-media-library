@@ -136,6 +136,29 @@ describe('parseWebVtt block parsing', () => {
 			styles: ['::cue {}\n'],
 		},
 		{
+			name: 'ends a STYLE block at a timing line',
+			input: 'WEBVTT\n\nSTYLE\n::cue {}\n00:00.000 --> 00:01.000\ntext\n',
+			cues: ['text'],
+			styles: ['::cue {}\n'],
+		},
+		{
+			name: 'ends a REGION block at a timing line',
+			input: 'WEBVTT\n\nREGION\nid:foo\n00:00.000 --> 00:01.000\ntext\n',
+			cues: ['text'],
+			regions: ['foo'],
+		},
+		{
+			name: 'ends a NOTE block at a timing line',
+			input: 'WEBVTT\n\nNOTE\nnote text\n00:00.000 --> 00:01.000\ntext',
+			cues: ['text'],
+		},
+		{
+			name: 'parses a file with only CR line breaks',
+			input: 'WEBVTT\r\rREGION\rid:foo\r\r00:00.000 --> 00:01.000\rtext\r',
+			cues: ['text'],
+			regions: ['foo'],
+		},
+		{
 			name: 'reports a bad signature for empty input',
 			input: '',
 			errors: ['Malformed WebVTT signature.'],
@@ -187,6 +210,34 @@ describe('parseWebVtt repeated settings', () => {
 		)
 		assert.strictEqual(cues[0].region?.lines, 2)
 		assert.strictEqual(cues[1].region?.lines, 1)
+	})
+
+	it('uses the last valid value of a region anchor setting', async () => {
+		const { regions } = await parseWebVtt(
+			'WEBVTT\n\nREGION\nregionanchor:10%,20% regionanchor:30%,40% regionanchor:nope\n' +
+				'viewportanchor:50%,60% viewportanchor:70%\n\n',
+			{ useDomTypes: false },
+		)
+
+		assert.deepStrictEqual([regions[0].regionAnchorX, regions[0].regionAnchorY], [30, 40])
+		assert.deepStrictEqual([regions[0].viewportAnchorX, regions[0].viewportAnchorY], [50, 60])
+	})
+
+	it('uses the last valid value of the cue region setting', async () => {
+		const { cues } = await parseWebVtt(
+			'WEBVTT\n\nREGION\nid:foo\n\nREGION\nid:bar\n\n' +
+				'00:00.000 --> 00:01.000 region:foo region:bar\na\n\n' +
+				'00:00.000 --> 00:01.000 region:foo region:nope\nb\n',
+			{ useDomTypes: false },
+		)
+
+		assert.strictEqual(cues[0].region?.id, 'bar')
+		assert.strictEqual(cues[1].region?.id, 'foo')
+	})
+
+	it('uses the last valid value of the vertical setting', async () => {
+		assert.strictEqual((await parseCueSettings('vertical:rl vertical:lr')).vertical, 'lr')
+		assert.strictEqual((await parseCueSettings('vertical:rl vertical:nope')).vertical, 'rl')
 	})
 
 	it('uses the last value of a cue setting', async () => {
