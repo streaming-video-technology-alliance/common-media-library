@@ -1,6 +1,7 @@
 import { parseWebVtt } from '@svta/cml-webvtt'
 import assert from 'node:assert'
 import { describe, it } from 'vite-plus/test'
+import { options } from './utils/options.ts'
 import './utils/pollyfill.ts'
 
 describe('parseWebVtt examples', () => {
@@ -167,7 +168,7 @@ describe('parseWebVtt block parsing', () => {
 
 	for (const { name, input, cues = [], regions = [], styles = [], errors = [] } of cases) {
 		it(name, async () => {
-			const result = await parseWebVtt(input, { useDomTypes: false })
+			const result = await parseWebVtt(input, options)
 
 			assert.deepStrictEqual(
 				result.cues.map(cue => cue.text),
@@ -188,9 +189,10 @@ describe('parseWebVtt block parsing', () => {
 
 describe('parseWebVtt repeated settings', () => {
 	const parseCueSettings = async (settings: string) => {
-		const { cues } = await parseWebVtt(`WEBVTT\n\n00:00.000 --> 00:01.000 ${settings}\ntext\n`, {
-			useDomTypes: false,
-		})
+		const { cues } = await parseWebVtt(
+			`WEBVTT\n\n00:00.000 --> 00:01.000 ${settings}\ntext\n`,
+			options,
+		)
 		return cues[0]
 	}
 
@@ -198,7 +200,7 @@ describe('parseWebVtt repeated settings', () => {
 		const { cues, regions } = await parseWebVtt(
 			'WEBVTT\n\nREGION\nid:foo\nid:bar\nlines:1\n\nREGION\nid:bar id:foo\nlines:2\n\n' +
 				'00:00.000 --> 00:01.000 region:foo\na\n\n00:00.000 --> 00:01.000 region:bar\nb\n',
-			{ useDomTypes: false },
+			options,
 		)
 
 		assert.deepStrictEqual(
@@ -216,7 +218,7 @@ describe('parseWebVtt repeated settings', () => {
 		const { regions } = await parseWebVtt(
 			'WEBVTT\n\nREGION\nregionanchor:10%,20% regionanchor:30%,40% regionanchor:nope\n' +
 				'viewportanchor:50%,60% viewportanchor:70%\n\n',
-			{ useDomTypes: false },
+			options,
 		)
 
 		assert.deepStrictEqual([regions[0].regionAnchorX, regions[0].regionAnchorY], [30, 40])
@@ -228,7 +230,7 @@ describe('parseWebVtt repeated settings', () => {
 			'WEBVTT\n\nREGION\nid:foo\n\nREGION\nid:bar\n\n' +
 				'00:00.000 --> 00:01.000 region:foo region:bar\na\n\n' +
 				'00:00.000 --> 00:01.000 region:foo region:nope\nb\n',
-			{ useDomTypes: false },
+			options,
 		)
 
 		assert.strictEqual(cues[0].region?.id, 'bar')
@@ -302,17 +304,13 @@ describe('parseWebVtt repeated settings', () => {
 
 describe('parseWebVtt cue text', () => {
 	it('replaces a paragraph separator with a line break', async () => {
-		const { cues } = await parseWebVtt('WEBVTT\n\n00:00.000 --> 00:01.000\na b\n', {
-			useDomTypes: false,
-		})
+		const { cues } = await parseWebVtt('WEBVTT\n\n00:00.000 --> 00:01.000\na b\n', options)
 
 		assert.strictEqual(cues[0].text, 'a\nb')
 	})
 
 	it('keeps the text u2029', async () => {
-		const { cues } = await parseWebVtt('WEBVTT\n\n00:00.000 --> 00:01.000\nau2029b\n', {
-			useDomTypes: false,
-		})
+		const { cues } = await parseWebVtt('WEBVTT\n\n00:00.000 --> 00:01.000\nau2029b\n', options)
 
 		assert.strictEqual(cues[0].text, 'au2029b')
 	})

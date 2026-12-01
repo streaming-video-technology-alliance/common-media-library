@@ -28,33 +28,12 @@ export async function expectCuesEqualAll(
 
 	const { cues, regions, styles, errors } = await parseWebVtt(vttText, options)
 
+	deepEqual(cues, json.cues ?? [], message)
+	deepEqual(regions, json.regions ?? [], message)
+	deepEqual(styles, json.styles ?? [], message)
 	deepEqual(
-		[cues.length, regions.length, styles.length, errors.length],
-		[
-			json.cues?.length ?? 0,
-			json.regions?.length ?? 0,
-			json.styles?.length ?? 0,
-			json.errors?.length ?? 0,
-		],
-		message ?? `counts of cues, regions, styles, and errors in ${vttFile}`,
+		errors.map((error: WebVttParsingError) => error.toString()),
+		json.errors ?? [],
+		message,
 	)
-
-	for (let i = 0; i < cues.length; i++) {
-		deepEqual(cues[i], json.cues?.[i], message)
-	}
-
-	for (let i = 0; i < regions.length; i++) {
-		deepEqual(regions[i], json.regions?.[i], message)
-	}
-
-	for (let i = 0; i < styles.length; i++) {
-		deepEqual(styles[i], json.styles?.[i], message)
-	}
-
-	const messages = errors.map((error: WebVttParsingError) => error.toString())
-	for (let i = 0; i < errors.length; i++) {
-		deepEqual(messages[i], json.errors?.[i], message)
-	}
-
-	// deepEqual(cues, json, message);
 }

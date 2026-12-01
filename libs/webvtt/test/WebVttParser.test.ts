@@ -4,6 +4,7 @@ import assert from 'node:assert'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, it } from 'vite-plus/test'
+import { options } from './utils/options.ts'
 import './utils/pollyfill.ts'
 
 describe('WebVttParser examples', () => {
@@ -42,7 +43,7 @@ describe('WebVttParser chunks', () => {
 
 	function parseChunks(chunks: string[]): ParseOutput {
 		const output: ParseOutput = { cues: [], regions: [], styles: [], errors: [] }
-		const parser = new WebVttParser({ useDomTypes: false })
+		const parser = new WebVttParser(options)
 		parser.oncue = cue => output.cues.push(cue)
 		parser.onregion = region => output.regions.push(region)
 		parser.onstyle = style => output.styles.push(style)
