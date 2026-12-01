@@ -319,13 +319,13 @@ export class WebVttParser {
 						}
 
 						// Check for the start of a REGION blocks
-						if (/^REGION/.test(line) && !this.sawCue) {
+						if (/^REGION[\t\f ]*$/.test(line) && !this.sawCue) {
 							this.state = WebVttParserState.REGION
 							break
 						}
 
 						// Check for the start of a STYLE blocks
-						if (/^STYLE/.test(line) && !this.sawCue) {
+						if (/^STYLE[\t\f ]*$/.test(line) && !this.sawCue) {
 							this.state = WebVttParserState.STYLE
 							break
 						}

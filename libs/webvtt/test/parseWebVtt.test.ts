@@ -111,6 +111,31 @@ describe('parseWebVtt block parsing', () => {
 			input: 'WEBVTT\n\nSTYLE',
 		},
 		{
+			name: 'keeps a cue with an identifier that starts with REGION',
+			input: 'WEBVTT\n\nREGIONchapter\n00:00.000 --> 00:01.000\ntext\n',
+			cues: ['text'],
+		},
+		{
+			name: 'keeps a cue with an identifier that starts with REGION after a NOTE block',
+			input: 'WEBVTT\n\nNOTE x\n\nREGIONchapter\n00:00.000 --> 00:01.000\ntext\n',
+			cues: ['text'],
+		},
+		{
+			name: 'keeps a cue with an identifier that starts with STYLE after a NOTE block',
+			input: 'WEBVTT\n\nNOTE x\n\nSTYLEchapter\n00:00.000 --> 00:01.000\ntext\n',
+			cues: ['text'],
+		},
+		{
+			name: 'parses a REGION line with trailing white space',
+			input: 'WEBVTT\n\nREGION \t\nid:foo\n\n',
+			regions: ['foo'],
+		},
+		{
+			name: 'parses a STYLE line with trailing white space',
+			input: 'WEBVTT\n\nSTYLE \n::cue {}\n\n',
+			styles: ['::cue {}\n'],
+		},
+		{
 			name: 'reports a bad signature for empty input',
 			input: '',
 			errors: ['Malformed WebVTT signature.'],
@@ -182,6 +207,38 @@ describe('parseWebVtt repeated settings', () => {
 		const cue = await parseCueSettings('line:5 line:auto')
 
 		assert.strictEqual(cue.line, 5)
+	})
+
+	it('keeps the line alignment if a later line setting is invalid', async () => {
+		const cue = await parseCueSettings('line:5,center line:auto,end')
+
+		assert.strictEqual(cue.line, 5)
+		assert.strictEqual(cue.lineAlign, 'center')
+	})
+
+	it('keeps the position alignment if a later position setting is invalid', async () => {
+		const cue = await parseCueSettings('position:10%,line-left position:nope,line-right')
+
+		assert.strictEqual(cue.position, 10)
+		assert.strictEqual(cue.positionAlign, 'line-left')
+	})
+
+	it('ignores a line setting with an invalid alignment', async () => {
+		const cue = await parseCueSettings('line:5,foo')
+
+		assert.strictEqual(cue.line, 'auto')
+	})
+
+	it('splits a line setting at the first comma', async () => {
+		const cue = await parseCueSettings('line:5,center,end')
+
+		assert.strictEqual(cue.line, 'auto')
+	})
+
+	it('ignores a position setting with the alignment auto', async () => {
+		const cue = await parseCueSettings('position:10%,auto')
+
+		assert.strictEqual(cue.position, 'auto')
 	})
 
 	it('keeps the position alignment if the last position setting has none', async () => {

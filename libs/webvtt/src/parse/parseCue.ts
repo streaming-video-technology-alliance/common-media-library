@@ -6,6 +6,14 @@ import { parseTimeStamp } from './parseTimestamp.ts'
 import { Settings } from './Settings.ts'
 
 const BAD_TIMESTAMP = 'Malformed time stamp.'
+const LINE_ALIGN = ['start', 'center', 'end']
+const POSITION_ALIGN = ['line-left', 'center', 'line-right']
+
+// Split a value at the first comma, as the WebVTT cue settings parsing rules require.
+function splitAtComma(value: string): [string, string | null] {
+	const comma = value.indexOf(',')
+	return comma === -1 ? [value, null] : [value.slice(0, comma), value.slice(comma + 1)]
+}
 
 export function parseCue(input: string, cue: WebVttCue, regionList: WebVttRegion[]): void {
 	// Remember the original input if we need to throw an error.
@@ -44,23 +52,32 @@ export function parseCue(input: string, cue: WebVttCue, regionList: WebVttRegion
 						break
 					}
 					case 'line': {
-						const vals = v.split(',')
-						const vals0 = vals[0]
-						if (settings.integer(k, vals0)) {
-							settings.set('snapToLines', true)
-						} else if (settings.percent(k, vals0)) {
-							settings.set('snapToLines', false)
+						const [linePos, lineAlign] = splitAtComma(v)
+						if (lineAlign !== null && !LINE_ALIGN.includes(lineAlign)) {
+							break
 						}
-						if (vals.length === 2) {
-							settings.alt('lineAlign', vals[1], ['start', 'center', 'end'])
+						if (settings.integer(k, linePos)) {
+							settings.set('snapToLines', true)
+						} else if (settings.percent(k, linePos)) {
+							settings.set('snapToLines', false)
+						} else {
+							break
+						}
+						if (lineAlign !== null) {
+							settings.set('lineAlign', lineAlign)
 						}
 						break
 					}
 					case 'position': {
-						const vals = v.split(',')
-						settings.percent(k, vals[0])
-						if (vals.length === 2) {
-							settings.alt('positionAlign', vals[1], ['line-left', 'center', 'line-right', 'auto'])
+						const [colPos, colAlign] = splitAtComma(v)
+						if (colAlign !== null && !POSITION_ALIGN.includes(colAlign)) {
+							break
+						}
+						if (!settings.percent(k, colPos)) {
+							break
+						}
+						if (colAlign !== null) {
+							settings.set('positionAlign', colAlign)
 						}
 						break
 					}
