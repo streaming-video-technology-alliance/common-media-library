@@ -8,6 +8,8 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [1.2.4] - 2026-12-02
+
 ### Fixed
 
 - The first `parseXml` call in a page or a process is faster. Versions 1.2.0 to 1.2.3 make this call slower than version 1.1.6 does. A player makes this call when it parses the manifest of a VOD stream.
@@ -121,7 +123,8 @@ and this project adheres to
 - Convert to mono-repo ([#238](https://github.com/streaming-video-technology-alliance/common-media-library/issues/238))
 - Produce single bundled export for each package ([#260](https://github.com/streaming-video-technology-alliance/common-media-library/issues/260))
 
-[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/xml-v1.2.3...HEAD
+[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/xml-v1.2.4...HEAD
+[1.2.4]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/xml-v1.2.3...xml-v1.2.4
 [1.2.3]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/xml-v1.2.2...xml-v1.2.3
 [1.2.2]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/xml-v1.2.1...xml-v1.2.2
 [1.2.1]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/xml-v1.2.0...xml-v1.2.1
