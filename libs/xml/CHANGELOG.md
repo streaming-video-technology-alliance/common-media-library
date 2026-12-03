@@ -8,6 +8,10 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Changed
+
+- The first `parseXml` call is faster on a document with many short elements on separate lines, such as a live manifest with a long `SegmentTimeline`.
+
 ## [1.2.4] - 2026-12-02
 
 ### Fixed

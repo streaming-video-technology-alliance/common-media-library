@@ -400,6 +400,21 @@ describe('parseXml', () => {
 			const doc = parseXml('<a>  &#32;  </a>', { keepWhitespace: true })
 			strictEqual(doc.childNodes[0].childNodes[0].nodeValue, '     ')
 		})
+
+		it('trims the whitespace that an entity produces', () => {
+			const doc = parseXml('<a>&#32;x&#10;</a>')
+			strictEqual(doc.childNodes[0].childNodes[0].nodeValue, 'x')
+		})
+
+		it('drops text of non-breaking spaces', () => {
+			const doc = parseXml('<a>\u00a0 \u00a0</a>')
+			strictEqual(doc.childNodes[0].childNodes.length, 0)
+		})
+
+		it('keeps text of non-breaking spaces with keepWhitespace', () => {
+			const doc = parseXml('<a>\u00a0 \u00a0</a>', { keepWhitespace: true })
+			strictEqual(doc.childNodes[0].childNodes[0].nodeValue, '\u00a0 \u00a0')
+		})
 	})
 
 	describe('truncated input', () => {

@@ -44,8 +44,19 @@ function syntaxError(input: string, pos: number, message: string): Error {
 
 // `scan` runs once for a document. A JavaScript engine compiles a function with its optimizing
 // compiler only after the function has run for some time, so the first call of `scan` runs in the
-// interpreter. `scanName` and `scanAttributes` run once for every tag. The engine compiles them early
-// in the first call, which makes the first parse of a manifest faster.
+// interpreter. `skipWhitespace`, `scanName` and `scanAttributes` run once for every text or tag. The
+// engine compiles them early in the first call, which makes the first parse of a manifest faster.
+
+/**
+ * Returns the index of the first character at or after `pos` that is not XML whitespace
+ */
+function skipWhitespace(input: string, pos: number, length: number): number {
+	let cc = input.charCodeAt(pos)
+	while (pos < length && (cc === SPACE_CC || cc === LF_CC || cc === CR_CC || cc === TAB_CC)) {
+		cc = ++pos < length ? input.charCodeAt(pos) : 0
+	}
+	return pos
+}
 
 /**
  * Returns the index of the first character after the name that starts at `pos`
@@ -182,10 +193,8 @@ export function scan<T>(
 		if (cc !== OPEN_BRACKET_CC) {
 			// Text up to the next '<'
 			const textStart = pos
-			while (pos < length && (cc === SPACE_CC || cc === LF_CC || cc === CR_CC || cc === TAB_CC)) {
-				cc = ++pos < length ? input.charCodeAt(pos) : 0
-			}
-			const blank = pos >= length || cc === OPEN_BRACKET_CC
+			pos = skipWhitespace(input, pos, length)
+			const blank = pos >= length || input.charCodeAt(pos) === OPEN_BRACKET_CC
 			if (!blank) {
 				const textEnd = input.indexOf('<', pos)
 				pos = textEnd === -1 ? length : textEnd
