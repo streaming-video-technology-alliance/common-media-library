@@ -1,22 +1,25 @@
 import { deepStrictEqual } from 'node:assert'
 import { isDeepStrictEqual } from 'node:util'
 import {
-	defaultReaderConfig,
-	defaultWriterConfig,
+	createDefaultReaderConfig,
+	createDefaultWriterConfig,
 	describe,
+	isIsoBoxType,
 	it,
 	readInt64AsBigInt,
 	readIsoBoxes,
+	writeBytes,
 	writeIsoBox,
 	writeIsoBoxes,
 	type IsoBoxData,
+	type IsoBoxReadConfig,
+	type IsoBoxWriteCursor,
 	type IsoInt64,
 	type ParsedIsoBox,
 } from './util/box.ts'
-import { bytes } from './util/bytes.ts'
 import { fixtureFiles } from './util/fixtureFiles.ts'
 import { load } from './util/load.ts'
-import { reduceUint8Arrays } from './util/reduceUint8Arrays.ts'
+import { record, sourceOf } from './util/sources.ts'
 import { values } from './util/values.ts'
 
 // Known defects. A line is `fixture/box type/check` and the count of boxes that fail the check.
@@ -38,18 +41,29 @@ const EXCEPTIONS: Record<string, number> = {
 // The default reader reads that many boxes and the default writer writes that many.
 // A type with the count 0 has no box in a fixture, so this test does not cover it.
 const BOXES: Record<string, number> = {
+	'ac-3': 0,
+	'ac-4': 1,
 	ardi: 6,
+	av01: 0,
 	avc1: 4,
 	avc2: 0,
 	avc3: 0,
 	avc4: 0,
+	co64: 0,
 	ctts: 1,
+	dav1: 0,
 	dref: 13,
+	dva1: 0,
+	dvav: 0,
+	dvh1: 0,
+	dvhe: 0,
+	'ec-3': 0,
 	elng: 6,
 	elst: 4,
 	emsg: 1,
 	enca: 0,
 	encv: 0,
+	fLaC: 0,
 	free: 6,
 	frma: 0,
 	ftyp: 9,
@@ -68,6 +82,7 @@ const BOXES: Record<string, number> = {
 	mfro: 1,
 	mp4a: 4,
 	mvhd: 9,
+	Opus: 0,
 	payl: 4,
 	prft: 60,
 	prsl: 6,
@@ -87,6 +102,7 @@ const BOXES: Record<string, number> = {
 	sttg: 1,
 	stts: 13,
 	styp: 5,
+	stz2: 0,
 	subs: 1,
 	tenc: 0,
 	tfdt: 226,
@@ -99,29 +115,43 @@ const BOXES: Record<string, number> = {
 	'urn ': 0,
 	vlab: 0,
 	vmhd: 5,
+	vp09: 0,
 	vttC: 0,
 	vtte: 1,
 }
 
-const { readers = {} } = defaultReaderConfig()
-const { writers } = defaultWriterConfig()
+const { readers = {} } = createDefaultReaderConfig()
+const { writers } = createDefaultWriterConfig()
 
 type Read = (data: IsoBoxData) => ParsedIsoBox<IsoInt64>[]
-
 // The test runs one time for each line: the name of the test, the type of the 64-bit fields, and the read function.
 // The counts and the known defects are the same for both.
 const MODES: [string, string, Read][] = [
-	['the default configs', 'number', data => readIsoBoxes(data, defaultReaderConfig())],
+	[
+		'the default configs',
+		'number',
+		data => readIsoBoxes(data, record(createDefaultReaderConfig())),
+	],
 	[
 		'readInt64AsBigInt',
 		'bigint',
-		data => readIsoBoxes(data, defaultReaderConfig({ int64: readInt64AsBigInt })),
+		data =>
+			readIsoBoxes(
+				data,
+				record(
+					createDefaultReaderConfig({ int64: readInt64AsBigInt }) as IsoBoxReadConfig<IsoInt64>,
+				),
+			),
 	],
 ]
 
 // Writers that return the source bytes of a box.
 const sourceWriters = Object.fromEntries(
-	Object.keys(writers).map(type => [type, ({ view }: ParsedIsoBox<IsoInt64>) => view]),
+	Object.keys(writers).map(type => [
+		type,
+		(cursor: IsoBoxWriteCursor, box: ParsedIsoBox<IsoInt64>) =>
+			writeBytes(cursor, sourceOf(box).bytes),
+	]),
 )
 
 function counts(config: object): Record<string, number> {
@@ -139,8 +169,6 @@ function* walk(boxes: ParsedIsoBox<IsoInt64>[]): Generator<ParsedIsoBox<IsoInt64
 
 		if ('boxes' in box) {
 			yield* walk(box.boxes as ParsedIsoBox<IsoInt64>[])
-		} else if (box.type === 'dref' || box.type === 'stsd') {
-			yield* walk(box.entries as ParsedIsoBox<IsoInt64>[])
 		}
 	}
 }
@@ -152,7 +180,7 @@ function* walkSamples(
 ): Generator<ParsedIsoBox<IsoInt64>> {
 	for (const box of boxes) {
 		if (
-			box.type === 'mdat' &&
+			isIsoBoxType('mdat', box) &&
 			['vttc', 'vtte'].includes(String.fromCharCode(...box.data.subarray(4, 8)))
 		) {
 			yield* walk(read(box.data))
@@ -179,17 +207,23 @@ describe('fixture round trip', function () {
 				let changed = false
 
 				for (const box of [...tree, ...walkSamples(tree, read)]) {
-					const { type, view } = box
+					// A raw box has no reader and no writer in the default configs.
+					if ('bytes' in box) {
+						continue
+					}
+
+					const { type } = box
+					const { bytes: original, remaining } = sourceOf(box)
 					const writer = writers[type]
 
-					if (box.type === 'tfdt') {
+					if (isIsoBoxType('tfdt', box)) {
 						fields.add(typeof box.baseMediaDecodeTime)
 					}
 
 					if (type in readers) {
 						parsed[type]++
 
-						if (view.bytesRemaining !== 0) {
+						if (remaining !== 0) {
 							fail(type, 'remaining')
 						}
 					}
@@ -203,7 +237,7 @@ describe('fixture round trip', function () {
 
 					written[type]++
 
-					if (!same(output, bytes(view))) {
+					if (!same(output, original)) {
 						fail(type, 'bytes')
 						changed ||= tree.includes(box)
 					}
@@ -213,8 +247,8 @@ describe('fixture round trip', function () {
 					}
 				}
 
-				const output = reduceUint8Arrays(writeIsoBoxes(boxes, { writers }))
-				const end = boxes.reduce((size, box) => size + box.view.byteLength, 0)
+				const output = writeIsoBoxes(boxes, { writers })
+				const end = boxes.reduce((size, box) => size + sourceOf(box).bytes.length, 0)
 
 				if (end !== source.length) {
 					fail('file', 'remaining')
@@ -226,12 +260,11 @@ describe('fixture round trip', function () {
 				}
 
 				for (const box of tree) {
-					const offsets =
-						box.type === 'stco'
-							? box.chunkOffset
-							: box.type === 'tfra'
-								? box.entries.map(entry => Number(entry.moofOffset))
-								: []
+					const offsets = isIsoBoxType('stco', box)
+						? box.chunkOffset
+						: isIsoBoxType('tfra', box)
+							? box.entries.map(entry => Number(entry.moofOffset))
+							: []
 
 					for (const offset of offsets) {
 						if (!same(output.subarray(offset, offset + 16), source.subarray(offset, offset + 16))) {

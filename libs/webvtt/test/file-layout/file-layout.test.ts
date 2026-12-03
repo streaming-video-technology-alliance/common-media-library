@@ -45,7 +45,7 @@ describe('file-layout tests', function () {
 	it('header-no-new-line.vtt', async () => {
 		await expectCuesEqualAll(
 			'test/file-layout/header-no-new-line.vtt',
-			'test/file-layout/no-output.json',
+			'test/file-layout/header-no-new-line.json',
 		)
 	})
 
