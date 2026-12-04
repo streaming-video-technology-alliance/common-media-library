@@ -1,5 +1,10 @@
-import type { WebVttCue, WebVttParsingError, WebVttRegion } from '@svta/cml-webvtt'
-import { WebVttParser } from '@svta/cml-webvtt'
+import type {
+	WebVttCue,
+	WebVttParserOptions,
+	WebVttParsingError,
+	WebVttRegion,
+} from '@svta/cml-webvtt'
+import { createWebVttCue, createWebVttRegion, WebVttParser } from '@svta/cml-webvtt'
 import assert from 'node:assert'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -122,5 +127,62 @@ describe('WebVttParser chunks', () => {
 
 		assert.deepStrictEqual(regions, [])
 		assert.strictEqual(cues.length, 1)
+	})
+})
+
+describe('WebVttParser factories', () => {
+	const vtt = 'WEBVTT\n\nREGION\nid:r1\nwidth:40%\n\n00:00.000 --> 00:01.000 region:r1\nhello\n'
+
+	function parseWith(options: WebVttParserOptions): { cues: WebVttCue[]; regions: WebVttRegion[] } {
+		const cues: WebVttCue[] = []
+		const regions: WebVttRegion[] = []
+		const parser = new WebVttParser(options)
+		parser.oncue = cue => cues.push(cue)
+		parser.onregion = region => regions.push(region)
+		parser.parse(vtt)
+		parser.flush()
+		return { cues, regions }
+	}
+
+	for (const useDomTypes of [undefined, true, false]) {
+		it(`calls the createCue and createRegion options if useDomTypes is ${useDomTypes}`, () => {
+			const createdCues: WebVttCue[] = []
+			const createdRegions: WebVttRegion[] = []
+			const { cues, regions } = parseWith({
+				useDomTypes,
+				createCue: () => {
+					const cue = createWebVttCue()
+					createdCues.push(cue)
+					return cue
+				},
+				createRegion: () => {
+					const region = createWebVttRegion()
+					createdRegions.push(region)
+					return region
+				},
+			})
+
+			assert.strictEqual(createdCues.length, 1)
+			assert.strictEqual(createdRegions.length, 1)
+			assert.strictEqual(cues[0], createdCues[0])
+			assert.strictEqual(regions[0], createdRegions[0])
+			assert.strictEqual(cues[0].region, createdRegions[0])
+			assert.strictEqual(cues[0].text, 'hello')
+			assert.strictEqual(regions[0].id, 'r1')
+		})
+	}
+
+	it('uses the DOM types if useDomTypes is true and no factory is passed', () => {
+		const { cues, regions } = parseWith({ useDomTypes: true })
+
+		assert(cues[0] instanceof VTTCue)
+		assert(regions[0] instanceof VTTRegion)
+	})
+
+	it('uses generic objects if useDomTypes is false and no factory is passed', () => {
+		const { cues, regions } = parseWith({ useDomTypes: false })
+
+		assert(!(cues[0] instanceof VTTCue))
+		assert(!(regions[0] instanceof VTTRegion))
 	})
 })

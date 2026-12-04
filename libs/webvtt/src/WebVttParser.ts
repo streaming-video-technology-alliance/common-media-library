@@ -79,8 +79,8 @@ export class WebVttParser {
 	 */
 	constructor(options: WebVttParserOptions = {}) {
 		const useDomTypes = options.useDomTypes ?? true
-		this.createCue = options.createCue || useDomTypes ? createCue : createWebVttCue
-		this.createRegion = options.createRegion || useDomTypes ? createRegion : createWebVttRegion
+		this.createCue = options.createCue ?? (useDomTypes ? createCue : createWebVttCue)
+		this.createRegion = options.createRegion ?? (useDomTypes ? createRegion : createWebVttRegion)
 
 		this.state = WebVttParserState.INITIAL
 		this.buffer = ''
