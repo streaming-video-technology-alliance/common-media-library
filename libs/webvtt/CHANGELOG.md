@@ -8,6 +8,8 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-04
+
 ### Fixed
 
 - `WebVttParser` now calls the `createCue` and `createRegion` functions of the options. The `useDomTypes` option selects a default factory only if the caller passes no factory. ([#793](https://github.com/streaming-video-technology-alliance/common-media-library/issues/793))
@@ -113,7 +115,8 @@ and this project adheres to
 - Convert to mono-repo ([#238](https://github.com/streaming-video-technology-alliance/common-media-library/issues/238))
 - Produce single bundled export for each package ([#260](https://github.com/streaming-video-technology-alliance/common-media-library/issues/260))
 
-[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/webvtt-v1.1.0...HEAD
+[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/webvtt-v1.1.1...HEAD
+[1.1.1]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/webvtt-v1.1.0...webvtt-v1.1.1
 [1.1.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/webvtt-v1.0.10...webvtt-v1.1.0
 [1.0.10]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/webvtt-v1.0.9...webvtt-v1.0.10
 [1.0.9]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/webvtt-v1.0.8...webvtt-v1.0.9
