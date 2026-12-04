@@ -8,6 +8,10 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Fixed
+
+- `WebVttParser` now calls the `createCue` and `createRegion` functions of the options. The `useDomTypes` option selects a default factory only if the caller passes no factory. ([#793](https://github.com/streaming-video-technology-alliance/common-media-library/issues/793))
+
 ## [1.1.0] - 2026-12-01
 
 ### Changed
