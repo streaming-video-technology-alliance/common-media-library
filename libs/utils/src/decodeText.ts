@@ -1,9 +1,12 @@
 import type { DecodeTextOptions } from './DecodeTextOptions.ts'
+import type { Encoding } from './Encoding.ts'
 import { decodeUtf8Bytes } from './decodeUtf8Bytes.ts'
 import { isArrayBufferLike } from './isArrayBufferLike.ts'
 import { UTF_16_BE } from './UTF_16_BE.ts'
 import { UTF_16_LE } from './UTF_16_LE.ts'
 import { UTF_8 } from './UTF_8.ts'
+
+const DECODERS: Partial<Record<Encoding, TextDecoder>> = {}
 
 /**
  * Converts an ArrayBuffer or ArrayBufferView to a string. The function works like
@@ -60,7 +63,7 @@ export function decodeText(
 	}
 
 	if (typeof TextDecoder !== 'undefined') {
-		return new TextDecoder(encoding).decode(view)
+		return (DECODERS[encoding] ??= new TextDecoder(encoding)).decode(view)
 	}
 
 	const { buffer, byteLength } = view

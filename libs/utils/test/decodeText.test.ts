@@ -89,4 +89,23 @@ decoderTest('decodeText', () => {
 		const view = data.subarray(3, 8)
 		equal(decodeText(view), 'lo wo')
 	})
+
+	it('gives the same result when calls alternate between encodings', () => {
+		const str = 'hello world'
+		const utf8 = new Uint8Array(strToCodes(str))
+		const utf16 = stringToUint16(str)
+
+		for (let i = 0; i < 3; i++) {
+			equal(decodeText(utf8, { encoding: UTF_8 }), str)
+			equal(decodeText(utf16, { encoding: UTF_16 }), str)
+		}
+	})
+
+	it('does not carry an incomplete byte sequence into the next call', () => {
+		const incomplete = new Uint8Array([0x68, 0x69, 0xe2, 0x82])
+		const rest = new Uint8Array([0xac, 0x68, 0x69])
+
+		equal(decodeText(incomplete, { encoding: UTF_8 }), 'hi\ufffd')
+		equal(decodeText(rest, { encoding: UTF_8 }), '\ufffdhi')
+	})
 })

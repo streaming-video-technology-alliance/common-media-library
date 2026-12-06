@@ -8,6 +8,10 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Changed
+
+- `decodeText`, `decodeUtf8`, and `encodeText` create each `TextDecoder` or `TextEncoder` one time, at the first call that needs it. Before, every call created a new one.
+
 ## [1.8.0] - 2026-11-17
 
 ### Added

@@ -1,5 +1,7 @@
 import { decodeUtf8Bytes } from './decodeUtf8Bytes.ts'
 
+let decoder: TextDecoder | undefined
+
 /**
  * Converts UTF-8 bytes to a string. The function uses `TextDecoder` if the
  * environment has it. Otherwise, the function decodes the bytes itself.
@@ -21,7 +23,7 @@ import { decodeUtf8Bytes } from './decodeUtf8Bytes.ts'
  */
 export function decodeUtf8(data: DataView | Uint8Array): string {
 	if (typeof TextDecoder !== 'undefined') {
-		return new TextDecoder().decode(data)
+		return (decoder ??= new TextDecoder()).decode(data)
 	}
 
 	return decodeUtf8Bytes(new Uint8Array(data.buffer, data.byteOffset, data.byteLength))
