@@ -1,13 +1,7 @@
 import type { DecodeUtf8Options } from './DecodeUtf8Options.ts'
 import { decodeUtf8Bytes } from './decodeUtf8Bytes.ts'
 
-type DecoderKey = 0 | 1 | 2 | 3
-
-const DECODERS: Partial<Record<DecoderKey, TextDecoder>> = {}
-
-function decoderKey(ignoreBOM: boolean, fatal: boolean): DecoderKey {
-	return ((ignoreBOM ? 1 : 0) | (fatal ? 2 : 0)) as DecoderKey
-}
+const DECODERS: (TextDecoder | undefined)[] = []
 
 /**
  * Converts UTF-8 bytes to a string. The function uses `TextDecoder` if the
@@ -30,34 +24,17 @@ function decoderKey(ignoreBOM: boolean, fatal: boolean): DecoderKey {
  * {@includeCode ../test/decodeUtf8.test.ts#example}
  */
 export function decodeUtf8(data: DataView | Uint8Array, options: DecodeUtf8Options = {}): string {
-	const ignoreBOM = options.ignoreBOM === true
-	const fatal = options.fatal === true
-
 	if (typeof TextDecoder !== 'undefined') {
-		const key = decoderKey(ignoreBOM, fatal)
+		const ignoreBOM = options.ignoreBOM === true
+		const fatal = options.fatal === true
+		const key = (ignoreBOM ? 1 : 0) | (fatal ? 2 : 0)
 		return (DECODERS[key] ??= new TextDecoder('utf-8', { ignoreBOM, fatal })).decode(data)
 	}
 
-	const bytes =
+	return decodeUtf8Bytes(
 		data instanceof Uint8Array
 			? data
-			: new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
-
-	let offset = 0
-	if (
-		!ignoreBOM &&
-		bytes.length >= 3 &&
-		bytes[0] === 0xef &&
-		bytes[1] === 0xbb &&
-		bytes[2] === 0xbf
-	) {
-		offset = 3
-	}
-
-	return decodeUtf8Bytes(
-		offset === 0
-			? bytes
-			: new Uint8Array(bytes.buffer, bytes.byteOffset + offset, bytes.byteLength - offset),
-		{ fatal },
+			: new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
+		options,
 	)
 }

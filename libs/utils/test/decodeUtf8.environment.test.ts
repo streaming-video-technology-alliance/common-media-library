@@ -76,19 +76,16 @@ describe('decodeUtf8 in a runtime without TextDecoder', () => {
 		equal(utils.decodeText(data, { encoding: utils.UTF_8 }), utils.decodeUtf8(data))
 	})
 
-	for (const { name, bytes } of decodeUtf8Cases) {
+	for (const { name, bytes, expected } of decodeUtf8Cases) {
 		it(`decodes ${name} like TextDecoder when fatal is true`, () => {
 			const data = new Uint8Array(bytes)
-			let expected: string | undefined
-			try {
-				expected = new NativeTextDecoder('utf-8', { fatal: true }).decode(data)
-			} catch {
-				expected = undefined
-			}
+			const native = new NativeTextDecoder('utf-8', { fatal: true })
 
-			if (expected === undefined) {
+			if (expected.includes('\ufffd')) {
+				throws(() => native.decode(data), TypeError)
 				throws(() => utils.decodeUtf8(data, { fatal: true }), TypeError)
 			} else {
+				equal(native.decode(data), expected)
 				equal(utils.decodeUtf8(data, { fatal: true }), expected)
 			}
 		})

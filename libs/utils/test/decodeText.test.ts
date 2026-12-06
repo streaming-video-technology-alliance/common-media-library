@@ -2,6 +2,7 @@ import { decodeText, stringToUint16, UTF_16, UTF_8 } from '@svta/cml-utils'
 import { equal } from 'node:assert'
 import { it } from 'vite-plus/test'
 import { decoderTest } from './decoderTest.ts'
+import { bomBytes } from './decodeUtf8Cases.ts'
 import { strToCodes } from './strToCodes.ts'
 
 decoderTest('decodeText', () => {
@@ -91,13 +92,13 @@ decoderTest('decodeText', () => {
 	})
 
 	it('removes a leading byte order mark when the encoding is UTF-8', () => {
-		const data = new Uint8Array([0x78, 0xef, 0xbb, 0xbf, 0x68, 0x69, 0x78])
+		const data = new Uint8Array([0x78, ...bomBytes, 0x78])
 		equal(decodeText(data.subarray(1, 6), { encoding: UTF_8 }), 'hi')
 		equal(decodeText(new DataView(data.buffer, 1, 5), { encoding: UTF_8 }), 'hi')
 	})
 
 	it('removes only one leading byte order mark', () => {
-		const data = new Uint8Array([0xef, 0xbb, 0xbf, 0xef, 0xbb, 0xbf, 0x68, 0x69])
+		const data = new Uint8Array([0xef, 0xbb, 0xbf, ...bomBytes])
 		equal(decodeText(data, { encoding: UTF_8 }), '\ufeffhi')
 		equal(decodeText(data), '\ufeffhi')
 	})

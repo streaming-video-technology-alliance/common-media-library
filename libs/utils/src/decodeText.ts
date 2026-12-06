@@ -46,7 +46,6 @@ export function decodeText(
 		// UTF-8 BOM
 		if (first == 0xef && second == 0xbb && view.getUint8(2) == 0xbf) {
 			encoding = UTF_8
-			byteOffset = 3
 		}
 		// UTF-16 BE BOM
 		else if (first == 0xfe && second == 0xff) {
@@ -69,19 +68,7 @@ export function decodeText(
 	const { buffer, byteLength } = view
 
 	if (encoding === UTF_8) {
-		if (
-			byteOffset === 0 &&
-			byteLength >= 3 &&
-			view.getUint8(0) === 0xef &&
-			view.getUint8(1) === 0xbb &&
-			view.getUint8(2) === 0xbf
-		) {
-			byteOffset = 3
-		}
-
-		return decodeUtf8Bytes(
-			new Uint8Array(buffer, view.byteOffset + byteOffset, byteLength - byteOffset),
-		)
+		return decodeUtf8Bytes(new Uint8Array(buffer, view.byteOffset, byteLength))
 	}
 
 	const endian = encoding !== UTF_16_BE
