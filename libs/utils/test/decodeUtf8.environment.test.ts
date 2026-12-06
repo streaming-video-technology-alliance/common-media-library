@@ -64,9 +64,40 @@ describe('decodeUtf8 in a runtime without TextDecoder', () => {
 		)
 	})
 
-	it('throws on invalid UTF-8 when fatal is true', () => {
-		const data = new Uint8Array([0x61, 0xff, 0x62])
-		throws(() => utils.decodeUtf8(data, { fatal: true }), TypeError)
+	it('removes a byte order mark from a subarray and from a DataView with a byte offset', () => {
+		const data = new Uint8Array([0x78, ...bomBytes, 0x78])
+		equal(utils.decodeUtf8(data.subarray(1, 6)), 'hi')
+		equal(utils.decodeUtf8(new DataView(data.buffer, 1, 5)), 'hi')
+	})
+
+	it('decodeText removes a byte order mark when the encoding is UTF-8', () => {
+		const data = new Uint8Array(bomBytes)
+		equal(utils.decodeText(data, { encoding: utils.UTF_8 }), 'hi')
+		equal(utils.decodeText(data, { encoding: utils.UTF_8 }), utils.decodeUtf8(data))
+	})
+
+	for (const { name, bytes } of decodeUtf8Cases) {
+		it(`decodes ${name} like TextDecoder when fatal is true`, () => {
+			const data = new Uint8Array(bytes)
+			let expected: string | undefined
+			try {
+				expected = new NativeTextDecoder('utf-8', { fatal: true }).decode(data)
+			} catch {
+				expected = undefined
+			}
+
+			if (expected === undefined) {
+				throws(() => utils.decodeUtf8(data, { fatal: true }), TypeError)
+			} else {
+				equal(utils.decodeUtf8(data, { fatal: true }), expected)
+			}
+		})
+	}
+
+	it('applies fatal and ignoreBOM together', () => {
+		const data = new Uint8Array(bomBytes)
+		equal(utils.decodeUtf8(data, { fatal: true }), 'hi')
+		equal(utils.decodeUtf8(data, { fatal: true, ignoreBOM: true }), '\ufeffhi')
 	})
 
 	it('reads only the bytes of a DataView with a byte offset', () => {

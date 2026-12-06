@@ -69,6 +69,16 @@ export function decodeText(
 	const { buffer, byteLength } = view
 
 	if (encoding === UTF_8) {
+		if (
+			byteOffset === 0 &&
+			byteLength >= 3 &&
+			view.getUint8(0) === 0xef &&
+			view.getUint8(1) === 0xbb &&
+			view.getUint8(2) === 0xbf
+		) {
+			byteOffset = 3
+		}
+
 		return decodeUtf8Bytes(
 			new Uint8Array(buffer, view.byteOffset + byteOffset, byteLength - byteOffset),
 		)

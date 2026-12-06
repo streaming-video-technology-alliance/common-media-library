@@ -42,6 +42,12 @@ describe('decodeUtf8', () => {
 		throws(() => new TextDecoder('utf-8', { fatal: true }).decode(data), TypeError)
 	})
 
+	it('applies fatal and ignoreBOM together', () => {
+		const data = new Uint8Array(bomBytes)
+		equal(decodeUtf8(data, { fatal: true, ignoreBOM: true }), '\ufeffhi')
+		throws(() => decodeUtf8(new Uint8Array([0xff]), { fatal: true, ignoreBOM: true }), TypeError)
+	})
+
 	it('decodes valid UTF-8 when fatal is true', () => {
 		const data = new Uint8Array([0x68, 0x69])
 		equal(decodeUtf8(data, { fatal: true }), 'hi')

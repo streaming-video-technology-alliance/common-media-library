@@ -11,6 +11,13 @@ export type DecodeUtf8BytesOptions = {
 	fatal?: boolean
 }
 
+function replacement(fatal: boolean): string {
+	if (fatal) {
+		throw new TypeError('The encoded data was not valid.')
+	}
+	return '\ufffd'
+}
+
 /**
  * Converts UTF-8 bytes to a string without `TextDecoder`. The result keeps a
  * leading byte order mark.
@@ -31,13 +38,6 @@ export function decodeUtf8Bytes(bytes: Uint8Array, options: DecodeUtf8BytesOptio
 	let lower = 0x80
 	let upper = 0xbf
 
-	const onError = (): void => {
-		if (fatal) {
-			throw new TypeError('The encoded data was not valid.')
-		}
-		str += '\ufffd'
-	}
-
 	for (let i = 0; i < length; i++) {
 		const byte = bytes[i]
 
@@ -45,7 +45,7 @@ export function decodeUtf8Bytes(bytes: Uint8Array, options: DecodeUtf8BytesOptio
 			if (byte < lower || byte > upper) {
 				// Read the byte again as the start of a new sequence
 				needed = 0
-				onError()
+				str += replacement(fatal)
 				i--
 			} else {
 				codePoint = (codePoint << 6) | (byte & 0x3f)
@@ -59,7 +59,7 @@ export function decodeUtf8Bytes(bytes: Uint8Array, options: DecodeUtf8BytesOptio
 		} else if (byte < 0x80) {
 			str += String.fromCharCode(byte)
 		} else if (byte < 0xc2 || byte > 0xf4) {
-			onError()
+			str += replacement(fatal)
 		} else {
 			needed = byte < 0xe0 ? 1 : byte < 0xf0 ? 2 : 3
 			codePoint = byte & (0x3f >> needed)
@@ -77,7 +77,7 @@ export function decodeUtf8Bytes(bytes: Uint8Array, options: DecodeUtf8BytesOptio
 	}
 
 	if (needed !== 0) {
-		onError()
+		str += replacement(fatal)
 	}
 
 	return str

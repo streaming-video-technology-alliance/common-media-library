@@ -10,7 +10,7 @@ and this project adheres to
 
 ### Changed
 
-- The package now decodes UTF-8 text with `decodeUtf8` from `@svta/cml-utils`. It no longer constructs `TextDecoder` itself.
+- The package now decodes UTF-8 text with `decodeUtf8` from `@svta/cml-utils`. It no longer constructs `TextDecoder` itself. The package needs the `@svta/cml-utils` release that adds `DecodeUtf8Options`.
 
 ## [1.8.0] - 2026-11-29
 

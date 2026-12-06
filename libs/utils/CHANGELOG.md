@@ -16,6 +16,7 @@ and this project adheres to
 
 - `decodeText`, `decodeUtf8`, and `encodeText` create each `TextDecoder` or `TextEncoder` one time, at the first call that needs it. Before, every call created a new one.
 - Without `TextDecoder`, `decodeUtf8` now removes a leading byte order mark by default, like `TextDecoder`. Pass `{ ignoreBOM: true }` to keep it.
+- Without `TextDecoder`, `decodeText` now removes a leading byte order mark when the `encoding` option is `UTF_8`, like `TextDecoder`.
 
 ## [1.8.0] - 2026-11-17
 
