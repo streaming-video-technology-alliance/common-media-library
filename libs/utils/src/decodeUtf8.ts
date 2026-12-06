@@ -58,6 +58,6 @@ export function decodeUtf8(data: DataView | Uint8Array, options: DecodeUtf8Optio
 		offset === 0
 			? bytes
 			: new Uint8Array(bytes.buffer, bytes.byteOffset + offset, bytes.byteLength - offset),
-		fatal,
+		{ fatal },
 	)
 }

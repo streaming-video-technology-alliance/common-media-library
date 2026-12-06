@@ -1,16 +1,30 @@
 /**
+ * Options for the `decodeUtf8Bytes` function.
+ *
+ * @internal
+ */
+export type DecodeUtf8BytesOptions = {
+	/**
+	 * If `true`, invalid UTF-8 throws a `TypeError`.
+	 * If `false` or omitted, each invalid sequence becomes U+FFFD.
+	 */
+	fatal?: boolean
+}
+
+/**
  * Converts UTF-8 bytes to a string without `TextDecoder`. The result keeps a
  * leading byte order mark.
  *
  * @param bytes - The bytes to decode.
- * @param fatal - If `true`, invalid UTF-8 throws a `TypeError`.
+ * @param options - The options for the decoding.
  * @returns The decoded string.
  *
  * @internal
  */
-export function decodeUtf8Bytes(bytes: Uint8Array, fatal: boolean = false): string {
+export function decodeUtf8Bytes(bytes: Uint8Array, options: DecodeUtf8BytesOptions = {}): string {
 	// WHATWG Encoding Standard, UTF-8 decoder
 	const { length } = bytes
+	const fatal = options.fatal === true
 	let str = ''
 	let codePoint = 0
 	let needed = 0
