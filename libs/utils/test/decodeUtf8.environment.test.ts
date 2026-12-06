@@ -1,4 +1,4 @@
-import { equal } from 'node:assert'
+import { equal, throws } from 'node:assert'
 import { afterAll, beforeAll, describe, it } from 'vite-plus/test'
 import { bomBytes, decodeUtf8Cases } from './decodeUtf8Cases.ts'
 
@@ -49,10 +49,24 @@ describe('decodeUtf8 in a runtime without TextDecoder', () => {
 		}
 	})
 
-	it('keeps a leading byte order mark like decodeText', () => {
+	it('removes a leading byte order mark', () => {
 		const data = new Uint8Array(bomBytes)
-		equal(utils.decodeUtf8(data), '\ufeffhi')
-		equal(utils.decodeUtf8(data), utils.decodeText(data, { encoding: utils.UTF_8 }))
+		equal(utils.decodeUtf8(data), 'hi')
+		equal(utils.decodeUtf8(data), new NativeTextDecoder().decode(data))
+	})
+
+	it('keeps a leading byte order mark when ignoreBOM is true', () => {
+		const data = new Uint8Array(bomBytes)
+		equal(utils.decodeUtf8(data, { ignoreBOM: true }), '\ufeffhi')
+		equal(
+			utils.decodeUtf8(data, { ignoreBOM: true }),
+			new NativeTextDecoder('utf-8', { ignoreBOM: true }).decode(data),
+		)
+	})
+
+	it('throws on invalid UTF-8 when fatal is true', () => {
+		const data = new Uint8Array([0x61, 0xff, 0x62])
+		throws(() => utils.decodeUtf8(data, { fatal: true }), TypeError)
 	})
 
 	it('reads only the bytes of a DataView with a byte offset', () => {

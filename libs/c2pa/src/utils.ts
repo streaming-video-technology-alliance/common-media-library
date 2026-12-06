@@ -1,3 +1,5 @@
+import { decodeUtf8 } from '@svta/cml-utils'
+
 const MILLISECONDS_PER_SECOND = 1000
 const SHA_ALGORITHM_PATTERN = /^sha(\d+)$/i
 
@@ -86,7 +88,6 @@ export function asString(value: unknown): string | null {
 
 const FULLBOX_HEADER_SIZE = 4
 const AUX_UUID_OFFSET_SIZE = 8
-const TEXT_DECODER = /* @__PURE__ */ new TextDecoder()
 
 // Reads a version/flags + null-terminated purpose prefix, or null if malformed.
 /** @internal */
@@ -100,7 +101,7 @@ export function readUuidBoxPurpose(
 	if (offset >= payload.length) return null
 
 	return {
-		purpose: TEXT_DECODER.decode(payload.subarray(FULLBOX_HEADER_SIZE, offset)),
+		purpose: decodeUtf8(payload.subarray(FULLBOX_HEADER_SIZE, offset)),
 		rest: payload.subarray(offset + 1),
 	}
 }

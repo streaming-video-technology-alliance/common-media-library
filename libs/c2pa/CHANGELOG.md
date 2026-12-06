@@ -8,6 +8,10 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Changed
+
+- The package now decodes UTF-8 text with `decodeUtf8` from `@svta/cml-utils`. It no longer constructs `TextDecoder` itself.
+
 ## [1.8.0] - 2026-11-29
 
 ### Changed

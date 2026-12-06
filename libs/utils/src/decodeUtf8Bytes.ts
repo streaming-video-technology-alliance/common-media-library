@@ -3,11 +3,12 @@
  * leading byte order mark.
  *
  * @param bytes - The bytes to decode.
+ * @param fatal - If `true`, invalid UTF-8 throws a `TypeError`.
  * @returns The decoded string.
  *
  * @internal
  */
-export function decodeUtf8Bytes(bytes: Uint8Array): string {
+export function decodeUtf8Bytes(bytes: Uint8Array, fatal: boolean = false): string {
 	// WHATWG Encoding Standard, UTF-8 decoder
 	const { length } = bytes
 	let str = ''
@@ -16,6 +17,13 @@ export function decodeUtf8Bytes(bytes: Uint8Array): string {
 	let lower = 0x80
 	let upper = 0xbf
 
+	const onError = (): void => {
+		if (fatal) {
+			throw new TypeError('The encoded data was not valid.')
+		}
+		str += '\ufffd'
+	}
+
 	for (let i = 0; i < length; i++) {
 		const byte = bytes[i]
 
@@ -23,7 +31,7 @@ export function decodeUtf8Bytes(bytes: Uint8Array): string {
 			if (byte < lower || byte > upper) {
 				// Read the byte again as the start of a new sequence
 				needed = 0
-				str += '\ufffd'
+				onError()
 				i--
 			} else {
 				codePoint = (codePoint << 6) | (byte & 0x3f)
@@ -37,7 +45,7 @@ export function decodeUtf8Bytes(bytes: Uint8Array): string {
 		} else if (byte < 0x80) {
 			str += String.fromCharCode(byte)
 		} else if (byte < 0xc2 || byte > 0xf4) {
-			str += '\ufffd'
+			onError()
 		} else {
 			needed = byte < 0xe0 ? 1 : byte < 0xf0 ? 2 : 3
 			codePoint = byte & (0x3f >> needed)
@@ -55,7 +63,7 @@ export function decodeUtf8Bytes(bytes: Uint8Array): string {
 	}
 
 	if (needed !== 0) {
-		str += '\ufffd'
+		onError()
 	}
 
 	return str

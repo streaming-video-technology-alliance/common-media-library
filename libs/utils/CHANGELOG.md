@@ -8,9 +8,14 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Added
+
+- `decodeUtf8` accepts `DecodeUtf8Options` with `ignoreBOM` and `fatal`, like `TextDecoder`.
+
 ### Changed
 
 - `decodeText`, `decodeUtf8`, and `encodeText` create each `TextDecoder` or `TextEncoder` one time, at the first call that needs it. Before, every call created a new one.
+- Without `TextDecoder`, `decodeUtf8` now removes a leading byte order mark by default, like `TextDecoder`. Pass `{ ignoreBOM: true }` to keep it.
 
 ## [1.8.0] - 2026-11-17
 
