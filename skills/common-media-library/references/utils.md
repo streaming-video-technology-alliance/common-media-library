@@ -98,7 +98,13 @@ export type DecodeTextOptions = {
 };
 
 // @public
-export function decodeUtf8(data: DataView | Uint8Array): string;
+export function decodeUtf8(data: DataView | Uint8Array, options?: DecodeUtf8Options): string;
+
+// @public
+export type DecodeUtf8Options = {
+    ignoreBOM?: boolean;
+    fatal?: boolean;
+};
 
 // @public
 export type DeepReadonly<T> = T extends ((...args: never[]) => unknown) ? T : T extends readonly (infer U)[] ? readonly DeepReadonly<U>[] : T extends object ? { readonly [P in keyof T]: DeepReadonly<T[P]>; } : T;
