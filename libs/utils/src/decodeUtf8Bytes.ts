@@ -27,7 +27,7 @@ export function decodeUtf8Bytes(bytes: Uint8Array, options: DecodeUtf8Options = 
 	let upper = 0xbf
 
 	let i =
-		options.ignoreBOM !== true && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf
+		options.ignoreBom !== true && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf
 			? 3
 			: 0
 

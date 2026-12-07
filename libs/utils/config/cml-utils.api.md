@@ -35,7 +35,7 @@ export function decodeUtf8(data: DataView | Uint8Array, options?: DecodeUtf8Opti
 
 // @public
 export type DecodeUtf8Options = {
-    ignoreBOM?: boolean;
+    ignoreBom?: boolean;
     fatal?: boolean;
 };
 

@@ -7,8 +7,9 @@ export type DecodeUtf8Options = {
 	/**
 	 * If `true`, a leading UTF-8 byte order mark stays in the result as U+FEFF.
 	 * If `false` or omitted, the function removes a leading byte order mark.
+	 * The option works like `ignoreBOM` of `TextDecoder`.
 	 */
-	ignoreBOM?: boolean
+	ignoreBom?: boolean
 
 	/**
 	 * If `true`, invalid UTF-8 throws a `TypeError`.

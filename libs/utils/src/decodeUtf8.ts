@@ -9,7 +9,7 @@ const DECODERS: (TextDecoder | undefined)[] = []
  *
  * Each invalid byte sequence gives U+FFFD, like in `TextDecoder`, unless
  * {@link DecodeUtf8Options.fatal} is `true`. A leading byte order mark is
- * removed, unless {@link DecodeUtf8Options.ignoreBOM} is `true`.
+ * removed, unless {@link DecodeUtf8Options.ignoreBom} is `true`.
  *
  * If the data is always UTF-8, use this function instead of `decodeText`.
  * The bundle of this function is smaller.
@@ -24,9 +24,9 @@ const DECODERS: (TextDecoder | undefined)[] = []
  * {@includeCode ../test/decodeUtf8.test.ts#example}
  */
 export function decodeUtf8(data: DataView | Uint8Array, options: DecodeUtf8Options = {}): string {
-	const ignoreBOM = options.ignoreBOM === true
+	const ignoreBom = options.ignoreBom === true
 	const fatal = options.fatal === true
-	const key = (ignoreBOM ? 1 : 0) | (fatal ? 2 : 0)
+	const key = (ignoreBom ? 1 : 0) | (fatal ? 2 : 0)
 	const decoder = DECODERS[key]
 
 	if (decoder !== undefined) {
@@ -34,7 +34,7 @@ export function decodeUtf8(data: DataView | Uint8Array, options: DecodeUtf8Optio
 	}
 
 	if (typeof TextDecoder !== 'undefined') {
-		return (DECODERS[key] = new TextDecoder('utf-8', { ignoreBOM, fatal })).decode(data)
+		return (DECODERS[key] = new TextDecoder('utf-8', { ignoreBOM: ignoreBom, fatal })).decode(data)
 	}
 
 	return decodeUtf8Bytes(

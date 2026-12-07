@@ -10,13 +10,13 @@ and this project adheres to
 
 ### Added
 
-- `decodeUtf8` accepts `DecodeUtf8Options` with `ignoreBOM` and `fatal`, like `TextDecoder`.
+- `decodeUtf8` accepts `DecodeUtf8Options` with `ignoreBom` and `fatal`. The options work like `ignoreBOM` and `fatal` of `TextDecoder`.
 
 ### Changed
 
 - `decodeText`, `decodeUtf8`, and `encodeText` create each `TextDecoder` or `TextEncoder` one time, at the first call that needs it. Before, every call created a new one.
 - `decodeText` and `decodeUtf8` check for `TextDecoder` only until they have a decoder. On Chrome 53, each call is about 170 ns faster.
-- Without `TextDecoder`, `decodeUtf8` now removes a leading byte order mark by default, like `TextDecoder`. Pass `{ ignoreBOM: true }` to keep it.
+- Without `TextDecoder`, `decodeUtf8` now removes a leading byte order mark by default, like `TextDecoder`. Pass `{ ignoreBom: true }` to keep it.
 - Without `TextDecoder`, `decodeText` now removes a leading byte order mark when the `encoding` option is `UTF_8`, like `TextDecoder`.
 
 ## [1.8.0] - 2026-11-17

@@ -127,12 +127,12 @@ function readBytes(reader: Reader, length: number | bigint): Uint8Array {
 	return bytes.subarray(start, reader.offset)
 }
 
-// ignoreBOM keeps a leading U+FEFF, which decodeUtf8 removes by default (WHATWG Encoding, TextDecoder)
+// ignoreBom keeps a leading U+FEFF, which decodeUtf8 removes by default (WHATWG Encoding, TextDecoder)
 function readText(view: Uint8Array): string {
-	if (view.length > ASCII_FAST_PATH_MAX_LENGTH) return decodeUtf8(view, { ignoreBOM: true })
+	if (view.length > ASCII_FAST_PATH_MAX_LENGTH) return decodeUtf8(view, { ignoreBom: true })
 	let text = ''
 	for (const byte of view) {
-		if (byte > 127) return decodeUtf8(view, { ignoreBOM: true })
+		if (byte > 127) return decodeUtf8(view, { ignoreBom: true })
 		text += String.fromCharCode(byte)
 	}
 	return text

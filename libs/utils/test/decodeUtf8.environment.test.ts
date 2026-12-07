@@ -55,11 +55,11 @@ describe('decodeUtf8 in a runtime without TextDecoder', () => {
 		equal(utils.decodeUtf8(data), new NativeTextDecoder().decode(data))
 	})
 
-	it('keeps a leading byte order mark when ignoreBOM is true', () => {
+	it('keeps a leading byte order mark when ignoreBom is true', () => {
 		const data = new Uint8Array(bomBytes)
-		equal(utils.decodeUtf8(data, { ignoreBOM: true }), '\ufeffhi')
+		equal(utils.decodeUtf8(data, { ignoreBom: true }), '\ufeffhi')
 		equal(
-			utils.decodeUtf8(data, { ignoreBOM: true }),
+			utils.decodeUtf8(data, { ignoreBom: true }),
 			new NativeTextDecoder('utf-8', { ignoreBOM: true }).decode(data),
 		)
 	})
@@ -91,10 +91,10 @@ describe('decodeUtf8 in a runtime without TextDecoder', () => {
 		})
 	}
 
-	it('applies fatal and ignoreBOM together', () => {
+	it('applies fatal and ignoreBom together', () => {
 		const data = new Uint8Array(bomBytes)
 		equal(utils.decodeUtf8(data, { fatal: true }), 'hi')
-		equal(utils.decodeUtf8(data, { fatal: true, ignoreBOM: true }), '\ufeffhi')
+		equal(utils.decodeUtf8(data, { fatal: true, ignoreBom: true }), '\ufeffhi')
 	})
 
 	it('reads only the bytes of a DataView with a byte offset', () => {

@@ -27,11 +27,11 @@ describe('decodeUtf8', () => {
 		equal(decodeUtf8(data), decodeText(data, { encoding: UTF_8 }))
 	})
 
-	it('keeps a leading byte order mark when ignoreBOM is true', () => {
+	it('keeps a leading byte order mark when ignoreBom is true', () => {
 		const data = new Uint8Array(bomBytes)
-		equal(decodeUtf8(data, { ignoreBOM: true }), '\ufeffhi')
+		equal(decodeUtf8(data, { ignoreBom: true }), '\ufeffhi')
 		equal(
-			decodeUtf8(data, { ignoreBOM: true }),
+			decodeUtf8(data, { ignoreBom: true }),
 			new TextDecoder('utf-8', { ignoreBOM: true }).decode(data),
 		)
 	})
@@ -42,10 +42,10 @@ describe('decodeUtf8', () => {
 		throws(() => new TextDecoder('utf-8', { fatal: true }).decode(data), TypeError)
 	})
 
-	it('applies fatal and ignoreBOM together', () => {
+	it('applies fatal and ignoreBom together', () => {
 		const data = new Uint8Array(bomBytes)
-		equal(decodeUtf8(data, { fatal: true, ignoreBOM: true }), '\ufeffhi')
-		throws(() => decodeUtf8(new Uint8Array([0xff]), { fatal: true, ignoreBOM: true }), TypeError)
+		equal(decodeUtf8(data, { fatal: true, ignoreBom: true }), '\ufeffhi')
+		throws(() => decodeUtf8(new Uint8Array([0xff]), { fatal: true, ignoreBom: true }), TypeError)
 	})
 
 	it('decodes valid UTF-8 when fatal is true', () => {
@@ -60,7 +60,7 @@ describe('decodeUtf8', () => {
 
 		for (let i = 0; i < 3; i++) {
 			equal(decodeUtf8(text), 'hi')
-			equal(decodeUtf8(bom, { ignoreBOM: true }), '\ufeffhi')
+			equal(decodeUtf8(bom, { ignoreBom: true }), '\ufeffhi')
 			equal(decodeUtf8(text, { fatal: true }), 'hi')
 			throws(() => decodeUtf8(invalid, { fatal: true }), TypeError)
 			equal(decodeUtf8(invalid), '\ufffd')
