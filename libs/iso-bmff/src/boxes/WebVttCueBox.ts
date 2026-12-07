@@ -1,19 +1,14 @@
-import type { WebVttCueIdBox } from './WebVttCueIdBox.ts'
-import type { WebVttCuePayloadBox } from './WebVttCuePayloadBox.ts'
+import type { IsoInt64 } from '../IsoInt64.ts'
+import type { ParsedIsoBox } from '../ParsedIsoBox.ts'
 
 /**
- * Child boxes of WebVttCueBox
+ * WebVTT Cue Box (`vttc`).
+ *
+ * ISO/IEC 14496-30:2014
  *
  * @public
  */
-export type WebVttCueChild = WebVttCueIdBox | WebVttCuePayloadBox
-
-/**
- * WebVttCueBox - 'vttc' - Container
- *
- * @public
- */
-export type WebVttCueBox = {
+export type WebVttCueBox<V extends IsoInt64 = number> = {
 	type: 'vttc'
-	boxes: WebVttCueChild[]
+	boxes: ParsedIsoBox<V>[]
 }

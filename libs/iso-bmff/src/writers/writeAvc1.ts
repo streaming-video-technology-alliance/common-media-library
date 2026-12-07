@@ -1,23 +1,21 @@
-import type { VisualSampleEntryBox } from '../boxes/VisualSampleEntryBox.ts'
-import { IsoBoxWriteView } from '../IsoBoxWriteView.ts'
-import type { IsoBoxWriteViewConfig } from '../IsoBoxWriteViewConfig.ts'
-import { writeVisualSampleEntryBox } from './writeVisualSampleEntryBox.ts'
+import type { IsoInt64 } from '../IsoInt64.ts'
+import type { IsoBoxWriteCursor } from '../IsoBoxWriteCursor.ts'
+import type { VisualSampleEntry } from '../boxes/VisualSampleEntry.ts'
+import { writeVisualSampleEntry } from './writeVisualSampleEntry.ts'
 
 /**
- * Write a `VisualSampleEntryBox` to an `IsoBoxWriteView`.
+ * Write the `avc1` box (`VisualSampleEntry`).
  *
- * ISO/IEC 14496-12:2012 - 12.1.3 Visual Sample Entry
+ * ISO/IEC 14496-12:2015 - 12.1.3
  *
- * @param box - The `VisualSampleEntryBox` fields to write
- * @param config - The `IsoBoxWriteViewConfig` to use
- *
- * @returns An `IsoBoxWriteView` containing the encoded box
+ * @param cursor - The write cursor
+ * @param box - The `VisualSampleEntry` fields to write
  *
  * @public
  */
 export function writeAvc1(
-	box: VisualSampleEntryBox<'avc1'>,
-	config: IsoBoxWriteViewConfig,
-): IsoBoxWriteView {
-	return writeVisualSampleEntryBox(box, config)
+	cursor: IsoBoxWriteCursor,
+	box: VisualSampleEntry<'avc1', IsoInt64>,
+): void {
+	writeVisualSampleEntry(cursor, box)
 }

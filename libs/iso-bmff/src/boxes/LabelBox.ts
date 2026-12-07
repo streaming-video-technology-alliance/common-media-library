@@ -1,13 +1,18 @@
 import type { FullBox } from './FullBox.ts'
 
 /**
- * ISO/IEC 14496-12:202x - 8.10.5 Label box
+ * Label Box (`labl`).
+ *
+ * ISO/IEC 14496-12
  *
  * @public
  */
 export type LabelBox = FullBox & {
 	type: 'labl'
-	isGroupLabel: boolean
+	/**
+	 * The flags of the box. The bit `0x1` is set for a group label. Test it with `(box.flags & 0x1) !== 0`.
+	 */
+	flags: number
 	labelId: number
 	language: string
 	label: string

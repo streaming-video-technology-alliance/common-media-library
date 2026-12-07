@@ -1,19 +1,14 @@
-import type { IsoBox } from '../IsoBox.ts'
+import type { ParsedIsoBox } from '../ParsedIsoBox.ts'
 import type { IsoInt64 } from '../IsoInt64.ts'
 
 /**
- * Child boxes of Additional Metadata Container Box
+ * Additional Metadata Container Box (`meco`).
  *
- * @public
- */
-export type AdditionalMetadataContainerBoxChild<V extends IsoInt64 = number> = IsoBox<V>
-
-/**
- * Additional Metadata Container Box - 'meco' - Container - 8.11.7.1
+ * ISO/IEC 14496-12:2015 - 8.11.7
  *
  * @public
  */
 export type AdditionalMetadataContainerBox<V extends IsoInt64 = number> = {
 	type: 'meco'
-	boxes: AdditionalMetadataContainerBoxChild<V>[]
+	boxes: ParsedIsoBox<V>[]
 }

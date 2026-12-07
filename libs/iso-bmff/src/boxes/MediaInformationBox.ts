@@ -1,31 +1,14 @@
-import type { DataInformationBox } from './DataInformationBox.ts'
-import type { HintMediaHeaderBox } from './HintMediaHeaderBox.ts'
-import type { NullMediaHeaderBox } from './NullMediaHeaderBox.ts'
-import type { SampleTableBox } from './SampleTableBox.ts'
-import type { SoundMediaHeaderBox } from './SoundMediaHeaderBox.ts'
-import type { SubtitleMediaHeaderBox } from './SubtitleMediaHeaderBox.ts'
-import type { VideoMediaHeaderBox } from './VideoMediaHeaderBox.ts'
+import type { IsoInt64 } from '../IsoInt64.ts'
+import type { ParsedIsoBox } from '../ParsedIsoBox.ts'
 
 /**
- * Child boxes of Media Information Box
+ * Media Information Box (`minf`).
+ *
+ * ISO/IEC 14496-12:2015 - 8.4.4
  *
  * @public
  */
-export type MediaInformationBoxChild =
-	| VideoMediaHeaderBox
-	| SoundMediaHeaderBox
-	| HintMediaHeaderBox
-	| NullMediaHeaderBox
-	| DataInformationBox
-	| SampleTableBox
-	| SubtitleMediaHeaderBox
-
-/**
- * Media Information Box - 'minf' - Container
- *
- * @public
- */
-export type MediaInformationBox = {
+export type MediaInformationBox<V extends IsoInt64 = number> = {
 	type: 'minf'
-	boxes: MediaInformationBoxChild[]
+	boxes: ParsedIsoBox<V>[]
 }
