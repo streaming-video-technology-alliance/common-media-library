@@ -61,8 +61,14 @@ export function decodeText(
 		}
 	}
 
+	const decoder = DECODERS[encoding]
+
+	if (decoder !== undefined) {
+		return decoder.decode(view)
+	}
+
 	if (typeof TextDecoder !== 'undefined') {
-		return (DECODERS[encoding] ??= new TextDecoder(encoding)).decode(view)
+		return (DECODERS[encoding] = new TextDecoder(encoding)).decode(view)
 	}
 
 	const { buffer, byteLength } = view

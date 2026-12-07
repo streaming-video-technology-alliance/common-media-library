@@ -24,11 +24,17 @@ const DECODERS: (TextDecoder | undefined)[] = []
  * {@includeCode ../test/decodeUtf8.test.ts#example}
  */
 export function decodeUtf8(data: DataView | Uint8Array, options: DecodeUtf8Options = {}): string {
+	const ignoreBOM = options.ignoreBOM === true
+	const fatal = options.fatal === true
+	const key = (ignoreBOM ? 1 : 0) | (fatal ? 2 : 0)
+	const decoder = DECODERS[key]
+
+	if (decoder !== undefined) {
+		return decoder.decode(data)
+	}
+
 	if (typeof TextDecoder !== 'undefined') {
-		const ignoreBOM = options.ignoreBOM === true
-		const fatal = options.fatal === true
-		const key = (ignoreBOM ? 1 : 0) | (fatal ? 2 : 0)
-		return (DECODERS[key] ??= new TextDecoder('utf-8', { ignoreBOM, fatal })).decode(data)
+		return (DECODERS[key] = new TextDecoder('utf-8', { ignoreBOM, fatal })).decode(data)
 	}
 
 	return decodeUtf8Bytes(
