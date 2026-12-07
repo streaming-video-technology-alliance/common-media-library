@@ -7,9 +7,10 @@ const DECODERS: (TextDecoder | undefined)[] = []
  * Converts UTF-8 bytes to a string. The function uses `TextDecoder` if the
  * environment has it. Otherwise, the function decodes the bytes itself.
  *
- * Each invalid byte sequence gives U+FFFD, like in `TextDecoder`, unless
- * {@link DecodeUtf8Options.fatal} is `true`. A leading byte order mark is
- * removed, unless {@link DecodeUtf8Options.ignoreBom} is `true`.
+ * Each invalid byte sequence becomes U+FFFD, like in `TextDecoder`, unless
+ * the `fatal` option is `true`. The function removes a leading byte order
+ * mark, unless the `ignoreBom` option is `true`. {@link DecodeUtf8Options}
+ * describes both options.
  *
  * If the data is always UTF-8, use this function instead of `decodeText`.
  * The bundle of this function is smaller.

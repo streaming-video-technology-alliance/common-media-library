@@ -6,7 +6,7 @@ import { UTF_16_BE } from './UTF_16_BE.ts'
 import { UTF_16_LE } from './UTF_16_LE.ts'
 import { UTF_8 } from './UTF_8.ts'
 
-const DECODERS: Partial<Record<Encoding, TextDecoder>> = {}
+const DECODERS = /* @__PURE__ */ Object.create(null) as Partial<Record<Encoding, TextDecoder>>
 
 /**
  * Converts an ArrayBuffer or ArrayBufferView to a string. The function works like
