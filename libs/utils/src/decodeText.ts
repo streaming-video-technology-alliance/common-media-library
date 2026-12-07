@@ -67,10 +67,12 @@ export function decodeText(
 		return decoder.decode(view)
 	}
 
-	if (typeof TextDecoder !== 'undefined') {
-		return (DECODERS[encoding] = new TextDecoder(encoding)).decode(view)
-	}
+	return typeof TextDecoder !== 'undefined'
+		? (DECODERS[encoding] = new TextDecoder(encoding)).decode(view)
+		: decodeTextBytes(view, encoding, byteOffset)
+}
 
+function decodeTextBytes(view: DataView, encoding: Encoding, byteOffset: number): string {
 	const { buffer, byteLength } = view
 
 	if (encoding === UTF_8) {

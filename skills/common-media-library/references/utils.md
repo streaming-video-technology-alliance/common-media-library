@@ -64,6 +64,29 @@ console.log(arrayBufferToHex(data.buffer));
 // a0564af760c2d94b9610c7ae70d5d970
 ```
 
+## Remove the text decoder fallback
+
+`decodeText` and `decodeUtf8` contain a decoder for a runtime without `TextDecoder`. If every target runtime has `TextDecoder`, the bundler can remove that decoder. Replace the expression `typeof TextDecoder` with the string `"function"` at build time. The minifier then removes the fallback code.
+
+The replacement also applies to the packages that call these functions, such as `@svta/cml-c2pa` and `@svta/cml-iso-bmff`.
+
+webpack:
+
+```js
+new webpack.DefinePlugin({ "typeof TextDecoder": JSON.stringify("function") });
+```
+
+Rollup, with `@rollup/plugin-replace`:
+
+```js
+replace({
+	preventAssignment: true,
+	values: { "typeof TextDecoder": JSON.stringify("function") },
+});
+```
+
+The `define` option of esbuild does not accept a `typeof` expression.
+
 <!-- libs/utils/config/cml-utils.api.md -->
 ## API Report File for "@svta/cml-utils"
 

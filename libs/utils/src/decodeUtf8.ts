@@ -33,14 +33,12 @@ export function decodeUtf8(data: DataView | Uint8Array, options: DecodeUtf8Optio
 		return decoder.decode(data)
 	}
 
-	if (typeof TextDecoder !== 'undefined') {
-		return (DECODERS[key] = new TextDecoder('utf-8', { ignoreBOM: ignoreBom, fatal })).decode(data)
-	}
-
-	return decodeUtf8Bytes(
-		data instanceof Uint8Array
-			? data
-			: new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
-		options,
-	)
+	return typeof TextDecoder !== 'undefined'
+		? (DECODERS[key] = new TextDecoder('utf-8', { ignoreBOM: ignoreBom, fatal })).decode(data)
+		: decodeUtf8Bytes(
+				data instanceof Uint8Array
+					? data
+					: new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
+				options,
+			)
 }
