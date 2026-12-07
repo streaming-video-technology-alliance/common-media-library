@@ -8,6 +8,8 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-07
+
 ### Added
 
 - `decodeUtf8` accepts `DecodeUtf8Options` with `ignoreBom` and `fatal`. The options work like `ignoreBOM` and `fatal` of `TextDecoder`.
@@ -149,7 +151,8 @@ and this project adheres to
 - Convert to mono-repo ([#238](https://github.com/streaming-video-technology-alliance/common-media-library/issues/238))
 - Produce single bundled export for each package ([#260](https://github.com/streaming-video-technology-alliance/common-media-library/issues/260))
 
-[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/utils-v1.8.0...HEAD
+[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/utils-v1.9.0...HEAD
+[1.9.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/utils-v1.8.0...utils-v1.9.0
 [1.8.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/utils-v1.7.1...utils-v1.8.0
 [1.7.1]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/utils-v1.7.0...utils-v1.7.1
 [1.7.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/utils-v1.6.2...utils-v1.7.0
