@@ -1,3 +1,5 @@
+let encoder: TextEncoder | undefined
+
 /**
  * Converts a string to UTF-8 bytes in a Uint8Array. The function calls
  * `TextEncoder.encode`. The environment must have `TextEncoder`.
@@ -11,5 +13,5 @@
  * {@includeCode ../test/encodeText.test.ts#example}
  */
 export function encodeText(data: string): Uint8Array<ArrayBuffer> {
-	return new TextEncoder().encode(data)
+	return (encoder ??= new TextEncoder()).encode(data)
 }

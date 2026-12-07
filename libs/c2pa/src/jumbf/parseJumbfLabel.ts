@@ -1,4 +1,5 @@
-const TEXT_DECODER = /* @__PURE__ */ new TextDecoder()
+import { decodeUtf8 } from '@svta/cml-utils'
+
 const JUMD_UUID_SIZE = 16
 const JUMD_TOGGLES_OFFSET = 16
 const JUMD_LABEL_START = 17
@@ -29,5 +30,5 @@ export function parseJumbfLabel(jumdData: Uint8Array): string | null {
 	while (end < jumdData.length && jumdData[end] !== 0) end++
 	if (end >= jumdData.length) return null
 
-	return TEXT_DECODER.decode(jumdData.subarray(JUMD_LABEL_START, end))
+	return decodeUtf8(jumdData.subarray(JUMD_LABEL_START, end))
 }

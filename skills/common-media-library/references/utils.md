@@ -64,6 +64,29 @@ console.log(arrayBufferToHex(data.buffer));
 // a0564af760c2d94b9610c7ae70d5d970
 ```
 
+## Remove the text decoder fallback
+
+`decodeText` and `decodeUtf8` contain a decoder for a runtime without `TextDecoder`. If every target runtime has `TextDecoder`, the bundler can remove that decoder. Replace the expression `typeof TextDecoder` with the string `"function"` at build time. The minifier then removes the fallback code.
+
+The replacement also applies to the packages that call these functions, such as `@svta/cml-c2pa` and `@svta/cml-iso-bmff`.
+
+webpack:
+
+```js
+new webpack.DefinePlugin({ "typeof TextDecoder": JSON.stringify("function") });
+```
+
+Rollup, with `@rollup/plugin-replace`:
+
+```js
+replace({
+	preventAssignment: true,
+	values: { "typeof TextDecoder": JSON.stringify("function") },
+});
+```
+
+The `define` option of esbuild does not accept a `typeof` expression.
+
 <!-- libs/utils/config/cml-utils.api.md -->
 ## API Report File for "@svta/cml-utils"
 
@@ -98,7 +121,13 @@ export type DecodeTextOptions = {
 };
 
 // @public
-export function decodeUtf8(data: DataView | Uint8Array): string;
+export function decodeUtf8(data: DataView | Uint8Array, options?: DecodeUtf8Options): string;
+
+// @public
+export type DecodeUtf8Options = {
+    ignoreBom?: boolean;
+    fatal?: boolean;
+};
 
 // @public
 export type DeepReadonly<T> = T extends ((...args: never[]) => unknown) ? T : T extends readonly (infer U)[] ? readonly DeepReadonly<U>[] : T extends object ? { readonly [P in keyof T]: DeepReadonly<T[P]>; } : T;

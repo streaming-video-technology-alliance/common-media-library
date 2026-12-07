@@ -27,4 +27,15 @@ describe('encodeText', () => {
 		const encoded = new Uint8Array(0)
 		deepEqual(encodeText(''), encoded)
 	})
+	it('gives the same result on repeated calls', () => {
+		const encoded = new Uint8Array([104, 105])
+
+		deepEqual(encodeText('hi'), encoded)
+		deepEqual(encodeText('hi'), encoded)
+	})
+
+	it('does not carry a lone surrogate into the next call', () => {
+		deepEqual(encodeText('\ud83d'), new Uint8Array([0xef, 0xbf, 0xbd]))
+		deepEqual(encodeText('\ude00'), new Uint8Array([0xef, 0xbf, 0xbd]))
+	})
 })
