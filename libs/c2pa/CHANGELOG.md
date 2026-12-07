@@ -8,9 +8,11 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-07
+
 ### Changed
 
-- The package now decodes UTF-8 text with `decodeUtf8` from `@svta/cml-utils`. It no longer constructs `TextDecoder` itself. The package needs the `@svta/cml-utils` release that adds `DecodeUtf8Options`.
+- The package now decodes UTF-8 text with `decodeUtf8` from `@svta/cml-utils`. It no longer constructs `TextDecoder` itself. The package needs `@svta/cml-utils` 1.9.0 or later.
 
 ## [1.8.0] - 2026-11-29
 
@@ -252,7 +254,8 @@ and this project adheres to
 - `validateC2paManifestBoxSegment(bytes, lastId, state?)` — validate manifest-box segment (§19.7.2)
 - All validation results return `isValid` + `errorCodes` with C2PA failure codes
 
-[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/c2pa-v1.8.0...HEAD
+[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/c2pa-v1.8.1...HEAD
+[1.8.1]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/c2pa-v1.8.0...c2pa-v1.8.1
 [1.8.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/c2pa-v1.7.0...c2pa-v1.8.0
 [1.7.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/c2pa-v1.6.0...c2pa-v1.7.0
 [1.6.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/c2pa-v1.5.0...c2pa-v1.6.0
