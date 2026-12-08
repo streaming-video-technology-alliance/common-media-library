@@ -294,7 +294,6 @@ The maintainer decided each question on 2026-12-07.
 
 - A reader and a writer for version 2 of the `subs` box. The reader then returns a box where it returned `undefined`. The type of a subsample record changes with that layout, so the change needs its own proposal.
 - A new known version of a box, when a later edition of the spec defines one.
-- Literal types for the `version` field of the 41 box types, such as `0 | 1`. A wrong version is then a compile error. A narrower field type is a breaking change, so that change needs a major version.
 
 ## Final Decision
 
