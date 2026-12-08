@@ -223,7 +223,7 @@ A first form of the prototype had one loop for version 2 and one loop for the ot
 ## Drawbacks
 
 - **Bytes for every adopter of `subs`.** An adopter that reads only versions 0 and 1 gets 191 more bytes with `readSubs`. An adopter of the default reader configuration gets 219 more bytes.
-- **No file and no player.** A scan of 169 local media files found two `subs` boxes, both of version 1, and no `ssrt` box. No surveyed player reads version 2. See [Prior art](#prior-art) and question 1.
+- **No file and no player.** Two scans found no `subs` box of version 2 and no `ssrt` box. No surveyed player reads version 2. See [Prior art](#prior-art) and question 1.
 - **A test before three fields.** Code that reads the priority of a version 1 box needs the test of `isShortRef` first, or a `?? 0`.
 - **A new name pattern.** `SubSampleInformationSubsampleV2` has a version in its name. The specification has no class name for a sub-sample.
 
@@ -257,6 +257,15 @@ A reader has no access to a sibling box, so `readSubs` cannot replace an index w
 - No source file of the four players has a reference to the `ssrt` box.
 
 The search used the local copies of the four projects.
+
+Two scans counted the boxes of this RFC with version 2.1.0 of the package.
+
+| Files | `subs` boxes | `ssrt` boxes |
+|---|---|---|
+| 169 media files from the local copies of shaka-player, moq-playa, dash.js, video.js, and this repository | 2, both of version 1 | 0 |
+| 222 media files of the [MPEG File Format Conformance Framework](https://github.com/MPEGGroup/FileFormatConformance), release `r20250529` | 3, all of version 0 | 0 |
+
+The box list of the MPEG suite (`boxes.json`) has versions 0 and 1 of the `subs` box and no `ssrt` box. Neither scan found a file with the version 2 layout.
 
 ## Unresolved questions
 
