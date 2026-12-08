@@ -175,18 +175,23 @@ The table of [Cost](#cost) shows the size of the removal and the renames togethe
 
 ## Prior art
 
-A scan read 169 media files from the local copies of shaka-player, moq-playa, dash.js, video.js, and this repository.
+Two scans counted the boxes of this RFC with version 2.1.0 of the package.
 
-| Box | Boxes | Files |
-|---|---|---|
-| `elst` | 29 | 23 |
-| `tfra` | 6 | 5 |
-| `mfro` | 5 | 5 |
-| `strk` | 0 | 0 |
-| `strd` | 0 | 0 |
-| `meco` | 0 | 0 |
+- **Local files.** 169 media files from the local copies of shaka-player, moq-playa, dash.js, video.js, and this repository.
+- **MPEG suite.** 222 media files of the [MPEG File Format Conformance Framework](https://github.com/MPEGGroup/FileFormatConformance), release `r20250529`. The scan did not read two more entries, which are archives of large files.
 
-A search for the bytes `meco` in the same files also found no match.
+| Box | Local boxes | Local files | MPEG boxes | MPEG files |
+|---|---|---|---|---|
+| `elst` | 29 | 23 | 110 | 57 |
+| `tfra` | 6 | 5 | 8 | 4 |
+| `mfro` | 5 | 5 | 4 | 4 |
+| `strk` | 0 | 0 | 2 | 1 |
+| `strd` | 0 | 0 | 0 | 0 |
+| `meco` | 0 | 0 | 0 | 0 |
+
+A search for the bytes `meco` in both sets also found no match. The box list of the MPEG suite (`boxes.json`) marks `meco` and `mere` as deprecated. The one MPEG file with `strk` boxes has no `strd` box.
+
+The package read every MPEG file with no error. The suite has a GPAC dump of the boxes of each file. The counts of box types, versions, and flags of the package are equal to the GPAC dump in 220 files. In the other two files, the package finds two boxes of one type where the GPAC dump has one. The scan did not compare field values.
 
 The source of hls.js, dash.js, shaka-player, and moq-playa has no reference to these six box types. The search used the local copies of the four projects.
 
