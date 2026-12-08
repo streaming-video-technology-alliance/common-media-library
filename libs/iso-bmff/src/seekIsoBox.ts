@@ -17,6 +17,8 @@ function seekFirstIsoBox(
 	level: number,
 	at: number,
 	end: number,
+	parent: number | undefined,
+	depth: number,
 ): boolean {
 	const { view } = cursor
 	const code = fourCcToUint32(path[level])
@@ -29,11 +31,13 @@ function seekFirstIsoBox(
 				cursor.start = at
 				cursor.pos = pos
 				cursor.end = at + size
+				cursor.parent = parent
+				cursor.depth = depth
 
 				return true
 			}
 
-			if (seekFirstIsoBox(cursor, path, level + 1, pos, at + size)) {
+			if (seekFirstIsoBox(cursor, path, level + 1, pos, at + size, at, depth + 1)) {
 				return true
 			}
 		}
@@ -50,7 +54,7 @@ function seekFirstIsoBox(
  * The function treats the body of each box in the path as a list of boxes. It compares the type of each box with the path.
  * If a box of a type has no box at the rest of the path, the function searches the next box of that type.
  * So the result is the first cursor that `seekIsoBoxes` returns for the same input, if `seekIsoBoxes` does not throw.
- * In the cursor of the result, `start` is the first byte of the box header. `pos` is the first byte after the header, and `end` is the first byte after the box.
+ * In the cursor of the result, `start` is the first byte of the box header. `pos` is the first byte after the header, and `end` is the first byte after the box. `parent` is the first byte of the header of the parent box, or `undefined` for a box with no parent box.
  * For a `uuid` box, `pos` is the first byte of `usertype`.
  *
  * The function knows no box type. A box such as `meta` or `stsd` has fields before its child boxes.
@@ -100,7 +104,14 @@ export function seekIsoBox(
 ): IsoBoxReadCursor<IsoInt64> | null {
 	const cursor: IsoBoxReadCursorState =
 		'pos' in data
-			? createCursorAt(data, data.start, data.pos, data.end)
+			? createCursorAt(
+					data,
+					data.start,
+					data.pos,
+					data.end,
+					data.parent,
+					(data as IsoBoxReadCursorState).depth,
+				)
 			: createIsoBoxReadCursor(data, config)
 
 	for (const type of path) {
@@ -109,5 +120,18 @@ export function seekIsoBox(
 		}
 	}
 
-	return !path.length || seekFirstIsoBox(cursor, path, 0, cursor.pos, cursor.end) ? cursor : null
+	const depth = cursor.depth || 0
+
+	return !path.length ||
+		seekFirstIsoBox(
+			cursor,
+			path,
+			0,
+			cursor.pos,
+			cursor.end,
+			depth ? cursor.start : undefined,
+			depth + 1,
+		)
+		? cursor
+		: null
 }

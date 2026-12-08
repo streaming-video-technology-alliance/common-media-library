@@ -17,6 +17,8 @@ function collectIsoBoxes(
 	level: number,
 	at: number,
 	end: number,
+	parent: number | undefined,
+	depth: number,
 	result: IsoBoxReadCursorState[],
 ): void {
 	const { view } = state
@@ -27,9 +29,9 @@ function collectIsoBoxes(
 			const pos = at + (view.getUint32(at) === 1 ? 16 : 8)
 
 			if (level === codes.length - 1) {
-				result.push(createCursorAt(state, at, pos, at + size))
+				result.push(createCursorAt(state, at, pos, at + size, parent, depth))
 			} else {
-				collectIsoBoxes(state, codes, level + 1, pos, at + size, result)
+				collectIsoBoxes(state, codes, level + 1, pos, at + size, at, depth + 1, result)
 			}
 		}
 	}
@@ -43,7 +45,7 @@ function collectIsoBoxes(
  * The function treats the body of each box in the path as a list of boxes. It compares the type of each box with the path.
  * The function searches every box of each type in the path, not only the first one. The result has the boxes in the order of the data.
  * The first cursor of the result is the box that `seekIsoBox` returns for the same input.
- * In each cursor of the result, `start` is the first byte of the box header. `pos` is the first byte after the header, and `end` is the first byte after the box.
+ * In each cursor of the result, `start` is the first byte of the box header. `pos` is the first byte after the header, and `end` is the first byte after the box. `parent` is the first byte of the header of the parent box, or `undefined` for a box with no parent box.
  * For a `uuid` box, `pos` is the first byte of `usertype`.
  *
  * The search of a list of boxes stops before a truncated box. If that list is the body of a box, the search continues after that box.
@@ -103,9 +105,20 @@ export function seekIsoBoxes(
 	}
 
 	if (codes.length) {
-		collectIsoBoxes(state, codes, 0, state.pos, state.end, result)
+		const depth = state.depth || 0
+
+		collectIsoBoxes(
+			state,
+			codes,
+			0,
+			state.pos,
+			state.end,
+			depth ? state.start : undefined,
+			depth + 1,
+			result,
+		)
 	} else {
-		result.push(createCursorAt(state, state.start, state.pos, state.end))
+		result.push(createCursorAt(state, state.start, state.pos, state.end, state.parent, state.depth))
 	}
 
 	return result
