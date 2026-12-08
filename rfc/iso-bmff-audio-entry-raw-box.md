@@ -75,7 +75,7 @@ An adopter who needs the fields or the child boxes of a QuickTime entry register
 
 ### Reader
 
-`readAudioSampleEntry` reads the 28 fixed bytes as in 2.1.0. Then it applies two rules.
+`readAudioSampleEntry` reads the first 10 bytes of the entry: 6 reserved bytes, `data_reference_index`, and `entry_version`. Then it applies two rules. If no rule gives `undefined`, the reader reads the other 18 fixed bytes and the child boxes, as in 2.1.0.
 
 | Rule | `entry_version` | `cursor.parent` | Version of the parent box | Result |
 |---|---|---|---|---|
@@ -87,6 +87,8 @@ An adopter who needs the fields or the child boxes of a QuickTime entry register
 
 - **Rule 1.** The specification defines no layout for an `entry_version` above 1. The rule needs no field of the parent box.
 - **Rule 2.** The syntax of `AudioSampleEntryV1` states that the entry is in an `stsd` box of version 1 (clause 12.2.3.2). So an entry with `entry_version` 1 in an `stsd` box of version 0 has no ISO layout. [Unresolved questions](#unresolved-questions) has a conflict in the 2026 edition that affects this rule.
+- For a result of `undefined`, the reader reads no other byte of the entry. After the call, `cursor.pos` is 10 bytes after the start of the entry body. So an entry with no ISO layout and fewer than 28 bytes is a raw box too.
+- An entry with fewer than 10 bytes throws a `RangeError`, as every box that is too short for its fields.
 - The version of the parent box is the first byte after its header. The header has 8 bytes, or 16 bytes if its `size` field is 1.
 - The function does not check the type of the parent box. ISO/IEC 14496-12 allows a sample entry only in an `stsd` box.
 - The rules apply to every box type that reads through `readAudioSampleEntry`: `readMp4a`, `readEnca`, and the audio keys of `createDefaultReaderConfig`.
