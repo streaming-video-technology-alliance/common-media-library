@@ -9,7 +9,7 @@ status: draft
 | **Author** | Casey Occhialini |
 | **Date** | 2026-12-07 |
 | **Package** | `@svta/cml-iso-bmff` |
-| **Breaking change** | Types only, for a direct call of 13 readers. The release is a minor version. See [Version](#version). |
+| **Breaking change** | Yes, for a direct call of 13 readers and for a box with an unknown version. The release is a minor version. See [Compatibility](#compatibility) and [Version](#version). |
 | **Issue** | [#787](https://github.com/streaming-video-technology-alliance/common-media-library/issues/787) |
 
 ## Summary
@@ -75,7 +75,7 @@ The raw box has the bytes of the complete box. A write of the result therefore r
 
 ### A direct call
 
-A direct call of one of the 13 readers now has the result type `Box | undefined`. Test the result before you read a field.
+A direct call of one of the 13 readers now has the result type `Box | undefined`. Test the result before you use the result as a box.
 
 ```ts
 import { readTfdt, type IsoBoxReadCursor } from '@svta/cml-iso-bmff'
@@ -87,6 +87,8 @@ declare const cursor: IsoBoxReadCursor
 
 const time = readTfdt(cursor)?.baseMediaDecodeTime
 ```
+
+JavaScript code with no type check needs the same test. For a box of version 2, the commented line returns a number in 2.1.0. With this RFC, that line throws a `TypeError`.
 
 ### A custom reader
 
@@ -127,7 +129,14 @@ For a version above 1, each of these readers reads the version byte and returns 
 export type IsoBoxReader<
   B extends { type: IsoBoxType } = { type: IsoBoxType },
   V extends IsoInt64 = number,
-> = (cursor: IsoBoxReadCursor<V>, type: B['type']) => B | undefined
+> = (cursor: IsoBoxReadCursor<V>, type: B['type']) => B // No change
+
+export type IsoBoxReaderMap<V extends IsoInt64 = number> = {
+  [K in Exclude<keyof IsoBoxMap, 'uuid'>]?: (
+    cursor: IsoBoxReadCursor<V>,
+    type: K,
+  ) => IsoBoxMap<V>[K] | undefined
+} & /* url, urn, and uuid, with the same result type */
 
 export function readTfdt<V extends IsoInt64>(
   cursor: IsoBoxReadCursor<V>,
@@ -135,7 +144,8 @@ export function readTfdt<V extends IsoInt64>(
 ```
 
 - The return type of the 13 readers gets `| undefined`.
-- `IsoBoxReader` returns `B | undefined`. A reader that always returns a box still fits the type. The `uuid` entry of `IsoBoxReaderMap` then needs no separate type.
+- `IsoBoxReader` does not change. A call through that type keeps the result type `B`.
+- Each entry of `IsoBoxReaderMap` accepts a reader that returns `undefined`. A reader of the type `IsoBoxReader` still fits the entry. The `uuid` entry already has this result type. The implementation must confirm the map type with a type test.
 - `ParsedIsoBox`, the result type of `readIsoBoxes` and `readChildBoxes`, does not change. The type is already `IsoBox<V> | IsoRawBox` for every box type.
 - The box types of the 13 boxes do not change.
 
@@ -145,22 +155,34 @@ export function readTfdt<V extends IsoInt64>(
 
 ### `emsg` and `ctts`
 
-- `readEmsg` returns `undefined` for version 2 or above. The types `EventMessageBoxUnrecognizedVersion` and `EventMessageBoxUnrecognizedVersionNumber` of #676 become deprecated. Both types stay exported, and `EventMessageBox` keeps the deprecated type in its union. So code that narrows an `EventMessageBox` compiles with no change.
+- `readEmsg` returns `undefined` for version 2 or above. The result with empty strings and zeros of #676 no longer occurs. `EventMessageBox` is one object type in 2.1.0, and the type does not change.
 - `readCtts` returns `undefined` for version 2 or above. The result with `entryCount` and no entries of #674 no longer occurs.
 
 ### Writers
 
 No writer changes. A writer still accepts a box object with any version and follows the syntax, as in 2.1.0. A raw box writes its bytes. So a read and then a write of a box with an unknown version return the source bytes.
 
+### Compatibility
+
+The change has two effects at run time and one effect at compile time.
+
+- **Run time, a direct call.** For version 2 or above, one of the 13 readers returns `undefined` where 2.1.0 returns a box object. Code that reads a field of the result with no test throws a `TypeError`.
+- **Run time, a list of boxes.** For version 2 or above, the result has a raw box where 2.1.0 has a box object. Code that tests `box.type` and then reads a field gets `undefined` for the field.
+- **Compile time.** Every use of the result of a direct call as a box is an error. A field read is one case. An assignment to a variable of the box type is another case. So is an argument of the box type, such as the value of `WeakMap.set`.
+
+Both effects at run time apply only to a box with a version that the spec does not define.
+
+Migration: test the result of a direct call for `undefined` before any use. For a list of boxes, narrow each box with `isIsoBoxType`, as the reading guide already states.
+
 ### Version
 
 The release is a minor version, 2.2.0. The maintainer decided this on 2026-12-07. The reasons:
 
-- The only compile error is a field read on the result of a direct call. The compiler reports each place, and the fix is one test.
+- The only compile error is a use of the result of a direct call as a box. The compiler reports each place, and the fix is one test.
 - No result type of a function that reads a list of boxes changes.
 - The runtime change applies only to a box with a version that the spec does not define. The fields of that result have no defined meaning in 2.1.0.
 
-The changelog entry must state the compile error and the fix.
+The changelog entry must state the three effects of [Compatibility](#compatibility) and the migration.
 
 ### Prototype
 
@@ -176,11 +198,11 @@ With the prototype, `readIsoBoxes` returns a raw box for a `tfdt`, an `emsg`, an
 
 ## Drawbacks
 
-- **Compile error for a direct call.** The `reading-boxes.md` guide has five lines that read a field on the result of a direct call. Those lines, and the code of every adopter with the same pattern, need a test for `undefined`.
+- **Compile error for a direct call.** The `reading-boxes.md` guide has five lines that read a field on the result of a direct call. Those lines, and the code of every adopter with the same pattern, need a test for `undefined`. [Compatibility](#compatibility) has the other cases.
 - **A widened return type in a minor version.** A strict reading of semantic versioning requires a major version for this change.
 - **Less data for a future version.** Consider a later edition of the spec that defines version 2 of a box with the layout of the `else` branch. In 2.1.0, the reader returns correct fields for that box. With this RFC, the reader returns `undefined` until the package knows the version.
 - **Earlier decisions change.** The results of #674, #676, and #679 for version 2 or above no longer occur. #676 rejected an error because an error stops `readIsoBoxes` for the whole segment. This RFC keeps that property: no reader throws for an unknown version.
-- **The `uuid` reader loses its special type.** Every reader can now return `undefined`, so a custom reader can hide a box from typed code by mistake.
+- **Every entry of the map can return `undefined`.** A custom reader can then hide a box from typed code by mistake.
 - **Size.** The table shows the gzipped bytes of a bundle with one reader, before and after the prototype.
 
   | Bundle | Before | After | Change |
@@ -243,8 +265,7 @@ So the two larger players use the rule of 2.1.0. One caller of this package uses
 1. **The 28 readers of a box with one layout.** Clause 4.2 also applies to these boxes. Should each of these readers return `undefined` for a version that the spec does not define? The set of known versions needs a check of the spec for each box. Some boxes have several versions with one layout in the package, such as `stsd`. A wrong set would turn a valid box into a raw box. This RFC proposes no change for these readers.
 2. **`readPssh` and `readTenc`.** This RFC treats every version as known, because the syntax of each box states a layout for every version. Is that reading correct?
 3. **Later editions of the spec.** The known versions come from ISO/IEC 14496-12:2015. No later edition was read. Does a later edition define version 2 of one of the 13 boxes?
-4. **The deprecated `emsg` types.** Should a later major version remove `EventMessageBoxUnrecognizedVersion` and `EventMessageBoxUnrecognizedVersionNumber`?
-5. **Writers.** Should a writer reject a box object with a version that the reader does not know? This RFC proposes no change.
+4. **Writers.** Should a writer reject a box object with a version that the reader does not know? This RFC proposes no change.
 
 ## Future possibilities
 
