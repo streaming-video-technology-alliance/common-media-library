@@ -159,6 +159,8 @@ while (size) {
 
 The function returns 0 at the end of the data and for a truncated box. By default, the header of a `uuid` box includes the 16 bytes of `usertype`, as in `readIsoBoxes`. A `uuid` box with a size below that header is truncated. To get the size of that box, pass `true` as the fourth argument.
 
+A box with a `size` of 0 extends to the third argument. The function does not know the depth of a list, so your code selects that end. The functions with a read cursor treat a `size` of 0 in a child list as an incomplete box. See [Reading incomplete data](#incomplete-boxes).
+
 ## Reading some boxes of a list
 
 `iterateChildBoxes` yields the type and a read cursor for each box from the position of a cursor to its end. The function reads no field of a box and does not move the input cursor. Each cursor of the result is a new object, with `start` at the box header, `pos` after the header, and `end` after the box. Use the function to read some boxes of a list, or to read the position of a box with its content. The function also reaches a box that `seekIsoBox` does not find, such as the second `traf` box of a `moof` box:
@@ -396,9 +398,11 @@ The position has two limits:
 
 A box with a reader in the configuration and a body shorter than its fields is not an incomplete box. `readIsoBoxes` then throws a `RangeError` and returns no boxes. A box that is deeper than 128 levels also throws a `RangeError`. If the data comes from the network, call `readIsoBoxes` inside a `try` block.
 
-The size of a box includes its header. The header has 8 bytes, or 16 bytes when `size` is 1 and a `largesize` field follows (ISO/IEC 14496-12, clause 4.2). The header of a `uuid` box has 16 more bytes for the `usertype` field. A `size` of 0 is valid and means that the box extends to the end of the data.
+The size of a box includes its header. The header has 8 bytes, or 16 bytes when `size` is 1 and a `largesize` field follows (ISO/IEC 14496-12, clause 4.2). The header of a `uuid` box has 16 more bytes for the `usertype` field. In a top-level list, a `size` of 0 is valid and means that the box extends to the end of the data.
 
-The same rule applies to the child boxes of a container and of a sample entry. Some QuickTime files have 4 zero bytes after the last child box of a `udta` box. Other QuickTime files have those bytes at the end of an `avc1` or `hvc1` sample entry. A box header has at least 8 bytes, so the reader stops before those bytes. The box object has the child boxes and no field for those bytes.
+The same rule applies to the child boxes of a container and of a sample entry, except for a `size` of 0. A box with that size is the last box of the file (ISO/IEC 14496-12, clause 4.2). So in the child list of a box, the read functions treat a box with a `size` of 0 as an incomplete box. The reader stops before 8 or more zero bytes after the last child box. The list of a cursor from `createIsoBoxReadCursor` is a top-level list, also if the data is the body of a box.
+
+Some QuickTime files have 4 zero bytes after the last child box of a `udta` box. Other QuickTime files have those bytes at the end of an `avc1` or `hvc1` sample entry. A box header has at least 8 bytes, so the reader stops before those bytes. The box object has the child boxes and no field for those bytes.
 
 A writer builds a container or a sample entry from the child boxes of the box object. A write therefore omits those bytes. The written box is shorter than the source box by those bytes. If the `moov` box precedes the `mdat` box, the chunk offsets of the written file then address other bytes. The `mfraSize` field of an `mfro` box has the same limit. See [Writing a changed `mfra` box](writing-boxes.md#writing-a-changed-mfra-box).
 

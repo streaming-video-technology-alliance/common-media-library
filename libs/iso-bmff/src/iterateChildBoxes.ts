@@ -2,27 +2,29 @@ import type { IsoBoxReadCursorState } from './cursor/IsoBoxReadCursorState.ts'
 import { checkTruncated } from './cursor/checkTruncated.ts'
 import { createCursorAt } from './cursor/createCursorAt.ts'
 import { decodeFourCc } from './cursor/decodeFourCc.ts'
+import { readListBoxSize } from './cursor/readListBoxSize.ts'
 import type { IsoBoxReadCursor } from './IsoBoxReadCursor.ts'
 import type { IsoBoxType } from './IsoBoxType.ts'
 import type { IsoInt64 } from './IsoInt64.ts'
-import { readIsoBoxSize } from './readIsoBoxSize.ts'
 
 function* iterate<V extends IsoInt64>(
 	state: IsoBoxReadCursorState,
 	at: number,
 	end: number,
+	depth: number,
 ): Generator<readonly [type: IsoBoxType, cursor: IsoBoxReadCursor<V>], void, undefined> {
 	const { view } = state
 
 	for (;;) {
-		const size = readIsoBoxSize(view, at, end)
+		const size = readListBoxSize(view, at, end, depth)
 
 		if (!size) {
-			checkTruncated(state, at, end)
+			checkTruncated(state, at, end, depth)
 			return
 		}
 
-		const child = createCursorAt(state, at, at + (view.getUint32(at) === 1 ? 16 : 8), at + size)
+		const pos = at + (view.getUint32(at) === 1 ? 16 : 8)
+		const child = createCursorAt(state, at, pos, at + size, depth + 1)
 
 		yield [decodeFourCc(view, at + 4), child as IsoBoxReadCursor<V>]
 
@@ -58,5 +60,7 @@ function* iterate<V extends IsoInt64>(
 export function iterateChildBoxes<V extends IsoInt64 = number>(
 	cursor: IsoBoxReadCursor<V>,
 ): Generator<readonly [type: IsoBoxType, cursor: IsoBoxReadCursor<V>], void, undefined> {
-	return iterate(cursor as IsoBoxReadCursorState, cursor.pos, cursor.end)
+	const state = cursor as IsoBoxReadCursorState
+
+	return iterate(state, state.pos, state.end, state.depth || 0)
 }

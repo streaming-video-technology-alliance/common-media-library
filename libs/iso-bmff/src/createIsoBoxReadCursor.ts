@@ -1,3 +1,4 @@
+import type { IsoBoxReadCursorState } from './cursor/IsoBoxReadCursorState.ts'
 import type { IsoBoxData } from './IsoBoxData.ts'
 import type { IsoBoxReadConfig } from './IsoBoxReadConfig.ts'
 import type { IsoBoxReadCursor } from './IsoBoxReadCursor.ts'
@@ -25,7 +26,7 @@ export function createIsoBoxReadCursor<V extends IsoInt64 = number>(
 export function createIsoBoxReadCursor(
 	data: IsoBoxData,
 	config?: IsoBoxReadConfig,
-): IsoBoxReadCursor {
+): IsoBoxReadCursorState {
 	const view = ArrayBuffer.isView(data)
 		? new DataView(data.buffer, data.byteOffset, data.byteLength)
 		: new DataView(data)
@@ -38,5 +39,6 @@ export function createIsoBoxReadCursor(
 		readers: config?.readers,
 		int64: config?.int64,
 		truncated: config?.truncated,
+		depth: 0,
 	}
 }

@@ -8,6 +8,10 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Fixed
+
+- In the child list of a box, a box with a `size` of 0 is now a truncated box. `readIsoBoxes`, `readChildBoxes`, `nextIsoBox`, `iterateChildBoxes`, `seekIsoBox`, and `seekIsoBoxes` stop before that box, or throw a `RangeError` with `truncated: 'throw'`. A top-level box with a `size` of 0 and the result of `readIsoBoxSize` do not change ([#750](https://github.com/streaming-video-technology-alliance/common-media-library/issues/750)).
+
 ## [2.1.0] - 2026-11-30
 
 ### Added

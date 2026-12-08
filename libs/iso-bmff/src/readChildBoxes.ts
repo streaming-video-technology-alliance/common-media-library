@@ -1,11 +1,11 @@
 import type { IsoBoxReadCursorState } from './cursor/IsoBoxReadCursorState.ts'
 import { checkTruncated } from './cursor/checkTruncated.ts'
 import { decodeFourCc } from './cursor/decodeFourCc.ts'
+import { readListBoxSize } from './cursor/readListBoxSize.ts'
 import type { IsoBoxReadCursor } from './IsoBoxReadCursor.ts'
 import type { IsoInt64 } from './IsoInt64.ts'
 import type { IsoRawBox } from './IsoRawBox.ts'
 import type { ParsedIsoBox } from './ParsedIsoBox.ts'
-import { readIsoBoxSize } from './readIsoBoxSize.ts'
 import { CONTAINERS } from './utils/CONTAINERS.ts'
 
 const CONTAINER_SET: ReadonlySet<string> = /* @__PURE__ */ new Set(CONTAINERS)
@@ -53,10 +53,10 @@ export function readChildBoxes<V extends IsoInt64 = number>(
 
 	while (boxes.length < max) {
 		const boxStart = state.pos
-		const size = readIsoBoxSize(view, boxStart, end)
+		const size = readListBoxSize(view, boxStart, end, depth)
 
 		if (!size) {
-			checkTruncated(state, boxStart, end)
+			checkTruncated(state, boxStart, end, depth)
 			break
 		}
 
