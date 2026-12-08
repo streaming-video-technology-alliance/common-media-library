@@ -42,7 +42,7 @@ The [box types RFC](iso-bmff-v2-box-types.md) of version 2 has two rules for nam
 
 The 2026 edition is the current edition. It renames three fields and two classes of the boxes that the package reads. It also removes the definition of the `meco` box. The package then has names that an adopter does not find in the current text.
 
-Version 3.0.0 also adds boxes and fields that only the 2026 edition defines, such as version 2 of the `subs` box. With no rename, the package has names of two editions.
+Version 3.0.0 also adds types that only the 2026 edition defines, such as the type of a `subs` box of version 2. With no rename, the package has names of two editions.
 
 A major version is the release for a rename. Adopters change their code for the other breaking changes of 3.0.0 in the same step.
 
@@ -197,9 +197,11 @@ The source of hls.js, dash.js, shaka-player, and moq-playa has no reference to t
 
 ## Unresolved questions
 
-1. **The `meco` box.** Should version 3.0.0 remove the `meco` functions, as this RFC proposes? The alternative keeps them with a `@deprecated` tag, for files that follow an earlier edition.
-2. **Type aliases.** Should `SubTrack` and `SubTrackDefinition` remain as deprecated aliases for one major version? This RFC proposes no alias.
-3. **Later editions.** Should each major version use the names of the newest edition? This RFC proposes that rule. The alternative keeps a name after its first release and accepts names of several editions.
+The maintainer decided each question on 2026-12-07.
+
+1. **The `meco` box.** Should version 3.0.0 remove the `meco` functions, as this RFC proposes? The alternative keeps them with a `@deprecated` tag, for files that follow an earlier edition. **Decision:** remove them.
+2. **Type aliases.** Should `SubTrack` and `SubTrackDefinition` remain as deprecated aliases for one major version? This RFC proposes no alias. **Decision:** no alias.
+3. **Later editions.** Should each major version use the names of the newest edition? This RFC proposes that rule. The alternative keeps a name after its first release and accepts names of several editions. **Decision:** each major version uses the names of the newest edition.
 
 ## Final Decision
 
