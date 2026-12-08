@@ -149,8 +149,11 @@ Issue [#788](https://github.com/streaming-video-technology-alliance/common-media
 
 - hls.js and shaka-player read 28 bytes for every audio sample entry.
 - moq-playa skips 16 or 36 bytes by `entry_version` alone, with no test of the `stsd` version.
+- FFmpeg reads the fields of the QuickTime layouts if the `stsd` box has version 0 and the entry has a version above 0 (`sc->stsd_version == 0 && version > 0` in `libavformat/mov.c`). FFmpeg also reads them for a file that is not an ISO file, and for a file with the brand `qt  `.
 
 ## Unresolved questions
+
+The maintainer decided each question on 2026-12-07.
 
 1. **The `stsd` version in the 2026 edition.** Rule 2 needs the version of the `stsd` box to separate `AudioSampleEntryV1` from a QuickTime entry of version 1. The two editions state different rules for that version:
 
@@ -164,9 +167,11 @@ Issue [#788](https://github.com/streaming-video-technology-alliance/common-media
    - Keep rule 2, as this RFC proposes. The rule follows clause 12.2.3.2 of both editions.
    - Remove rule 2. The package then reads every entry with `entry_version` 1 as `AudioSampleEntryV1`, as in 2.1.0. A QuickTime entry of version 1 keeps its wrong child boxes, and an adopter with such files needs the custom reader. This RFC then does not need `cursor.parent`.
 
-   No file with an `AudioSampleEntryV1` in an `stsd` box of version 0 was found, and no search for one was made.
+   A scan of 169 media files found no audio sample entry with an `entry_version` other than 0. The files are from the local copies of shaka-player, moq-playa, dash.js, video.js, and this repository.
 
-2. **Type of the parent box.** The reader reads the version of the parent box and does not check that its type is `stsd`. The earlier RFC decided on no check. Is that decision still correct?
+   **Decision:** keep rule 2. The rule follows clause 12.2.3.2 of both editions. FFmpeg separates the two layouts with the same test.
+
+2. **Type of the parent box.** The reader reads the version of the parent box and does not check that its type is `stsd`. The earlier RFC decided on no check. Is that decision still correct? **Decision:** yes, no check.
 
 ## Future possibilities
 
