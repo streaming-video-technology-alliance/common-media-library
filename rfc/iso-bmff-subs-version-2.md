@@ -335,13 +335,13 @@ The box list of the MPEG suite (`boxes.json`) has versions 0 and 1 of the `subs`
 
 ## Unresolved questions
 
-The maintainer decided questions 1 to 4 on 2026-12-07 and 2026-12-08. Question 5 is open.
+The maintainer decided each question on 2026-12-07 and 2026-12-08.
 
 1. **Release.** Should 3.0.0 have the readers and the writers for version 2? **Decision:** no. Version 3.0.0 changes the types only. A minor release adds the functions.
 2. **Absent fields.** Should an absent priority and absent codec parameters be `undefined`? The alternative is the value 0. **Decision:** `undefined`.
 3. **Type form.** Should the box type be a union of two forms? The alternative is one sub-sample type with optional fields. **Decision:** a union of two forms.
 4. **Other box types.** Should every box type with a known set of versions get a literal `version` type? **Decision:** no. Only a box type with a different set of fields in each version is a union on `version`.
-5. **`writeSubs` and version 2.** Should `writeSubs` throw a `RangeError` for a box object of version 2 in 3.0.0, as this RFC proposes? The test costs 30 bytes. With no test, the writer keeps the results of the table in [Writers](#writers).
+5. **`writeSubs` and version 2.** Should `writeSubs` throw a `RangeError` for a box object of version 2 in 3.0.0, as this RFC proposes? The test costs 30 bytes. With no test, the writer keeps the results of the table in [Writers](#writers). **Decision:** yes, `writeSubs` throws.
 
 ## Future possibilities
 
