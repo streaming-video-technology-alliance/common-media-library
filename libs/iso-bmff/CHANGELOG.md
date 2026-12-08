@@ -12,11 +12,9 @@ and this project adheres to
 
 - `IsoBoxReadCursor` has a new field, `parent`: the first byte of the header of the parent box. A custom reader can read a field of the parent box from `cursor.view` at that position. The value is `undefined` for a box with no parent box.
 - The guide [Reading boxes](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#reading-a-field-of-the-parent-box) shows a custom reader for the sound description of a QuickTime file. The reader reads the version of the `stsd` box through `cursor.parent`.
-- `AudioSampleEntry` has a new optional field, `data`: the bytes after the fixed fields of an entry that `readAudioSampleEntry` does not parse. `writeAudioSampleEntry` writes the field after the fixed fields and before `boxes`.
 
 ### Changed
 
-- `readAudioSampleEntry` reads no child boxes for an entry with an `entry_version` other than 0 in an `stsd` box of version 0. ISO/IEC 14496-12 does not allow that entry. The result has an empty `boxes` and the bytes in `data`, where 2.1.0 returned wrong child boxes.
 - The limit of 128 levels of `readChildBoxes` counts from the first box of the data for every cursor. Before, the count started at 0 for a cursor from `seekIsoBox`, `seekIsoBoxes`, or `iterateChildBoxes`.
 
 ## [2.1.0] - 2026-11-30

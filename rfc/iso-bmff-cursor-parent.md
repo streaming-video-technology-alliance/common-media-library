@@ -262,7 +262,7 @@ The maintainer decided the question on 2026-12-07.
 
 ## Future possibilities
 
-- `readAudioSampleEntry` still reads the child boxes of a QuickTime entry at the wrong position, with no error. ISO/IEC 14496-12 does not allow an `entry_version` other than 0 in an `stsd` box of version 0. With `cursor.parent`, the function can read the version of the `stsd` box and detect such an entry. The [audio entry data RFC](iso-bmff-audio-entry-data.md) has that change.
+- `readAudioSampleEntry` still reads the child boxes of a QuickTime entry at the wrong position, with no error. ISO/IEC 14496-12 does not allow an `entry_version` other than 0 in an `stsd` box of version 0. With `cursor.parent`, the function can read the version of the `stsd` box and detect such an entry. A separate RFC for version 3.0.0 proposes that change.
 
 ## Final Decision
 

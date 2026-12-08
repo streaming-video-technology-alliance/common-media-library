@@ -309,7 +309,7 @@ The layout of some boxes depends on a field of their parent box. `cursor.parent`
 
 A sound description of a QuickTime file is one such box. It has 16 or 36 more bytes before its child boxes, and its `entry_version` is 1 or 2. ISO/IEC 14496-12 allows an `entry_version` other than 0 only in an `stsd` box of version 1. So the reader skips the bytes only if the `stsd` box has version 0.
 
-`readAudioSampleEntry` does not parse such an entry. Its result has the bytes after the fixed fields in `data`, and `boxes` is empty. `writeAudioSampleEntry` writes `data` again. A custom reader returns the parsed child boxes:
+`readAudioSampleEntry` reads the child boxes of such an entry at the wrong position. A custom reader returns the correct child boxes:
 
 ```typescript
 import {

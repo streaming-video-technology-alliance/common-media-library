@@ -23,7 +23,6 @@ export type AudioSampleEntry<T extends IsoBoxType = AudioSampleEntryType, V exte
     sampleSize: number;
     preDefined?: number;
     sampleRate: number;
-    data?: Uint8Array;
 };
 
 // @public

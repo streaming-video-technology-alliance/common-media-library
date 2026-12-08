@@ -2,7 +2,6 @@ import type { IsoInt64 } from '../IsoInt64.ts'
 import { beginIsoBox } from '../beginIsoBox.ts'
 import type { AudioSampleEntry } from '../boxes/AudioSampleEntry.ts'
 import type { AudioSampleEntryType } from '../boxes/AudioSampleEntryType.ts'
-import { writeBytes } from '../cursor/writeBytes.ts'
 import { writeTemplate32 } from '../cursor/writeTemplate32.ts'
 import { writeUint16 } from '../cursor/writeUint16.ts'
 import { writeUint32 } from '../cursor/writeUint32.ts'
@@ -17,7 +16,6 @@ import { writeChildBoxes } from '../writeChildBoxes.ts'
  * ISO/IEC 14496-12:2015 - 12.2.3
  *
  * The writer writes the child boxes with the writers of the cursor.
- * If the box has a `data` field, the writer writes its bytes after the fixed fields and before the child boxes.
  *
  * @param cursor - The write cursor
  * @param box - The `AudioSampleEntry` fields to write
@@ -43,11 +41,6 @@ export function writeAudioSampleEntry<T extends IsoBoxType = AudioSampleEntryTyp
 	writeUint16(cursor, box.preDefined ?? 0)
 	writeUint16(cursor, 0) // reserved
 	writeTemplate32(cursor, box.sampleRate)
-
-	if (box.data) {
-		writeBytes(cursor, box.data)
-	}
-
 	writeChildBoxes(cursor, box.boxes)
 	endIsoBox(cursor, start)
 }
