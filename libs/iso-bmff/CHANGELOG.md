@@ -8,6 +8,8 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-09
+
 ### Added
 
 - `IsoBoxReadCursor` has a new field, `parent`: the first byte of the header of the parent box. A custom reader can read a field of the parent box from `cursor.view` at that position. The value is `undefined` for a box with no parent box ([#801](https://github.com/streaming-video-technology-alliance/common-media-library/pull/801)).
@@ -513,7 +515,8 @@ Official stable release. No changes since 1.0.0-beta.2.
 - Convert to mono-repo ([#238](https://github.com/streaming-video-technology-alliance/common-media-library/issues/238))
 - Produce single bundled export for each package ([#260](https://github.com/streaming-video-technology-alliance/common-media-library/issues/260))
 
-[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/iso-bmff-v2.1.0...HEAD
+[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/iso-bmff-v2.2.0...HEAD
+[2.2.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/iso-bmff-v2.1.0...iso-bmff-v2.2.0
 [2.1.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/iso-bmff-v2.0.0...iso-bmff-v2.1.0
 [2.0.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/iso-bmff-v1.0.7...iso-bmff-v2.0.0
 [1.0.7]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/iso-bmff-v1.0.6...iso-bmff-v1.0.7
