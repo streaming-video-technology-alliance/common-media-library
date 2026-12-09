@@ -8,6 +8,10 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Changed
+
+- `ensureEncryptedInit` now returns the input for an init segment with an `stsd` box of version 2 or above. `readStsd` of `@svta/cml-iso-bmff` 3.0.0 returns `undefined` for that version. Earlier releases add the `enca` or `encv` entry ([#807](https://github.com/streaming-video-technology-alliance/common-media-library/pull/807)).
+
 ## [1.2.0] - 2026-11-29
 
 ### Changed

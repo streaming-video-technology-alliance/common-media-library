@@ -20,14 +20,20 @@ describe('readTrunTotals', function () {
 		// #region example
 		const file = load('captions_fragmented.mp4')
 		const trex = seekIsoBox(file, ['moov', 'mvex', 'trex'])
-		const trexDuration = (trex ? readTrex(trex)?.defaultSampleDuration : undefined) ?? 0
+		const trackDefaults = trex ? readTrex(trex) : undefined
 		let sampleCount = 0
 		let duration = 0
 
 		for (const traf of seekIsoBoxes(file, ['moof', 'traf'])) {
 			const tfhd = seekIsoBox(traf, ['tfhd'])
+			const fragmentDefaults = tfhd ? readTfhd(tfhd) : undefined
+
+			if (!fragmentDefaults || !trackDefaults) {
+				continue
+			}
+
 			const defaultDuration =
-				(tfhd ? readTfhd(tfhd)?.defaultSampleDuration : undefined) ?? trexDuration
+				fragmentDefaults.defaultSampleDuration ?? trackDefaults.defaultSampleDuration
 
 			for (const cursor of seekIsoBoxes(traf, ['trun'])) {
 				const totals = readTrunTotals(cursor)

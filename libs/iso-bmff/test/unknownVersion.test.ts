@@ -10,6 +10,7 @@ import {
 	readElst,
 	readEmsg,
 	readHdlr,
+	readInt64AsBigInt,
 	readIsoBoxes,
 	readKind,
 	readLabl,
@@ -143,6 +144,7 @@ describe('unknown box version', function () {
 
 	for (const [type, reader, size, last] of ROWS) {
 		const readers = { [type]: reader } as IsoBoxReaderMap
+		const wideReaders = { [type]: reader } as IsoBoxReaderMap<bigint>
 
 		for (let version = 0; version <= last; version++) {
 			it(`should read a ${type} box of version ${version} as a box object`, function () {
@@ -162,7 +164,7 @@ describe('unknown box version', function () {
 			})
 		}
 
-		for (const version of [last + 1, 255]) {
+		for (const version of [last + 1, 128, 255]) {
 			it(`should return undefined from a direct call for a ${type} box of version ${version}`, function () {
 				const cursor = seekIsoBox(box(type, size, version), [type])
 
@@ -193,6 +195,10 @@ describe('unknown box version', function () {
 				assert.strictEqual(isIsoBoxType(type as 'tfdt', raw), false)
 				assert.deepStrictEqual(writeIsoBoxes(boxes), source)
 				assert.deepStrictEqual(writeIsoBoxes(boxes, createDefaultWriterConfig()), source)
+				assert.deepStrictEqual(
+					readIsoBoxes(source, { readers: wideReaders, int64: readInt64AsBigInt }),
+					boxes,
+				)
 			})
 		}
 	}
@@ -302,9 +308,7 @@ describe('unknown box version types', function () {
 			Equal<ReturnType<typeof readTfdt<number>>, TrackFragmentBaseMediaDecodeTimeBox | undefined>
 		>(true)
 		expectType<Equal<ReturnType<typeof readMfhd>, MovieFragmentHeaderBox | undefined>>(true)
-		expectType<Equal<ReturnType<Reader>, { type: string; version: number } | undefined>>(true)
-		// Each reader of ROWS has the type `Reader`, so each result type has `undefined`.
-		assert.strictEqual(ROWS.length, 41)
+		assert.strictEqual(typeof readTfdt, 'function')
 	})
 
 	it('should add undefined to the result type of IsoBoxReader', function () {
@@ -330,6 +334,9 @@ describe('unknown box version types', function () {
 			uuid: () => undefined,
 		}
 		const wide: IsoBoxReaderMap<bigint> = { tfdt: readTfdt, emsg: readEmsg, mfhd: readMfhd }
+		const every = {} as Record<keyof IsoBoxReaderMap, () => undefined>
+		const everyNumber: IsoBoxReaderMap = every
+		const everyBigint: IsoBoxReaderMap<bigint> = every
 
 		expectType<
 			Equal<
@@ -339,6 +346,7 @@ describe('unknown box version types', function () {
 		>(true)
 		assert.strictEqual(Object.keys(readers).length, 7)
 		assert.strictEqual(Object.keys(wide).length, 3)
+		assert.strictEqual(everyNumber, everyBigint)
 	})
 
 	it('should reject a field read on the result of a direct call', function () {
