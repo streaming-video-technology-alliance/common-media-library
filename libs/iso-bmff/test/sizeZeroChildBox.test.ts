@@ -119,7 +119,42 @@ describe('a box with a size of 0 in a child list', function () {
 		assert.strictEqual(nextIsoBox(cursor), 'mdat')
 		assert.strictEqual(cursor.pos, data.length)
 		assert.strictEqual(seekIsoBoxes(data, ['mdat'], { truncated: 'throw' }).length, 1)
-		assert.strictEqual([...iterateChildBoxes(cursor)].length, 0)
+		assert.deepStrictEqual(
+			[...iterateChildBoxes(createIsoBoxReadCursor(data, { truncated: 'throw' }))].map(
+				([type]) => type,
+			),
+			['moov', 'mdat'],
+		)
+	})
+
+	it('should not find a child box with a size of 0', function () {
+		const moov = boxBytes('moov', FREE, MDAT_ZERO)
+
+		for (const data of [moov, reduceUint8Arrays([moov, boxBytes('mdat', [0, 4])])]) {
+			assert.strictEqual(seekIsoBox(data, ['moov', 'mdat']), null)
+			assert.deepStrictEqual(seekIsoBoxes(data, ['moov', 'mdat']), [])
+			assert.throws(
+				() => seekIsoBox(data, ['moov', 'mdat'], { truncated: 'throw' }),
+				SIZE_ZERO_ERROR,
+			)
+			assert.throws(
+				() => seekIsoBoxes(data, ['moov', 'mdat'], { truncated: 'throw' }),
+				SIZE_ZERO_ERROR,
+			)
+		}
+	})
+
+	it('should keep the depth of a cursor after an error in a child box', function () {
+		const moov = boxBytes('moov', boxBytes('trak', FREE, new Uint8Array(8)))
+		const data = reduceUint8Arrays([moov, MDAT_ZERO])
+		const cursor = createIsoBoxReadCursor(data, { truncated: 'throw' })
+
+		assert.throws(() => readChildBoxes(cursor), { name: 'RangeError' })
+		assert.strictEqual(cursor.pos, 0)
+
+		cursor.pos = moov.length
+
+		assert.strictEqual(nextIsoBox(cursor), 'mdat')
 	})
 
 	it('should keep the depth in a cursor of seekIsoBox', function () {

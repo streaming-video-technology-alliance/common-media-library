@@ -550,7 +550,7 @@ while (size) {
 
 The function returns 0 at the end of the data and for a truncated box. By default, the header of a `uuid` box includes the 16 bytes of `usertype`, as in `readIsoBoxes`. A `uuid` box with a size below that header is truncated. To get the size of that box, pass `true` as the fourth argument.
 
-A box with a `size` of 0 extends to the third argument. The function does not know the depth of a list, so your code selects that end. The functions with a read cursor treat a `size` of 0 in a child list as an incomplete box. See [Reading incomplete data](#incomplete-boxes).
+For a box with a `size` of 0, the function returns the bytes from the box to the third argument. The function does not know the depth of a list, so your code selects that end. The functions with a read cursor treat a `size` of 0 in a child list as a truncated box. See [Incomplete boxes](#incomplete-boxes).
 
 ## Reading some boxes of a list
 
@@ -768,7 +768,7 @@ The reader follows these rules:
 
 ## Incomplete boxes
 
-A box is incomplete when the data ends inside the header or inside the body of the box. A box is also incomplete when its size is below the size of its header. `readIsoBoxes` stops before the first incomplete box and returns the boxes before that box. The function does not throw for an incomplete box.
+A box is incomplete when the data ends inside the header or inside the body of the box. A box is also incomplete when its size is below the size of its header. In the child list of a box, a box with a `size` of 0 is also incomplete. `readIsoBoxes` stops before the first incomplete box and returns the boxes before that box. The function does not throw for an incomplete box.
 
 `readIsoBoxes` returns no position. To continue a read with more data, read with a cursor. After `readChildBoxes` or `nextIsoBox` stops before an incomplete box, the position of the cursor is the first byte of that box. Keep the bytes from that position, add the new bytes, and read again:
 
@@ -791,7 +791,9 @@ A box with a reader in the configuration and a body shorter than its fields is n
 
 The size of a box includes its header. The header has 8 bytes, or 16 bytes when `size` is 1 and a `largesize` field follows (ISO/IEC 14496-12, clause 4.2). The header of a `uuid` box has 16 more bytes for the `usertype` field. In a top-level list, a `size` of 0 is valid and means that the box extends to the end of the data.
 
-The same rule applies to the child boxes of a container and of a sample entry, except for a `size` of 0. A box with that size is the last box of the file (ISO/IEC 14496-12, clause 4.2). So in the child list of a box, the read functions treat a box with a `size` of 0 as an incomplete box. The reader stops before 8 or more zero bytes after the last child box. The list of a cursor from `createIsoBoxReadCursor` is a top-level list, also if the data is the body of a box. A cursor of a box keeps that rule when your code moves `pos`. So after a move of `pos` back to `start`, the list at `pos` is still a child list.
+The header sizes are the same for the child boxes of a container and of a sample entry. A `size` of 0 is not valid in a child list. The 2026 edition of ISO/IEC 14496-12 states in clause 4.2 that a box with that size is a top-level box. So in the child list of a box, the read functions treat a box with a `size` of 0 as an incomplete box. The reader stops before 8 or more zero bytes after the last child box. An `stsd` or `dref` box counts its entries, so an entry with a `size` of 0 gives a `RangeError` for the count.
+
+The list of a cursor from `createIsoBoxReadCursor` is a top-level list, even if the data is the body of a box. The list of a cursor of a box is a child list, and stays a child list when your code moves `pos`. So after a move of `pos` back to `start`, the list at `pos` is still a child list.
 
 Some QuickTime files have 4 zero bytes after the last child box of a `udta` box. Other QuickTime files have those bytes at the end of an `avc1` or `hvc1` sample entry. A box header has at least 8 bytes, so the reader stops before those bytes. The box object has the child boxes and no field for those bytes.
 

@@ -20,6 +20,7 @@ const CONTAINER_SET: ReadonlySet<string> = /* @__PURE__ */ new Set(CONTAINERS)
  * A `uuid` box is also a raw box if its reader returns `undefined`.
  *
  * The function stops before a truncated box: the data ends inside the box, or the size is below the header size.
+ * In the child list of a box, a box with `size` 0 is also a truncated box.
  * The position of the cursor is then the first byte of that box.
  * After an error, the position of the cursor is the first byte of the box that failed, and `start` and `end` do not change.
  *

@@ -3,7 +3,7 @@ import { readIsoBoxSize } from '../readIsoBoxSize.ts'
 /**
  * Returns the size of the box at a position of a list of boxes.
  *
- * ISO/IEC 14496-12:2015 - 4.2: a box with `size` 0 is the last box of the file.
+ * ISO/IEC 14496-12:2026 - 4.2: a box with `size` 0 is a top-level box and the last box of the file.
  * So in the child list of a box, a box with `size` 0 is a truncated box.
  *
  * @param view - The data.
