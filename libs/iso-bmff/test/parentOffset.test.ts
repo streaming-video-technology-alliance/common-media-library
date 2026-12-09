@@ -57,13 +57,27 @@ function stsd(version: number, entry: Uint8Array): Uint8Array<ArrayBuffer> {
 	return box('stsd', [version, 0, 0, 0], u32(1), entry)
 }
 
+// An `stsd` box with a 64-bit size, so its header has 16 bytes.
+function wideStsd(version: number, entry: Uint8Array): Uint8Array<ArrayBuffer> {
+	const body = [version, 0, 0, 0, ...u32(1), ...entry]
+
+	return new Uint8Array([
+		...u32(1),
+		...[...'stsd'].map(char => char.charCodeAt(0)),
+		...u32(0),
+		...u32(body.length + 16),
+		...body,
+	])
+}
+
 // #region example
 type QuickTimeAudioSampleEntry = AudioSampleEntry<'mp4a'> & { quickTime?: Uint8Array }
 
 // A sound description of a QuickTime file has 16 or 36 more bytes before its child boxes.
-// ISO/IEC 14496-12 allows an `entry_version` other than 0 only in an `stsd` box of version 1.
+// ISO/IEC 14496-12:2015 allows an `entry_version` of 1 only in an `stsd` box of version 1.
 function readQuickTimeMp4a(cursor: IsoBoxReadCursor): QuickTimeAudioSampleEntry {
 	const { view, parent } = cursor
+	// With no parent box, the reader uses the layout of ISO/IEC 14496-12.
 	let stsdVersion = 1
 
 	if (parent !== undefined) {
@@ -254,6 +268,10 @@ describe('IsoBoxReadCursor parent', function () {
 		assert.strictEqual(seekIsoBox(trak, ['free'])?.parent, 16)
 		assert.strictEqual(seekIsoBox(trak, [])?.parent, 8)
 		assert.deepStrictEqual(
+			seekIsoBoxes(trak, []).map(cursor => cursor.parent),
+			[8],
+		)
+		assert.deepStrictEqual(
 			seekIsoBoxes(trak, ['free']).map(cursor => cursor.parent),
 			[16],
 		)
@@ -280,17 +298,126 @@ describe('IsoBoxReadCursor parent', function () {
 	})
 
 	it('should let a custom reader read the version of an stsd box with a 64-bit size', function () {
-		const entry = box('mp4a', audioFields(1), QUICKTIME_1, ESDS)
-		const body = [0, 0, 0, 0, ...u32(1), ...entry]
-		const data = new Uint8Array([
-			...u32(1),
-			...[...'stsd'].map(char => char.charCodeAt(0)),
-			...u32(0),
-			...u32(body.length + 16),
-			...body,
-		])
+		const quickTime1 = wideStsd(0, box('mp4a', audioFields(1), QUICKTIME_1, ESDS))
+		const isoV1 = wideStsd(1, box('mp4a', audioFields(1), SRAT, ESDS))
 
-		assert.deepStrictEqual(childTypes(data), [['esds'], 16])
+		assert.deepStrictEqual(childTypes(quickTime1), [['esds'], 16])
+		assert.deepStrictEqual(childTypes(isoV1), [['srat', 'esds'], undefined])
+	})
+
+	it('should be the first byte of a parent box with a 64-bit size', function () {
+		const data = new Uint8Array([
+			...box('free'),
+			...wideStsd(1, box('mp4a', audioFields(1), SRAT, ESDS)),
+		])
+		const stsdCursor = seekIsoBox(data, ['stsd'])
+
+		assert.ok(stsdCursor)
+
+		// The stsd box has 8 bytes of fields before its sample entries.
+		stsdCursor.pos += 8
+
+		const [[, mp4a]] = [...iterateChildBoxes(stsdCursor)]
+
+		assert.strictEqual(mp4a.start, 32)
+		assert.strictEqual(mp4a.parent, 8)
+		assert.strictEqual(seekIsoBox(stsdCursor, ['mp4a'])?.parent, 8)
+		assert.deepStrictEqual(
+			seekIsoBoxes(stsdCursor, ['mp4a']).map(cursor => cursor.parent),
+			[8],
+		)
+	})
+
+	it('should be 0 for the child boxes of a box at the first byte of the data', function () {
+		const data = box('moov', box('trak', box('free')))
+		const moov = seekIsoBox(data, ['moov'])
+
+		assert.ok(moov)
+		assert.deepStrictEqual(
+			[...iterateChildBoxes(moov)].map(([, cursor]) => cursor.parent),
+			[0],
+		)
+		assert.strictEqual(seekIsoBox(moov, ['trak'])?.parent, 0)
+		assert.deepStrictEqual(
+			seekIsoBoxes(moov, ['trak']).map(cursor => cursor.parent),
+			[0],
+		)
+		assert.deepStrictEqual(
+			seekIsoBoxes(data, ['moov', 'trak']).map(cursor => cursor.parent),
+			[0],
+		)
+	})
+
+	it('should be a position in the view for data with a byte offset', function () {
+		const bytes = new Uint8Array([
+			...[1, 2, 3, 4, 5, 6, 7],
+			...box('free'),
+			...box('moov', box('trak', box('free'))),
+		])
+		const data = bytes.subarray(7)
+		const parents: (number | undefined)[] = []
+
+		readIsoBoxes(data, {
+			readers: {
+				trak: (cursor): TrackBox => {
+					parents.push(cursor.parent)
+
+					return { type: 'trak', boxes: readChildBoxes(cursor) }
+				},
+				free: cursor => {
+					parents.push(cursor.parent)
+
+					return { type: 'free', data: new Uint8Array() }
+				},
+			},
+		})
+
+		assert.deepStrictEqual(parents, [undefined, 8, 16])
+
+		const moov = seekIsoBox(data, ['moov'])
+
+		assert.ok(moov)
+		assert.deepStrictEqual(
+			[...iterateChildBoxes(moov)].map(([, cursor]) => cursor.parent),
+			[8],
+		)
+		assert.strictEqual(seekIsoBox(moov, ['trak'])?.parent, 8)
+		assert.strictEqual(seekIsoBox(data, ['moov', 'trak', 'free'])?.parent, 16)
+		assert.deepStrictEqual(
+			seekIsoBoxes(moov, ['trak']).map(cursor => cursor.parent),
+			[8],
+		)
+		assert.deepStrictEqual(
+			seekIsoBoxes(data, ['moov', 'trak', 'free']).map(cursor => cursor.parent),
+			[16],
+		)
+	})
+
+	it('should keep the value of the input cursor after readChildBoxes returns or throws', function () {
+		const data = new Uint8Array([
+			...box('free'),
+			...box('moov', box('trak', box('free'), box('free'))),
+		])
+		const failing = seekIsoBox(data, ['moov', 'trak'], {
+			readers: {
+				free: () => {
+					throw new RangeError('The free reader failed')
+				},
+			},
+		})
+
+		assert.ok(failing)
+		assert.throws(() => readChildBoxes(failing), {
+			name: 'RangeError',
+			message: 'The free reader failed',
+		})
+		assert.strictEqual(failing.parent, 8)
+
+		const trak = seekIsoBox(data, ['moov', 'trak'])
+
+		assert.ok(trak)
+		assert.strictEqual(readChildBoxes(trak, 1).length, 1)
+		assert.strictEqual(trak.parent, 8)
 	})
 
 	it('should keep the value in a copy of a cursor', function () {
