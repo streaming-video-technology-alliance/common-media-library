@@ -46,9 +46,8 @@ export function readChildBoxes<V extends IsoInt64 = number>(
 	count?: number,
 ): ParsedIsoBox<V>[] {
 	const state = cursor as IsoBoxReadCursorState
-	const { view, start, end, readers } = state
+	const { view, start, end, readers, parent } = state
 	const depth = state.depth || 0
-	const parent = state.parent
 	const childParent = depth ? start : undefined
 	const max = count ?? Infinity
 	const boxes: ParsedIsoBox<V>[] = []
