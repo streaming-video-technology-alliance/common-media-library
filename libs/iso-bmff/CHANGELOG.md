@@ -8,6 +8,19 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Added
+
+- The guide [Migrating to version 3](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/migrating-to-v3.md) lists each change of version 3.0.0 and its replacement ([#807](https://github.com/streaming-video-technology-alliance/common-media-library/pull/807)).
+
+### Changed
+
+- 41 built-in readers now return `undefined` for a box version that the syntax of the box does not define. The rule follows ISO/IEC 14496-12:2026, clause 4.2.2. The guide [Reading boxes](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#unknown-box-versions) lists the readers and their known versions ([#807](https://github.com/streaming-video-technology-alliance/common-media-library/pull/807)).
+- The result type of a direct call of those 41 readers is now `Box | undefined`. A field read on the result no longer compiles, and JavaScript code throws a `TypeError` for an unknown version. Test the result first, such as `readTfdt(cursor)?.baseMediaDecodeTime` ([#807](https://github.com/streaming-video-technology-alliance/common-media-library/pull/807)).
+- `readIsoBoxes` and `readChildBoxes` now return a raw box for a box with an unknown version. Code that tests `box.type` and then reads a field gets `undefined`. Narrow each box with `isIsoBoxType`, which returns `false` for a raw box ([#807](https://github.com/streaming-video-technology-alliance/common-media-library/pull/807)).
+- The result type of `IsoBoxReader` now includes `undefined`. A custom reader of any box type can return `undefined`, and `readIsoBoxes` then returns a raw box. Test the result of a call through the type ([#807](https://github.com/streaming-video-technology-alliance/common-media-library/pull/807)).
+- `readEmsg` now returns `undefined` for a box of version 2 or above. The result with empty strings, zeros, and all bytes in `messageData` no longer occurs. Read the body of the raw box as `box.bytes.subarray(box.headerSize)` ([#807](https://github.com/streaming-video-technology-alliance/common-media-library/pull/807)).
+- `readCtts` now returns `undefined` for a box of version 2 or above. The result with `entryCount` and an empty `entries` list no longer occurs ([#807](https://github.com/streaming-video-technology-alliance/common-media-library/pull/807)).
+
 ## [2.2.0] - 2026-12-09
 
 ### Added
