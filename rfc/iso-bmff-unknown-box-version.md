@@ -1,5 +1,5 @@
 ---
-status: draft
+status: accepted
 ---
 
 # RFC: Readers return `undefined` for an unknown box version
@@ -299,4 +299,6 @@ The maintainer decided each question on 2026-12-07.
 
 ## Final Decision
 
-Pending.
+Accepted on 2026-12-09. The maintainer decided the four [unresolved questions](#unresolved-questions) on 2026-12-07.
+
+The rule follows clause 4.2.2 of ISO/IEC 14496-12:2026: a reader skips a box with an unrecognized version. An adopter then gets no box object with the fields of another version. The change is part of version 3.0.0.
