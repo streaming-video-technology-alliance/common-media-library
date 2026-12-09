@@ -17,7 +17,8 @@ const CONTAINER_SET: ReadonlySet<string> = /* @__PURE__ */ new Set(CONTAINERS)
  * For a `uuid` box, the position is the first byte of `usertype`.
  * After the reader, the function moves the cursor to the end of the box, so a reader can stop before the end of its box.
  * A box with no reader and a type in `CONTAINERS` gets its child boxes in `boxes`. Any other box with no reader is a raw box.
- * A `uuid` box is also a raw box if its reader returns `undefined`.
+ * A box is also a raw box if its reader returns `undefined`.
+ * A built-in reader returns `undefined` for a box version that the syntax of the box does not define.
  *
  * The function stops before a truncated box: the data ends inside the box, or the size is below the header size.
  * In the child list of a box, a box with `size` 0 is also a truncated box.
@@ -83,7 +84,6 @@ export function readChildBoxes<V extends IsoInt64 = number>(
 			state.parent = childParent
 			state.depth = depth + 1
 
-			// A uuid reader returns undefined for a user type with no reader.
 			box = reader?.(state, type) as ParsedIsoBox<V>
 
 			if (!reader && CONTAINER_SET.has(type)) {

@@ -12,7 +12,7 @@ import { sidxBox } from '../util/versionBoxes.ts'
 import { boxBytes } from '../util/wideBoxes.ts'
 
 describe('writeSidx', function () {
-	for (const version of [0, 1, 2]) {
+	for (const version of [0, 1]) {
 		it(`should write the source bytes after a read of a version ${version} box`, function () {
 			const source = sidxBox(version)
 			const [box] = readIsoBoxes(source, { readers: { sidx: readSidx } })

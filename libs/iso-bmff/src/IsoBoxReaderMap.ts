@@ -11,8 +11,8 @@ import type { IsoUuidBox } from './IsoUuidBox.ts'
  * To use a reader of a box type that the package does not name, add the box type to `IsoCustomBoxMap`.
  * The keys `url` and `urn` find the readers of `'url '` and `'urn '`.
  *
- * The reader of `uuid` can also return `undefined`. `readIsoBoxes` then returns a raw box.
- * `createUuidReader` creates that reader from a map of user types.
+ * A reader can also return `undefined`. `readIsoBoxes` then returns a raw box.
+ * `createUuidReader` creates the reader of `uuid` from a map of user types.
  *
  * @public
  */

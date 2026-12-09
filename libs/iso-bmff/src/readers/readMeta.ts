@@ -13,14 +13,18 @@ import type { IsoInt64 } from '../IsoInt64.ts'
  *
  * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `MetaBox`
+ * @returns A parsed `MetaBox`, or `undefined` for a box version other than 0
  *
  * @public
  */
-export function readMeta<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): MetaBox<V> {
+export function readMeta<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): MetaBox<V> | undefined {
+	if (readUint8(cursor)) {
+		return
+	}
+
 	return {
 		type: 'meta',
-		version: readUint8(cursor),
+		version: 0,
 		flags: readUint24(cursor),
 		boxes: readChildBoxes(cursor),
 	}

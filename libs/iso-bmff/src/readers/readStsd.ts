@@ -10,14 +10,21 @@ import { readEntryBoxes } from '../cursor/readEntryBoxes.ts'
  *
  * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `SampleDescriptionBox`
+ * @returns A parsed `SampleDescriptionBox`, or `undefined` for a box version above 1
  *
  * @throws RangeError if the box has fewer complete child boxes than `entry_count`.
  *
  * @public
  */
-export function readStsd<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): SampleDescriptionBox<V> {
+export function readStsd<V extends IsoInt64>(
+	cursor: IsoBoxReadCursor<V>,
+): SampleDescriptionBox<V> | undefined {
 	const version = readUint8(cursor)
+
+	if (version > 1) {
+		return
+	}
+
 	const flags = readUint24(cursor)
 
 	return {

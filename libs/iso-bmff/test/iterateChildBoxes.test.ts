@@ -45,7 +45,7 @@ describe('iterateChildBoxes', function () {
 			if (type === 'trun') {
 				const trun = readTrun(child)
 
-				samples = trun.samples ? trun.samples.length : trun.sampleCount
+				samples = trun?.samples ? trun.samples.length : (trun?.sampleCount ?? 0)
 			}
 		}
 		// #endregion example
@@ -65,7 +65,7 @@ describe('iterateChildBoxes', function () {
 			if (type === 'traf') {
 				const header = seekIsoBox(traf, ['tfhd'])
 
-				trackIds.push(header ? readTfhd(header).trackId : -1)
+				trackIds.push((header ? readTfhd(header)?.trackId : undefined) ?? -1)
 			}
 		}
 
@@ -152,9 +152,9 @@ describe('iterateChildBoxes', function () {
 
 			for (const [childType, child] of iterateChildBoxes(traf)) {
 				if (childType === 'tfdt') {
-					const time = readTfdt(child).baseMediaDecodeTime
+					const time = readTfdt(child)?.baseMediaDecodeTime
 
-					expectType<Equal<typeof time, bigint>>(true)
+					expectType<Equal<typeof time, bigint | undefined>>(true)
 					assert.strictEqual(typeof time, 'bigint')
 					times++
 				}

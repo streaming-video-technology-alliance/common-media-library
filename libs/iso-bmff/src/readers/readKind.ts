@@ -10,14 +10,18 @@ import { readTerminatedUtf8 } from '../cursor/readTerminatedUtf8.ts'
  *
  * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `KindBox`
+ * @returns A parsed `KindBox`, or `undefined` for a box version other than 0
  *
  * @public
  */
-export function readKind(cursor: IsoBoxReadCursor<IsoInt64>): KindBox {
+export function readKind(cursor: IsoBoxReadCursor<IsoInt64>): KindBox | undefined {
+	if (readUint8(cursor)) {
+		return
+	}
+
 	return {
 		type: 'kind',
-		version: readUint8(cursor),
+		version: 0,
 		flags: readUint24(cursor),
 		schemeUri: readTerminatedUtf8(cursor),
 		value: readTerminatedUtf8(cursor),
