@@ -1,13 +1,13 @@
 import type { IsoBoxReadCursorState } from './cursor/IsoBoxReadCursorState.ts'
 import { checkTruncated } from './cursor/checkTruncated.ts'
 import { createCursorAt } from './cursor/createCursorAt.ts'
+import { readListBoxSize } from './cursor/readListBoxSize.ts'
 import { createIsoBoxReadCursor } from './createIsoBoxReadCursor.ts'
 import type { IsoBoxData } from './IsoBoxData.ts'
 import type { IsoBoxReadConfig } from './IsoBoxReadConfig.ts'
 import type { IsoBoxReadCursor } from './IsoBoxReadCursor.ts'
 import type { IsoBoxType } from './IsoBoxType.ts'
 import type { IsoInt64 } from './IsoInt64.ts'
-import { readIsoBoxSize } from './readIsoBoxSize.ts'
 import { fourCcToUint32 } from './utils/fourCcToUint32.ts'
 
 // Adds a cursor for each box at the path, from the list of boxes of one level
@@ -21,20 +21,21 @@ function collectIsoBoxes(
 ): void {
 	const { view } = state
 	const code = codes[level]
+	const depth = (state.depth || 0) + level
 
-	for (let size; (size = readIsoBoxSize(view, at, end)); at += size) {
+	for (let size; (size = readListBoxSize(view, at, end, depth)); at += size) {
 		if (view.getUint32(at + 4) === code) {
 			const pos = at + (view.getUint32(at) === 1 ? 16 : 8)
 
 			if (level === codes.length - 1) {
-				result.push(createCursorAt(state, at, pos, at + size))
+				result.push(createCursorAt(state, at, pos, at + size, depth + 1))
 			} else {
 				collectIsoBoxes(state, codes, level + 1, pos, at + size, result)
 			}
 		}
 	}
 
-	checkTruncated(state, at, end)
+	checkTruncated(state, at, end, depth)
 }
 
 /**
