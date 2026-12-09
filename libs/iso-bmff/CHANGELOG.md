@@ -17,6 +17,11 @@ and this project adheres to
 
 - The limit of 128 levels of `readChildBoxes` counts from the first box of the data for every cursor. Before, the count started at 0 for a cursor from `seekIsoBox`, `seekIsoBoxes`, or `iterateChildBoxes`.
 
+### Fixed
+
+- In the child list of a box, a box with a `size` of 0 is now a truncated box. `readIsoBoxes`, `readChildBoxes`, `nextIsoBox`, `iterateChildBoxes`, `seekIsoBox`, and `seekIsoBoxes` stop before that box, or throw a `RangeError` with `truncated: 'throw'`. A top-level box with a `size` of 0 and the result of `readIsoBoxSize` do not change ([#799](https://github.com/streaming-video-technology-alliance/common-media-library/pull/799)).
+- `readIsoBoxes` and `readChildBoxes` now throw a `RangeError` for an `stsd` or `dref` box that has an entry with a `size` of 0. The count of complete entries is then below `entry_count`, also with `truncated: 'stop'` ([#799](https://github.com/streaming-video-technology-alliance/common-media-library/pull/799)).
+
 ## [2.1.0] - 2026-11-30
 
 ### Added

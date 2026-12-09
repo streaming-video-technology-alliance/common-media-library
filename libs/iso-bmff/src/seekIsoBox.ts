@@ -1,13 +1,13 @@
 import type { IsoBoxReadCursorState } from './cursor/IsoBoxReadCursorState.ts'
 import { checkTruncated } from './cursor/checkTruncated.ts'
 import { createCursorAt } from './cursor/createCursorAt.ts'
+import { readListBoxSize } from './cursor/readListBoxSize.ts'
 import { createIsoBoxReadCursor } from './createIsoBoxReadCursor.ts'
 import type { IsoBoxData } from './IsoBoxData.ts'
 import type { IsoBoxReadConfig } from './IsoBoxReadConfig.ts'
 import type { IsoBoxReadCursor } from './IsoBoxReadCursor.ts'
 import type { IsoBoxType } from './IsoBoxType.ts'
 import type { IsoInt64 } from './IsoInt64.ts'
-import { readIsoBoxSize } from './readIsoBoxSize.ts'
 import { fourCcToUint32 } from './utils/fourCcToUint32.ts'
 
 // Moves the cursor to the first box at the path, from the list of boxes of one level
@@ -23,7 +23,7 @@ function seekFirstIsoBox(
 	const { view } = cursor
 	const code = fourCcToUint32(path[level])
 
-	for (let size; (size = readIsoBoxSize(view, at, end)); at += size) {
+	for (let size; (size = readListBoxSize(view, at, end, depth)); at += size) {
 		if (view.getUint32(at + 4) === code) {
 			const pos = at + (view.getUint32(at) === 1 ? 16 : 8)
 
@@ -32,7 +32,7 @@ function seekFirstIsoBox(
 				cursor.pos = pos
 				cursor.end = at + size
 				cursor.parent = parent
-				cursor.depth = depth
+				cursor.depth = depth + 1
 
 				return true
 			}
@@ -43,7 +43,7 @@ function seekFirstIsoBox(
 		}
 	}
 
-	checkTruncated(cursor, at, end)
+	checkTruncated(cursor, at, end, depth)
 
 	return false
 }
@@ -104,14 +104,7 @@ export function seekIsoBox(
 ): IsoBoxReadCursor<IsoInt64> | null {
 	const cursor: IsoBoxReadCursorState =
 		'pos' in data
-			? createCursorAt(
-					data,
-					data.start,
-					data.pos,
-					data.end,
-					data.parent,
-					(data as IsoBoxReadCursorState).depth,
-				)
+			? createCursorAt(data, data.start, data.pos, data.end, data.parent)
 			: createIsoBoxReadCursor(data, config)
 
 	for (const type of path) {
@@ -130,7 +123,7 @@ export function seekIsoBox(
 			cursor.pos,
 			cursor.end,
 			depth ? cursor.start : undefined,
-			depth + 1,
+			depth,
 		)
 		? cursor
 		: null

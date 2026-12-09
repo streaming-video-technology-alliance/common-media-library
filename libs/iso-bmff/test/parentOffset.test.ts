@@ -209,6 +209,37 @@ describe('IsoBoxReadCursor parent', function () {
 		assert.strictEqual(free.parent, 16)
 	})
 
+	it('should keep the value for an iterator that a reader uses after it returns', function () {
+		const data = new Uint8Array([...box('free'), ...box('moov', box('trak', box('free')))])
+		let inMoov: (number | undefined)[] = []
+		let saved: Iterable<readonly [string, IsoBoxReadCursor]> = []
+		let later: Iterable<readonly [string, IsoBoxReadCursor]> = []
+
+		readIsoBoxes(data, {
+			readers: {
+				moov: (cursor): MovieBox => {
+					const boxes = readChildBoxes(cursor)
+
+					inMoov = [...saved].map(([, child]) => child.parent)
+
+					return { type: 'moov', boxes }
+				},
+				trak: (cursor): TrackBox => {
+					saved = iterateChildBoxes(cursor)
+					later = iterateChildBoxes(cursor)
+
+					return { type: 'trak', boxes: [] }
+				},
+			},
+		})
+
+		assert.deepStrictEqual(inMoov, [16])
+		assert.deepStrictEqual(
+			[...later].map(([, child]) => child.parent),
+			[16],
+		)
+	})
+
 	it('should be set by seekIsoBox and seekIsoBoxes', function () {
 		const data = new Uint8Array([...box('free'), ...box('moov', box('trak', box('free')))])
 

@@ -26,7 +26,7 @@ export function createIsoBoxReadCursor<V extends IsoInt64 = number>(
 export function createIsoBoxReadCursor(
 	data: IsoBoxData,
 	config?: IsoBoxReadConfig,
-): IsoBoxReadCursor {
+): IsoBoxReadCursorState {
 	const view = ArrayBuffer.isView(data)
 		? new DataView(data.buffer, data.byteOffset, data.byteLength)
 		: new DataView(data)
@@ -45,5 +45,5 @@ export function createIsoBoxReadCursor(
 	// An object literal with 9 keys is slow on V8 5.3.
 	cursor.depth = 0
 
-	return cursor as IsoBoxReadCursor
+	return cursor
 }

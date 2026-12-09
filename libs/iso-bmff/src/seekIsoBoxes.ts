@@ -1,13 +1,13 @@
 import type { IsoBoxReadCursorState } from './cursor/IsoBoxReadCursorState.ts'
 import { checkTruncated } from './cursor/checkTruncated.ts'
 import { createCursorAt } from './cursor/createCursorAt.ts'
+import { readListBoxSize } from './cursor/readListBoxSize.ts'
 import { createIsoBoxReadCursor } from './createIsoBoxReadCursor.ts'
 import type { IsoBoxData } from './IsoBoxData.ts'
 import type { IsoBoxReadConfig } from './IsoBoxReadConfig.ts'
 import type { IsoBoxReadCursor } from './IsoBoxReadCursor.ts'
 import type { IsoBoxType } from './IsoBoxType.ts'
 import type { IsoInt64 } from './IsoInt64.ts'
-import { readIsoBoxSize } from './readIsoBoxSize.ts'
 import { fourCcToUint32 } from './utils/fourCcToUint32.ts'
 
 // Adds a cursor for each box at the path, from the list of boxes of one level
@@ -18,25 +18,25 @@ function collectIsoBoxes(
 	at: number,
 	end: number,
 	parent: number | undefined,
-	depth: number,
 	result: IsoBoxReadCursorState[],
 ): void {
 	const { view } = state
 	const code = codes[level]
+	const depth = (state.depth || 0) + level
 
-	for (let size; (size = readIsoBoxSize(view, at, end)); at += size) {
+	for (let size; (size = readListBoxSize(view, at, end, depth)); at += size) {
 		if (view.getUint32(at + 4) === code) {
 			const pos = at + (view.getUint32(at) === 1 ? 16 : 8)
 
 			if (level === codes.length - 1) {
-				result.push(createCursorAt(state, at, pos, at + size, parent, depth))
+				result.push(createCursorAt(state, at, pos, at + size, parent, depth + 1))
 			} else {
-				collectIsoBoxes(state, codes, level + 1, pos, at + size, at, depth + 1, result)
+				collectIsoBoxes(state, codes, level + 1, pos, at + size, at, result)
 			}
 		}
 	}
 
-	checkTruncated(state, at, end)
+	checkTruncated(state, at, end, depth)
 }
 
 /**
@@ -105,20 +105,17 @@ export function seekIsoBoxes(
 	}
 
 	if (codes.length) {
-		const depth = state.depth || 0
-
 		collectIsoBoxes(
 			state,
 			codes,
 			0,
 			state.pos,
 			state.end,
-			depth ? state.start : undefined,
-			depth + 1,
+			state.depth ? state.start : undefined,
 			result,
 		)
 	} else {
-		result.push(createCursorAt(state, state.start, state.pos, state.end, state.parent, state.depth))
+		result.push(createCursorAt(state, state.start, state.pos, state.end, state.parent))
 	}
 
 	return result
