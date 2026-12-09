@@ -1,12 +1,16 @@
 import {
 	assert,
+	createDefaultReaderConfig,
 	describe,
 	filterBoxes,
 	isIsoBoxType,
 	it,
 	readIsoBoxes,
 	readSubs,
+	writeSubs,
 } from '../util/box.ts'
+import { VERSION_2_LONG, VERSION_2_SHORT } from '../util/subsBoxes.ts'
+import { writeWith } from '../util/writeWith.ts'
 import { boxBytes } from '../util/wideBoxes.ts'
 
 describe('readSubs', function () {
@@ -61,5 +65,191 @@ describe('readSubs', function () {
 				],
 			},
 		])
+	})
+
+	it('should read each form of a sub-sample of a version 2 box', function () {
+		const [box] = readIsoBoxes(VERSION_2_SHORT, { readers: { subs: readSubs } })
+
+		assert.deepStrictEqual(box, {
+			type: 'subs',
+			version: 2,
+			flags: 0,
+			isSize16Bits: 1,
+			isShortRef: 1,
+			entries: [
+				{
+					sampleDelta: 1,
+					subsamples: [
+						{
+							subsampleSize: 6,
+							referenceIdx: 5,
+							discardable: undefined,
+							cspLengthMinus1: undefined,
+							subsamplePriority: undefined,
+							codecSpecificParameters: undefined,
+						},
+						{
+							subsampleSize: 7,
+							referenceIdx: undefined,
+							discardable: 1,
+							cspLengthMinus1: 0,
+							subsamplePriority: undefined,
+							codecSpecificParameters: undefined,
+						},
+						{
+							subsampleSize: 8,
+							referenceIdx: undefined,
+							discardable: 0,
+							cspLengthMinus1: 3,
+							subsamplePriority: 9,
+							codecSpecificParameters: 0x8000000a,
+						},
+					],
+				},
+			],
+		})
+	})
+
+	it('should read 32-bit sizes and a 15-bit reference index in a version 2 box', function () {
+		const [box] = readIsoBoxes(VERSION_2_LONG, { readers: { subs: readSubs } })
+
+		assert.ok(isIsoBoxType('subs', box))
+		assert.ok(box.version === 2)
+		assert.deepStrictEqual([box.isSize16Bits, box.isShortRef], [0, 0])
+		assert.deepStrictEqual(box.entries[0].subsamples, [
+			{
+				subsampleSize: 70000,
+				referenceIdx: 300,
+				discardable: undefined,
+				cspLengthMinus1: undefined,
+				subsamplePriority: undefined,
+				codecSpecificParameters: undefined,
+			},
+			{
+				subsampleSize: 70001,
+				referenceIdx: undefined,
+				discardable: 0,
+				cspLengthMinus1: 1,
+				subsamplePriority: undefined,
+				codecSpecificParameters: 0x1234,
+			},
+			{
+				subsampleSize: 70002,
+				referenceIdx: undefined,
+				discardable: 1,
+				cspLengthMinus1: 2,
+				subsamplePriority: 255,
+				codecSpecificParameters: undefined,
+			},
+		])
+	})
+
+	it('should read every key of a version 2 sub-sample in one order', function () {
+		const [box] = readIsoBoxes(VERSION_2_SHORT, { readers: { subs: readSubs } })
+
+		assert.ok(isIsoBoxType('subs', box))
+
+		for (const subsample of box.entries[0].subsamples) {
+			assert.deepStrictEqual(Object.keys(subsample), [
+				'subsampleSize',
+				'referenceIdx',
+				'discardable',
+				'cspLengthMinus1',
+				'subsamplePriority',
+				'codecSpecificParameters',
+			])
+		}
+	})
+
+	for (const [length, value] of [
+		[1, 0xab],
+		[2, 0xabcd],
+		[3, 0xabcdef],
+		[4, 0xabcdef01],
+	] as const) {
+		it(`should read codecSpecificParameters of ${length} bytes in a version 2 box`, function () {
+			const bytes = boxBytes(
+				'subs',
+				[2, 1],
+				[0, 3],
+				[1, 4],
+				[0xc0, 1],
+				[1, 4],
+				[1, 2],
+				[6, 2],
+				[0x10 | ((length - 1) << 2), 1],
+				[value, length],
+			)
+			const [box] = readIsoBoxes(bytes, { readers: { subs: readSubs } })
+
+			assert.ok(isIsoBoxType('subs', box))
+			assert.ok(box.version === 2)
+			assert.strictEqual(box.entries[0].subsamples[0].cspLengthMinus1, length - 1)
+			assert.strictEqual(box.entries[0].subsamples[0].codecSpecificParameters, value)
+		})
+	}
+
+	for (const source of [VERSION_2_SHORT, VERSION_2_LONG]) {
+		it(`should write the source bytes after a read of a version 2 box of ${source.length} bytes`, function () {
+			const [box] = readIsoBoxes(source, createDefaultReaderConfig())
+
+			assert.ok(isIsoBoxType('subs', box))
+			assert.deepStrictEqual(writeWith(writeSubs, box), source)
+		})
+	}
+
+	it('should not return the reserved bits of a version 2 box', function () {
+		// The 6 reserved bits after is_short_ref and the 2 reserved bits of the sub-sample are 1.
+		const bytes = boxBytes(
+			'subs',
+			[2, 1],
+			[0, 3],
+			[1, 4],
+			[0xff, 1],
+			[1, 4],
+			[1, 2],
+			[6, 2],
+			[0x43, 1],
+		)
+		const [box] = readIsoBoxes(bytes, { readers: { subs: readSubs } })
+
+		assert.ok(isIsoBoxType('subs', box))
+		assert.ok(box.version === 2)
+		assert.deepStrictEqual([box.isSize16Bits, box.isShortRef], [1, 1])
+		assert.deepStrictEqual(box.entries[0].subsamples[0], {
+			subsampleSize: 6,
+			referenceIdx: undefined,
+			discardable: 1,
+			cspLengthMinus1: 0,
+			subsamplePriority: undefined,
+			codecSpecificParameters: undefined,
+		})
+		assert.deepStrictEqual(
+			writeWith(writeSubs, box),
+			boxBytes('subs', [2, 1], [0, 3], [1, 4], [0xc0, 1], [1, 4], [1, 2], [6, 2], [0x40, 1]),
+		)
+	})
+
+	it('should read a version 2 box with no entry', function () {
+		const [box] = readIsoBoxes(boxBytes('subs', [2, 1], [5, 3], [0, 4], [0x80, 1]), {
+			readers: { subs: readSubs },
+		})
+
+		assert.deepStrictEqual(box, {
+			type: 'subs',
+			version: 2,
+			flags: 5,
+			isSize16Bits: 1,
+			isShortRef: 0,
+			entries: [],
+		})
+	})
+
+	it('should throw a RangeError for a version 2 box that ends inside a sub-sample', function () {
+		const bytes = VERSION_2_SHORT.slice(0, VERSION_2_SHORT.length - 1)
+
+		new DataView(bytes.buffer).setUint32(0, bytes.length)
+
+		assert.throws(() => readIsoBoxes(bytes, { readers: { subs: readSubs } }), RangeError)
 	})
 })

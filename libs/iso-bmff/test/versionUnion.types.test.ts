@@ -3,6 +3,7 @@ import {
 	assert,
 	createDefaultReaderConfig,
 	createDefaultWriterConfig,
+	createIsoBoxReadCursor,
 	describe,
 	isIsoBoxType,
 	it,
@@ -30,9 +31,9 @@ import {
 } from './util/box.ts'
 import { expectType, type Equal } from './util/expectType.ts'
 
-// The compile-time assertions of the RFC for a union on `version`. The type check of the repo is the test.
+// The compile-time assertions of the RFC for a union on `version`. The type check of the repository is the test.
 // Every `@ts-expect-error` line must fail to compile, and every other line must compile.
-// The tests also run, so each assertion on a type has an assertion on the value next to it.
+// The tests also run and assert the values of the same fields.
 
 const SUBS: SubSampleInformationBox = {
 	type: 'subs',
@@ -43,6 +44,30 @@ const SUBS: SubSampleInformationBox = {
 			sampleDelta: 1,
 			subsamples: [
 				{ subsampleSize: 70000, subsamplePriority: 3, discardable: 1, codecSpecificParameters: 5 },
+			],
+		},
+	],
+}
+
+const SUBS_2: SubSampleInformationBox = {
+	type: 'subs',
+	version: 2,
+	flags: 0,
+	isSize16Bits: 1,
+	isShortRef: 1,
+	entries: [
+		{
+			sampleDelta: 1,
+			subsamples: [
+				{ subsampleSize: 6, referenceIdx: 2 },
+				{ subsampleSize: 7, discardable: 1, cspLengthMinus1: 0 },
+				{
+					subsampleSize: 8,
+					discardable: 0,
+					cspLengthMinus1: 3,
+					subsamplePriority: 9,
+					codecSpecificParameters: 10,
+				},
 			],
 		},
 	],
@@ -63,88 +88,96 @@ const EMSG_0: EventMessageBox = { ...EMSG_FIELDS, version: 0, presentationTimeDe
 const EMSG_1: EventMessageBox = { ...EMSG_FIELDS, version: 1, presentationTime: 5 }
 
 describe('SubSampleInformationBox', function () {
-	it('should narrow a box of a list to the fields of versions 0 and 1 with a test of version', function () {
-		const bytes = writeIsoBoxes([SUBS], createDefaultWriterConfig())
-		const [box] = readIsoBoxes(bytes, createDefaultReaderConfig())
+	it('should narrow a box of a list to the fields of its version with a test of version', function () {
+		const bytes = writeIsoBoxes([SUBS, SUBS_2], createDefaultWriterConfig())
+		const priorities: (number | undefined)[] = []
+		const sizes: number[] = []
 
-		assert.ok(isIsoBoxType('subs', box))
-		expectType<Equal<typeof box, SubSampleInformationBox>>(true)
-		expectType<Equal<typeof box.version, 0 | 1 | 2>>(true)
+		for (const box of readIsoBoxes(bytes, createDefaultReaderConfig())) {
+			assert.ok(isIsoBoxType('subs', box))
+			expectType<Equal<typeof box, SubSampleInformationBox>>(true)
+			expectType<Equal<typeof box.version, 0 | 1 | 2>>(true)
 
-		const entry = box.entries[0]
-		const subsample = entry.subsamples[0]
+			const entry = box.entries[0]
+			const subsample = entry.subsamples[0]
 
-		expectType<Equal<typeof entry.sampleDelta, number>>(true)
-		expectType<Equal<typeof subsample.subsampleSize, number>>(true)
-		expectType<Equal<typeof subsample.subsamplePriority, number | undefined>>(true)
-		expectType<Equal<typeof subsample.discardable, number | undefined>>(true)
-		expectType<Equal<typeof subsample.codecSpecificParameters, number | undefined>>(true)
-		assert.strictEqual(entry.sampleDelta, 1)
-		assert.strictEqual(subsample.subsampleSize, 70000)
+			expectType<Equal<typeof entry.sampleDelta, number>>(true)
+			expectType<Equal<typeof subsample.subsampleSize, number>>(true)
+			expectType<Equal<typeof subsample.subsamplePriority, number | undefined>>(true)
+			expectType<Equal<typeof subsample.discardable, number | undefined>>(true)
+			expectType<Equal<typeof subsample.codecSpecificParameters, number | undefined>>(true)
+			assert.strictEqual(entry.sampleDelta, 1)
+			sizes.push(subsample.subsampleSize)
 
-		if (box.version !== 2) {
-			const narrowed = box.entries[0].subsamples[0]
+			if (box.version !== 2) {
+				const narrowed = box.entries[0].subsamples[0]
 
-			expectType<Equal<typeof box.version, 0 | 1>>(true)
-			expectType<Equal<typeof box.entries, SubSampleInformationEntry[]>>(true)
-			expectType<Equal<typeof narrowed, SubSampleInformationSubsample>>(true)
-			expectType<Equal<typeof narrowed.subsamplePriority, number>>(true)
-			expectType<Equal<typeof narrowed.discardable, number>>(true)
-			expectType<Equal<typeof narrowed.codecSpecificParameters, number>>(true)
-			assert.deepStrictEqual(
-				[narrowed.subsamplePriority, narrowed.discardable, narrowed.codecSpecificParameters],
-				[3, 1, 5],
-			)
-		} else {
-			expectType<Equal<typeof box.isSize16Bits, number>>(true)
-			expectType<Equal<typeof box.isShortRef, number>>(true)
-			expectType<
-				Equal<typeof box.entries, SubSampleInformationEntry<SubSampleInformationSubsampleV2>[]>
-			>(true)
+				expectType<Equal<typeof box.version, 0 | 1>>(true)
+				expectType<Equal<typeof box.entries, SubSampleInformationEntry[]>>(true)
+				expectType<Equal<typeof narrowed, SubSampleInformationSubsample>>(true)
+				expectType<Equal<typeof narrowed.subsamplePriority, number>>(true)
+				expectType<Equal<typeof narrowed.discardable, number>>(true)
+				expectType<Equal<typeof narrowed.codecSpecificParameters, number>>(true)
+				assert.deepStrictEqual(
+					[narrowed.subsamplePriority, narrowed.discardable, narrowed.codecSpecificParameters],
+					[3, 1, 5],
+				)
+			} else {
+				expectType<Equal<typeof box.isSize16Bits, number>>(true)
+				expectType<Equal<typeof box.isShortRef, number>>(true)
+				expectType<
+					Equal<typeof box.entries, SubSampleInformationEntry<SubSampleInformationSubsampleV2>[]>
+				>(true)
+				assert.deepStrictEqual([box.isSize16Bits, box.isShortRef], [1, 1])
+				priorities.push(...box.entries[0].subsamples.map(item => item.subsamplePriority))
+			}
 		}
 
-		assert.strictEqual(box.version, 1)
+		assert.deepStrictEqual(sizes, [70000, 6])
+		assert.deepStrictEqual(priorities, [undefined, undefined, 9])
 	})
 
-	it('should give readSubs the result type of versions 0 and 1', function () {
+	it('should give readSubs the result type of every version', function () {
 		type Result = ReturnType<typeof readSubs>
 
-		expectType<Equal<Result, Extract<SubSampleInformationBox, { version: 0 | 1 }> | undefined>>(
-			true,
-		)
-		expectType<Equal<NonNullable<Result>['version'], 0 | 1>>(true)
-		expectType<Equal<NonNullable<Result>['entries'], SubSampleInformationEntry[]>>(true)
+		expectType<Equal<Result, SubSampleInformationBox | undefined>>(true)
+		expectType<Equal<NonNullable<Result>['version'], 0 | 1 | 2>>(true)
 
-		const [box] = readIsoBoxes(writeWith(writeSubs, SUBS), { readers: { subs: readSubs } })
+		const versions: number[] = []
 
-		assert.ok(isIsoBoxType('subs', box))
-		assert.strictEqual(box.version, 1)
+		for (const source of [SUBS, SUBS_2]) {
+			const cursor = createIsoBoxReadCursor(writeWith(writeSubs, source))
+
+			cursor.pos = 8
+
+			const box = readSubs(cursor)
+			const subsample = box?.entries[0].subsamples[0]
+
+			// A direct call needs the test of `version` before a field of versions 0 and 1.
+			expectType<
+				Equal<
+					typeof subsample,
+					SubSampleInformationSubsample | SubSampleInformationSubsampleV2 | undefined
+				>
+			>(true)
+			expectType<Equal<NonNullable<typeof subsample>['discardable'], number | undefined>>(true)
+			assert.ok(box && subsample)
+			assert.strictEqual(subsample.subsampleSize, source === SUBS ? 70000 : 6)
+			versions.push(box.version)
+
+			if (box.version !== 2) {
+				expectType<
+					Equal<(typeof box.entries)[number]['subsamples'][number]['discardable'], number>
+				>(true)
+				assert.strictEqual(box.entries[0].subsamples[0].discardable, 1)
+			}
+		}
+
+		assert.deepStrictEqual(versions, [1, 2])
 	})
 
 	it('should give a sub-sample of version 2 one of two forms', function () {
-		const box: SubSampleInformationBox = {
-			type: 'subs',
-			version: 2,
-			flags: 0,
-			isSize16Bits: 1,
-			isShortRef: 1,
-			entries: [
-				{
-					sampleDelta: 1,
-					subsamples: [
-						{ subsampleSize: 6, referenceIdx: 2 },
-						{ subsampleSize: 7, discardable: 1, cspLengthMinus1: 0 },
-						{
-							subsampleSize: 8,
-							discardable: 0,
-							cspLengthMinus1: 3,
-							subsamplePriority: 9,
-							codecSpecificParameters: 10,
-						},
-					],
-				},
-			],
-		}
+		const box = SUBS_2
 
 		assert.ok(box.version === 2)
 
@@ -182,10 +215,11 @@ describe('SubSampleInformationBox', function () {
 			subsampleSize: 6,
 			subsamplePriority: 0,
 			discardable: 0,
+			cspLengthMinus1: 3,
 			codecSpecificParameters: 0,
 		}
 		const boxes: SubSampleInformationBox[] = [
-			// @ts-expect-error A box object of version 1 has no `isShortRef` field.
+			// @ts-expect-error A box object of version 1 has no `isSize16Bits` field.
 			{ type: 'subs', version: 1, flags: 0, isSize16Bits: 1, isShortRef: 1, entries: [] },
 			// @ts-expect-error A box object of version 2 needs `isSize16Bits` and `isShortRef`.
 			{ type: 'subs', version: 2, flags: 0, entries: [] },
@@ -212,8 +246,8 @@ describe('SubSampleInformationBox', function () {
 		assert.strictEqual(boxes.length, 5)
 	})
 
-	it('should reject a box object in a variable with no type at the write call', function () {
-		const untyped = { type: 'subs', version: 1, flags: 0, entries: [] }
+	it('should reject a box object in a variable with a literal type and a number version at the write call', function () {
+		const untyped = { type: 'subs' as const, version: 1, flags: 0, entries: [] }
 		const checked = {
 			type: 'subs',
 			version: 1,
@@ -222,10 +256,43 @@ describe('SubSampleInformationBox', function () {
 		} satisfies SubSampleInformationBox
 
 		assert.deepStrictEqual(
-			// @ts-expect-error The `version` of the variable is a `number`, and the `type` is a `string`.
+			// @ts-expect-error The `version` of the variable is a `number`.
 			writeWith(writeSubs, untyped),
 			writeWith(writeSubs, checked),
 		)
+	})
+
+	it('should reject a custom reader that returns the result of readUint8 as version', function () {
+		function readWithGreater(cursor: IsoBoxReadCursor): SubSampleInformationBox | undefined {
+			const version = readUint8(cursor)
+
+			if (version > 1) {
+				return
+			}
+
+			// @ts-expect-error A test with `>` does not narrow a `number` to 0 or 1.
+			return { type: 'subs', version, flags: readUint24(cursor), entries: [] }
+		}
+
+		function readWithNotEqual(cursor: IsoBoxReadCursor): SubSampleInformationBox | undefined {
+			const version = readUint8(cursor)
+
+			if (version !== 0 && version !== 1) {
+				return
+			}
+
+			return { type: 'subs', version, flags: readUint24(cursor), entries: [] }
+		}
+
+		const bytes = writeIsoBoxes([SUBS, SUBS_2], createDefaultWriterConfig())
+
+		for (const reader of [readWithGreater, readWithNotEqual]) {
+			const boxes = readIsoBoxes(bytes, { readers: { subs: reader } })
+
+			assert.ok(isIsoBoxType('subs', boxes[0]))
+			assert.strictEqual(boxes[0].version, 1)
+			assert.strictEqual(isIsoBoxType('subs', boxes[1]), false)
+		}
 	})
 
 	it('should keep FullBox, SubSampleInformationEntry, and every other box type with no type argument', function () {
@@ -317,8 +384,8 @@ describe('EventMessageBox', function () {
 		assert.strictEqual(boxes.length, 4)
 	})
 
-	it('should reject a box object in a variable with no type at the write call', function () {
-		const untyped = { ...EMSG_FIELDS, type: 'emsg', version: 1, presentationTime: 5 }
+	it('should reject a box object in a variable with a literal type and a number version at the write call', function () {
+		const untyped = { ...EMSG_FIELDS, version: 1, presentationTime: 5 }
 		const checked = { ...EMSG_FIELDS, version: 1, presentationTime: 5 } satisfies EventMessageBox
 
 		assert.deepStrictEqual(

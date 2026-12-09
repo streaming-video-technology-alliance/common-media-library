@@ -905,9 +905,7 @@ export function readStyp(cursor: IsoBoxReadCursor<IsoInt64>): SegmentTypeBox;
 export function readStz2(cursor: IsoBoxReadCursor<IsoInt64>): CompactSampleSizeBox | undefined;
 
 // @public
-export function readSubs(cursor: IsoBoxReadCursor<IsoInt64>): Extract<SubSampleInformationBox, {
-    version: 0 | 1;
-}> | undefined;
+export function readSubs(cursor: IsoBoxReadCursor<IsoInt64>): SubSampleInformationBox | undefined;
 
 // @public
 export function readTemplate16(cursor: IsoBoxReadCursor<IsoInt64>): number;

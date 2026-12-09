@@ -2,7 +2,6 @@ import { writeWith } from '../util/writeWith.ts'
 import {
 	assert,
 	createDefaultWriterConfig,
-	createIsoBoxWriteCursor,
 	describe,
 	it,
 	writeIsoBoxes,
@@ -10,6 +9,7 @@ import {
 	type SubSampleInformationBox,
 	type SubSampleInformationSubsampleV2,
 } from '../util/box.ts'
+import { VERSION_2_LONG, VERSION_2_SHORT } from '../util/subsBoxes.ts'
 import { boxBytes } from '../util/wideBoxes.ts'
 
 describe('writeSubs', function () {
@@ -91,52 +91,202 @@ describe('writeSubs', function () {
 		})
 	})
 
-	const NO_LAYOUT = { name: 'RangeError', message: 'writeSubs: no layout for version 2' }
-
-	function version2(subsamples: SubSampleInformationSubsampleV2[]): SubSampleInformationBox {
+	function version2(
+		subsamples: SubSampleInformationSubsampleV2[],
+		isSize16Bits = 1,
+		isShortRef = 1,
+	): SubSampleInformationBox {
 		return {
 			type: 'subs',
 			version: 2,
 			flags: 0,
-			isSize16Bits: 1,
-			isShortRef: 1,
-			entries: subsamples.length ? [{ sampleDelta: 1, subsamples }] : [],
+			isSize16Bits,
+			isShortRef,
+			entries: [{ sampleDelta: 1, subsamples }],
 		}
 	}
 
-	for (const [name, subsamples] of [
-		['a sub-sample with referenceIdx', [{ subsampleSize: 6, referenceIdx: 1 }]],
-		[
-			'a sub-sample with discardable and cspLengthMinus1',
-			[{ subsampleSize: 6, discardable: 1, cspLengthMinus1: 0 }],
-		],
-		[
-			'a sub-sample with every optional field',
-			[
+	it('should write each form of a sub-sample of a version 2 box', function () {
+		const bytes = writeWith(
+			writeSubs,
+			version2([
+				{ subsampleSize: 6, referenceIdx: 5 },
+				{ subsampleSize: 7, discardable: 1, cspLengthMinus1: 0 },
 				{
-					subsampleSize: 6,
-					discardable: 1,
+					subsampleSize: 8,
+					discardable: 0,
 					cspLengthMinus1: 3,
-					subsamplePriority: 2,
-					codecSpecificParameters: 3,
+					subsamplePriority: 9,
+					codecSpecificParameters: 0x8000000a,
 				},
-			],
-		],
-		['no sub-sample', []],
-	] satisfies [string, SubSampleInformationSubsampleV2[]][]) {
-		it(`should throw a RangeError for a version 2 box object with ${name}`, function () {
-			assert.throws(() => writeWith(writeSubs, version2(subsamples)), NO_LAYOUT)
+			]),
+		)
+
+		assert.deepStrictEqual(bytes, VERSION_2_SHORT)
+	})
+
+	it('should write 32-bit sizes and a 15-bit reference index in a version 2 box', function () {
+		const bytes = writeWith(
+			writeSubs,
+			version2(
+				[
+					{ subsampleSize: 70000, referenceIdx: 300 },
+					{
+						subsampleSize: 70001,
+						discardable: 0,
+						cspLengthMinus1: 1,
+						codecSpecificParameters: 0x1234,
+					},
+					{ subsampleSize: 70002, discardable: 1, cspLengthMinus1: 2, subsamplePriority: 255 },
+				],
+				0,
+				0,
+			),
+		)
+
+		assert.deepStrictEqual(bytes, VERSION_2_LONG)
+	})
+
+	for (const [length, value] of [
+		[1, 0xab],
+		[2, 0xabcd],
+		[3, 0xabcdef],
+		[4, 0xabcdef01],
+	] as const) {
+		it(`should write codecSpecificParameters in ${length} bytes for cspLengthMinus1 ${length - 1}`, function () {
+			const bytes = writeWith(
+				writeSubs,
+				version2([
+					{
+						subsampleSize: 6,
+						discardable: 0,
+						cspLengthMinus1: length - 1,
+						codecSpecificParameters: value,
+					},
+				]),
+			)
+
+			assert.deepStrictEqual(
+				bytes,
+				boxBytes(
+					'subs',
+					[2, 1],
+					[0, 3],
+					[1, 4],
+					[0xc0, 1],
+					[1, 4],
+					[1, 2],
+					[6, 2],
+					[0x10 | ((length - 1) << 2), 1],
+					[value, length],
+				),
+			)
 		})
 	}
 
-	it('should write no byte before the RangeError for a version 2 box object', function () {
-		const cursor = createIsoBoxWriteCursor()
+	it('should write a version 2 box with no entry', function () {
+		const bytes = writeWith(writeSubs, {
+			type: 'subs',
+			version: 2,
+			flags: 0,
+			isSize16Bits: 0,
+			isShortRef: 0,
+			entries: [],
+		})
 
-		assert.throws(() => writeSubs(cursor, version2([])), NO_LAYOUT)
-		assert.strictEqual(cursor.pos, 0)
+		assert.deepStrictEqual(bytes, boxBytes('subs', [2, 1], [0, 3], [0, 4], [0, 1]))
 	})
 
-	it('should throw the RangeError for a version 2 box object in writeIsoBoxes', function () {
-		assert.throws(() => writeIsoBoxes([version2([])], createDefaultWriterConfig()), NO_LAYOUT)
+	it('should write a version 2 box with writeIsoBoxes and the default writer configuration', function () {
+		const box = version2([{ subsampleSize: 6, referenceIdx: 5 }])
+
+		assert.deepStrictEqual(
+			writeIsoBoxes([box], createDefaultWriterConfig()),
+			writeWith(writeSubs, box),
+		)
+	})
+
+	for (const [name, box, message] of [
+		[
+			'isSize16Bits above 1',
+			version2([], 2),
+			'isSize16Bits must be an integer from 0 to 1, received 2',
+		],
+		[
+			'isShortRef above 1',
+			version2([], 1, 2),
+			'isShortRef must be an integer from 0 to 1, received 2',
+		],
+		[
+			'a 7-bit referenceIdx above 127',
+			version2([{ subsampleSize: 6, referenceIdx: 128 }]),
+			'referenceIdx must be an integer from 0 to 127, received 128',
+		],
+		[
+			'a 15-bit referenceIdx above 32767',
+			version2([{ subsampleSize: 6, referenceIdx: 32768 }], 1, 0),
+			'referenceIdx must be an integer from 0 to 32767, received 32768',
+		],
+		[
+			'discardable above 1',
+			version2([{ subsampleSize: 6, discardable: 2, cspLengthMinus1: 0 }]),
+			'discardable must be an integer from 0 to 1, received 2',
+		],
+		[
+			'cspLengthMinus1 above 3',
+			version2([{ subsampleSize: 6, discardable: 0, cspLengthMinus1: 4 }]),
+			'cspLengthMinus1 must be an integer from 0 to 3, received 4',
+		],
+		[
+			'codecSpecificParameters above the bytes of cspLengthMinus1',
+			version2([
+				{ subsampleSize: 6, discardable: 0, cspLengthMinus1: 1, codecSpecificParameters: 65536 },
+			]),
+			'codecSpecificParameters must be an integer from 0 to 65535, received 65536',
+		],
+	] as const) {
+		it(`should throw a RangeError for a version 2 box object with ${name}`, function () {
+			assert.throws(() => writeWith(writeSubs, box), { name: 'RangeError', message })
+		})
+	}
+
+	it('should throw a RangeError for a 16-bit subsampleSize above 65535 in a version 2 box object', function () {
+		assert.throws(
+			() => writeWith(writeSubs, version2([{ subsampleSize: 65536, referenceIdx: 1 }])),
+			(error: unknown) => error instanceof RangeError && error.message.endsWith('received 65536'),
+		)
+	})
+
+	it('should throw a RangeError for a version 2 sub-sample with no referenceIdx and no discardable', function () {
+		assert.throws(
+			// @ts-expect-error A sub-sample of version 2 needs `referenceIdx`, or `discardable` and `cspLengthMinus1`.
+			() => writeWith(writeSubs, version2([{ subsampleSize: 6 }])),
+			{
+				name: 'RangeError',
+				message: 'cspLengthMinus1 must be an integer from 0 to 3, received undefined',
+			},
+		)
+	})
+
+	it('should write the layout of version 0 for a box object of version 3', function () {
+		const bytes = writeWith(writeSubs, {
+			type: 'subs',
+			// @ts-expect-error The syntax of the box has no version 3.
+			version: 3,
+			flags: 0,
+			entries: [
+				{
+					sampleDelta: 1,
+					subsamples: [
+						{ subsampleSize: 6, subsamplePriority: 2, discardable: 1, codecSpecificParameters: 3 },
+					],
+				},
+			],
+		})
+
+		assert.deepStrictEqual(
+			bytes,
+			boxBytes('subs', [3, 1], [0, 3], [1, 4], [1, 4], [1, 2], [6, 2], [2, 1], [1, 1], [3, 4]),
+		)
 	})
 })
