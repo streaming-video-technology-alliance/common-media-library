@@ -1,5 +1,5 @@
 ---
-status: draft
+status: accepted
 ---
 
 # RFC: The names of ISO/IEC 14496-12:2026
@@ -205,4 +205,6 @@ The maintainer decided each question on 2026-12-07.
 
 ## Final Decision
 
-Pending.
+Accepted on 2026-12-09. The maintainer decided the three [unresolved questions](#unresolved-questions) on 2026-12-07.
+
+The 2026 edition is the current edition. With its names, an adopter finds each name of the package in the current text. A major version is the release for a rename, so the change is part of version 3.0.0.
