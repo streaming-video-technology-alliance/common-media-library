@@ -23,6 +23,17 @@ describe('writeTrun', function () {
 		})
 	}
 
+	it('should write a signed composition time offset for a box object of version 2', function () {
+		const writer = writeWith(writeTrun, {
+			type: 'trun',
+			version: 2,
+			flags: 0x800,
+			samples: [{ sampleCompositionTimeOffset: -2 }],
+		})
+
+		assert.deepStrictEqual(new Uint8Array(writer.buffer), trunBox(2))
+	})
+
 	it('should write a negative data offset and composition time offset as signed fields', function () {
 		const writer = writeWith(writeTrun, {
 			type: 'trun',

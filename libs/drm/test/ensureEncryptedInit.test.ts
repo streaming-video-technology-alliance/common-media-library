@@ -129,6 +129,19 @@ describe('ensureEncryptedInit', () => {
 		)
 	})
 
+	it('should return the input for an stsd box of version 2', () => {
+		const source = original.slice()
+		// The bytes of the box type 'stsd'. The version is the next byte.
+		const type = source.findIndex(
+			(byte, i) =>
+				byte === 0x73 && source[i + 1] === 0x74 && source[i + 2] === 0x73 && source[i + 3] === 0x64,
+		)
+
+		source[type + 4] = 2
+
+		equal(ensureEncryptedInit(source), source)
+	})
+
 	it('should add an encv entry for a video sample entry', () => {
 		// An init segment with one hvc1 sample entry.
 		const video = new Uint8Array(
