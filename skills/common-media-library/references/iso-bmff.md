@@ -440,6 +440,8 @@ Two box types have the class name of the 2026 edition. The package has no alias 
 
 `readStrk`, `writeStrk`, `readStrd`, and `writeStrd` keep their names. Their parameter types and return types use the new type names.
 
+`SubTrackBox` is also the version 1 name of the `strk` type. The guide [Migrating to version 2](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/migrating-to-v2.md) renames `SubTrackBox` to `SubTrack`. For a migration from version 1 to version 3.0.0, skip that rename.
+
 ## The `meco` box
 
 The 2026 edition no longer defines the `meco` box. Version 3.0.0 removes each part of the package for that box.
@@ -450,6 +452,8 @@ The 2026 edition no longer defines the `meco` box. Version 3.0.0 removes each pa
 | `AdditionalMetadataContainerBox` | A box type of your program in `IsoCustomBoxMap` |
 | The `meco` key of `IsoBoxMap` and `IsoBoxContainerMap` | No key. `IsoBoxMap` has the key again after a declaration in `IsoCustomBoxMap`. |
 | The `meco` item of `CONTAINERS` | No item |
+
+With no declaration of `meco` in `IsoCustomBoxMap`, the compiler reports the call `isIsoBoxType("meco", box)`. The compiler also reports a `meco` key in a `readers` map or a `writers` map.
 
 With no reader for `meco` in the configuration, a `meco` box is a raw box:
 

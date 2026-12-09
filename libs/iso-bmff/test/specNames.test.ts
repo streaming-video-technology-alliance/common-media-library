@@ -12,6 +12,7 @@ import {
 	it,
 	readChildBoxes,
 	readElst,
+	readInt64AsBigInt,
 	readIsoBoxes,
 	readMfhd,
 	readMfro,
@@ -81,7 +82,7 @@ const MECO = boxBytes('meco', MFHD)
 // An elst box of version 0 with one entry.
 const ELST = boxBytes('elst', [0, 4], [1, 4], [1000, 4], [1024, 4], [1, 2], [0, 2])
 
-// A tfra box of version 0 with one entry. Each number of the entry has 1 byte.
+// A tfra box of version 0 with one entry. `trafNumber`, `trunNumber`, and `sampleDelta` have 1 byte each.
 const TFRA = boxBytes(
 	'tfra',
 	[0, 4],
@@ -95,7 +96,7 @@ const TFRA = boxBytes(
 	[3, 1],
 )
 
-// An mfro box with the size 105.
+// An mfro box with the `parentSize` 105.
 const MFRO = boxBytes('mfro', [0, 4], [105, 4])
 
 describe('names of ISO/IEC 14496-12:2026', function () {
@@ -149,7 +150,7 @@ describe('names of ISO/IEC 14496-12:2026', function () {
 					],
 				} as unknown as EditListBox
 
-				assert.throws(() => writeWith(writeElst, box), RangeError)
+				assert.throws(() => writeWith(writeElst, box), /^RangeError: .* received undefined$/)
 			})
 		}
 	})
@@ -208,7 +209,7 @@ describe('names of ISO/IEC 14496-12:2026', function () {
 				entries: [{ time: 0, moofOffset: 0, trafNumber: 1, trunNumber: 1, sampleNumber: 1 }],
 			} as unknown as TrackFragmentRandomAccessBox
 
-			assert.throws(() => writeWith(writeTfra, box), RangeError)
+			assert.throws(() => writeWith(writeTfra, box), /^RangeError: .* received undefined$/)
 		})
 	})
 
@@ -254,7 +255,7 @@ describe('names of ISO/IEC 14496-12:2026', function () {
 				mfraSize: 105,
 			} as unknown as MovieFragmentRandomAccessOffsetBox
 
-			assert.throws(() => writeWith(writeMfro, box), RangeError)
+			assert.throws(() => writeWith(writeMfro, box), /^RangeError: .* received undefined$/)
 		})
 	})
 
@@ -295,7 +296,11 @@ describe('names of ISO/IEC 14496-12:2026', function () {
 	})
 
 	describe('meco', function () {
-		it('should have no meco reader, writer, or key', function () {
+		it('should have no meco reader, writer, type, or key', function () {
+			// @ts-expect-error The package has no type for the `meco` box.
+			type Meco = isoBmff.AdditionalMetadataContainerBox
+
+			expectType<Equal<Meco, Meco>>(true)
 			expectType<Equal<'meco' extends keyof IsoBoxMap ? true : false, false>>(true)
 			expectType<Equal<'meco' extends keyof IsoBoxReaderMap ? true : false, false>>(true)
 			expectType<Equal<'meco' extends keyof IsoBoxWriterMap ? true : false, false>>(true)
@@ -304,6 +309,19 @@ describe('names of ISO/IEC 14496-12:2026', function () {
 			assert.strictEqual('readMeco' in isoBmff, false)
 			assert.strictEqual('writeMeco' in isoBmff, false)
 			assert.strictEqual(CONTAINERS.includes('meco'), false)
+		})
+
+		it('should report a meco key with no declaration in IsoCustomBoxMap', function () {
+			// @ts-expect-error `IsoBoxReaderMap` has no `meco` key.
+			const readers: IsoBoxReaderMap = { meco: readMeco }
+			// @ts-expect-error `IsoBoxWriterMap` has no `meco` key.
+			const writers: IsoBoxWriterMap = { meco: writeMeco }
+
+			const boxes = readIsoBoxes(MECO, { readers })
+
+			// @ts-expect-error `IsoBoxMap` has no `meco` key.
+			assert.strictEqual(isIsoBoxType('meco', boxes[0]), true)
+			assert.deepStrictEqual(writeIsoBoxes(boxes, { writers }), MECO)
 		})
 
 		it('should read a meco box as a raw box', function () {
@@ -367,10 +385,42 @@ describe('names of ISO/IEC 14496-12:2026', function () {
 			assert.deepStrictEqual(writeIsoBoxes(boxes, { writers: MECO_WRITERS }), MECO)
 		})
 
+		it('should read and write the child boxes with readInt64AsBigInt', function () {
+			// A meco box with one tfdt box of version 1.
+			const source = boxBytes('meco', boxBytes('tfdt', [0x01000000, 4], [0, 4], [1, 4]))
+			const readBigMeco = (cursor: IsoBoxReadCursor<bigint>) => ({
+				type: 'meco',
+				boxes: readChildBoxes(cursor),
+			})
+			const readConfig = createDefaultReaderConfig({ int64: readInt64AsBigInt })
+			const writeConfig = createDefaultWriterConfig()
+
+			const boxes = readIsoBoxes(source, {
+				...readConfig,
+				readers: { ...readConfig.readers, meco: readBigMeco } as IsoBoxReaderMap<bigint>,
+			})
+
+			expectType<Equal<typeof boxes, ParsedIsoBox<bigint>[]>>(true)
+			assert.deepStrictEqual(boxes, [
+				{
+					type: 'meco',
+					boxes: [{ type: 'tfdt', version: 1, flags: 0, baseMediaDecodeTime: BigInt(1) }],
+				},
+			])
+			assert.deepStrictEqual(
+				writeIsoBoxes(boxes, {
+					...writeConfig,
+					writers: { ...writeConfig.writers, meco: writeMeco } as IsoBoxWriterMap,
+				}),
+				source,
+			)
+		})
+
 		it('should throw for the result of a custom reader with no writer', function () {
 			const boxes = readIsoBoxes(MECO, { readers: MECO_READERS })
 
 			assert.throws(() => writeIsoBoxes(boxes, createDefaultWriterConfig()), {
+				name: 'Error',
 				message: 'No writer found for box type: meco',
 			})
 		})
