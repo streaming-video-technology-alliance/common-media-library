@@ -550,6 +550,8 @@ while (size) {
 
 The function returns 0 at the end of the data and for a truncated box. By default, the header of a `uuid` box includes the 16 bytes of `usertype`, as in `readIsoBoxes`. A `uuid` box with a size below that header is truncated. To get the size of that box, pass `true` as the fourth argument.
 
+For a box with a `size` of 0, the function returns the bytes from the box to the third argument. The function does not know the depth of a list, so your code selects that end. The functions with a read cursor treat a `size` of 0 in a child list as a truncated box. See [Incomplete boxes](#incomplete-boxes).
+
 ## Reading some boxes of a list
 
 `iterateChildBoxes` yields the type and a read cursor for each box from the position of a cursor to its end. The function reads no field of a box and does not move the input cursor. Each cursor of the result is a new object, with `start` at the box header, `pos` after the header, and `end` after the box. Use the function to read some boxes of a list, or to read the position of a box with its content. The function also reaches a box that `seekIsoBox` does not find, such as the second `traf` box of a `moof` box:
@@ -677,6 +679,7 @@ console.log(findIsoBox(boxes, (box) => isIsoBoxType("abcd", box))?.brand);
 The cursor follows these rules:
 
 - `cursor.start` is the first byte of the box header, and `cursor.end` is the first byte after the box. The cursor of a reader starts at the first byte after the header. For a `uuid` box, the cursor starts at the first byte of `usertype`. [Reading `uuid` boxes](#reading-uuid-boxes) shows the reader of that box.
+- `cursor.parent` is the first byte of the header of the parent box. The value is `undefined` for a box with no parent box. [Reading a field of the parent box](#reading-a-field-of-the-parent-box) shows a reader that uses the field.
 - A read past `cursor.end` throws a `RangeError`, so a reader cannot read the bytes of the next box. A reader can stop before the end of its box.
 - A length is an integer of 0 or more. Another length throws a `RangeError`.
 - The bytes that remain are `cursor.end - cursor.pos`. To skip bytes, add to `cursor.pos`.
@@ -692,6 +695,83 @@ An error of a reader reaches the caller of `readIsoBoxes`. See [Incomplete boxes
 `readIsoBoxes` finds a reader by the exact type and by the trimmed type. A reader under the key `url` reads the `"url "` box. The box type has a trailing space.
 
 `IsoBoxMap` names the sample entry types of these codecs: `ac-3`, `ac-4`, `av01`, `dav1`, `dva1`, `dvav`, `dvh1`, `dvhe`, `ec-3`, `fLaC`, `Opus`, and `vp09`. The default configuration reads these types with `readAudioSampleEntry` and `readVisualSampleEntry`. In a `readers` map of your own, add the function under the key of the sample entry type, such as `{ "ec-3": readAudioSampleEntry }`.
+
+### Reading a field of the parent box
+
+The layout of some boxes depends on a field of their parent box. `cursor.parent` is the position of the parent box in `cursor.view`, so a reader can read that field. The value is the first byte of the box header. A header has 8 bytes, or 16 bytes if its `size` field is 1.
+
+A sound description of a QuickTime file is one such box. With an `entry_version` of 1 or 2, the box has 16 or 36 more bytes before its child boxes. ISO/IEC 14496-12:2015 allows an `entry_version` of 1 only in an `stsd` box of version 1. So the reader returns the bytes in `quickTime` only if the `stsd` box has version 0.
+
+The 2026 edition states in clause 8.5.2.3 that the version of an `stsd` box is 0. A writer that follows that clause writes an `AudioSampleEntryV1` in an `stsd` box of version 0. For that entry, the reader returns the first 16 bytes of the child boxes in `quickTime`.
+
+`readAudioSampleEntry` reads the child boxes of such an entry at the wrong position. A custom reader returns the correct child boxes:
+
+```typescript
+import {
+	readBytes,
+	readChildBoxes,
+	readIsoBoxes,
+	readStsd,
+	readTemplate32,
+	readUint16,
+	type AudioSampleEntry,
+	type IsoBoxReadCursor,
+} from "@svta/cml-iso-bmff";
+
+type SoundDescription = AudioSampleEntry<"mp4a"> & { quickTime?: Uint8Array };
+
+function readSoundDescription(cursor: IsoBoxReadCursor): SoundDescription {
+	const { view, parent } = cursor;
+	// With no parent box, the reader uses the layout of ISO/IEC 14496-12.
+	let stsdVersion = 1;
+
+	if (parent !== undefined) {
+		// The version of a full box is the first byte after its header.
+		stsdVersion = view.getUint8(parent + (view.getUint32(parent) === 1 ? 16 : 8));
+	}
+
+	cursor.pos += 6;
+
+	const dataReferenceIndex = readUint16(cursor);
+	const entryVersion = readUint16(cursor);
+
+	cursor.pos += 6;
+
+	const channelCount = readUint16(cursor);
+	const sampleSize = readUint16(cursor);
+
+	cursor.pos += 4;
+
+	const sampleRate = readTemplate32(cursor);
+	const extension = stsdVersion ? 0 : entryVersion === 1 ? 16 : entryVersion === 2 ? 36 : 0;
+	const entry: SoundDescription = {
+		type: "mp4a",
+		dataReferenceIndex,
+		entryVersion,
+		channelCount,
+		sampleSize,
+		sampleRate,
+		boxes: [],
+	};
+
+	if (extension) {
+		entry.quickTime = readBytes(cursor, extension);
+	}
+
+	entry.boxes = readChildBoxes(cursor);
+
+	return entry;
+}
+
+const boxes = readIsoBoxes(buffer, { readers: { stsd: readStsd, mp4a: readSoundDescription } });
+```
+
+The field follows these rules:
+
+- `readIsoBoxes`, `readChildBoxes`, `iterateChildBoxes`, `seekIsoBox`, and `seekIsoBoxes` set the field. A copy of every key of a cursor, such as `{ ...cursor }`, keeps the field.
+- The parent box is the box whose body has the box of the cursor. For a sample entry, the parent box is the `stsd` box.
+- The field has the position of one parent box. To read a box above the parent box, start from the data with `seekIsoBox`.
+- The package does not know the box of a cursor that your code creates as an object literal. The boxes that a function reads from that cursor have `parent` `undefined`. The boxes below those boxes have the field.
 
 ## Reading `uuid` boxes
 
@@ -766,7 +846,7 @@ The reader follows these rules:
 
 ## Incomplete boxes
 
-A box is incomplete when the data ends inside the header or inside the body of the box. A box is also incomplete when its size is below the size of its header. `readIsoBoxes` stops before the first incomplete box and returns the boxes before that box. The function does not throw for an incomplete box.
+A box is incomplete when the data ends inside the header or inside the body of the box. A box is also incomplete when its size is below the size of its header. In the child list of a box, a box with a `size` of 0 is also incomplete. `readIsoBoxes` stops before the first incomplete box and returns the boxes before that box. The function does not throw for an incomplete box.
 
 `readIsoBoxes` returns no position. To continue a read with more data, read with a cursor. After `readChildBoxes` or `nextIsoBox` stops before an incomplete box, the position of the cursor is the first byte of that box. Keep the bytes from that position, add the new bytes, and read again:
 
@@ -785,11 +865,15 @@ The position has two limits:
 - The position applies to the boxes of one level. If a child box of a complete box is incomplete, the reader of the parent box stops before the child box. The read then continues after the parent box, and the position does not show the child box.
 - The position does not separate an incomplete box from a box with a bad size. A wrong `size` value above the remaining data stops the read at the same position. More data then does not complete the box.
 
-A box with a reader in the configuration and a body shorter than its fields is not an incomplete box. `readIsoBoxes` then throws a `RangeError` and returns no boxes. A box that is deeper than 128 levels also throws a `RangeError`. If the data comes from the network, call `readIsoBoxes` inside a `try` block.
+A box with a reader in the configuration and a body shorter than its fields is not an incomplete box. `readIsoBoxes` then throws a `RangeError` and returns no boxes. A box that is deeper than 128 levels also throws a `RangeError`. The count of levels starts at the first box of the data, also for a cursor from `seekIsoBox`. If the data comes from the network, call `readIsoBoxes` inside a `try` block.
 
-The size of a box includes its header. The header has 8 bytes, or 16 bytes when `size` is 1 and a `largesize` field follows (ISO/IEC 14496-12, clause 4.2). The header of a `uuid` box has 16 more bytes for the `usertype` field. A `size` of 0 is valid and means that the box extends to the end of the data.
+The size of a box includes its header. The header has 8 bytes, or 16 bytes when `size` is 1 and a `largesize` field follows (ISO/IEC 14496-12, clause 4.2). The header of a `uuid` box has 16 more bytes for the `usertype` field. In a top-level list, a `size` of 0 is valid and means that the box extends to the end of the data.
 
-The same rule applies to the child boxes of a container and of a sample entry. Some QuickTime files have 4 zero bytes after the last child box of a `udta` box. Other QuickTime files have those bytes at the end of an `avc1` or `hvc1` sample entry. A box header has at least 8 bytes, so the reader stops before those bytes. The box object has the child boxes and no field for those bytes.
+The header sizes are the same for the child boxes of a container and of a sample entry. A `size` of 0 is not valid in a child list. The 2026 edition of ISO/IEC 14496-12 states in clause 4.2 that a box with that size is a top-level box. So in the child list of a box, the read functions treat a box with a `size` of 0 as an incomplete box. The reader stops before 8 or more zero bytes after the last child box. An `stsd` or `dref` box counts its entries, so an entry with a `size` of 0 gives a `RangeError` for the count.
+
+The list of a cursor from `createIsoBoxReadCursor` is a top-level list, even if the data is the body of a box. The list of a cursor of a box is a child list, and stays a child list when your code moves `pos`. So after a move of `pos` back to `start`, the list at `pos` is still a child list.
+
+Some QuickTime files have 4 zero bytes after the last child box of a `udta` box. Other QuickTime files have those bytes at the end of an `avc1` or `hvc1` sample entry. A box header has at least 8 bytes, so the reader stops before those bytes. The box object has the child boxes and no field for those bytes.
 
 A writer builds a container or a sample entry from the child boxes of the box object. A write therefore omits those bytes. The written box is shorter than the source box by those bytes. If the `moov` box precedes the `mdat` box, the chunk offsets of the written file then address other bytes. The `mfraSize` field of an `mfro` box has the same limit. See [Writing a changed `mfra` box](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/writing-boxes.md#writing-a-changed-mfra-box).
 
@@ -1285,7 +1369,7 @@ The `writeIsoBoxes` function writes boxes. It takes an iterable of streamable it
 
 - Box objects, such as `{ type: 'ftyp', majorBrand: 'isom', minorVersion: 1, compatibleBrands: ['isom'] }`
 - `ArrayBufferView`s such as `Uint8Array` and `DataView`.
-- Boxes that `readIsoBoxes` returns. A box with no reader and a type outside `CONTAINERS` is a raw box with a `bytes` field. The function copies those bytes, even if the `writers` map has a writer for the type. To change a raw box, build a box object with the fields and no `bytes` field. A box that a reader returns needs a writer in the `writers` map.
+- Boxes that `readIsoBoxes` returns. A box with no reader and a type outside `CONTAINERS` is a raw box with a `bytes` field. The function copies those bytes, even if the `writers` map has a writer for the type. To change a raw box, build a box object with the fields and no `bytes` field. A box that a reader returns needs a writer in the `writers` map. The function also copies a raw box with a `size` of 0 unchanged. That box extends to the end of the file, so keep it as the last box of the output.
 
 The write functions check a box object against its box type. A box object has the `type` of a box type of `IsoBoxMap` and every required field of that type. To write a box type that the package does not name, add the type to `IsoCustomBoxMap`. See [Writing a custom box](#writing-a-custom-box). The `boxes` field of a box type takes box objects and raw boxes. To put the bytes of a box in a `boxes` field, use a raw box, such as `{ type: "esds", bytes }`.
 
@@ -1986,6 +2070,7 @@ export type IsoBoxReadCursor<V extends IsoInt64 = number> = {
     readonly start: number;
     pos: number;
     readonly end: number;
+    readonly parent?: number;
     readonly readers?: Record<IsoBoxType, {
         r(cursor: IsoBoxReadCursor<V>, type: IsoBoxType): {
             type: IsoBoxType;

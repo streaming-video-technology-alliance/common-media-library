@@ -1,9 +1,10 @@
 import { checkTruncated } from './cursor/checkTruncated.ts'
 import { decodeFourCc } from './cursor/decodeFourCc.ts'
+import type { IsoBoxReadCursorState } from './cursor/IsoBoxReadCursorState.ts'
+import { readListBoxSize } from './cursor/readListBoxSize.ts'
 import type { IsoBoxReadCursor } from './IsoBoxReadCursor.ts'
 import type { IsoBoxType } from './IsoBoxType.ts'
 import type { IsoInt64 } from './IsoInt64.ts'
-import { readIsoBoxSize } from './readIsoBoxSize.ts'
 
 /**
  * Returns the type of the box at the position of a cursor, and moves the position to the first byte after that box.
@@ -22,10 +23,11 @@ import { readIsoBoxSize } from './readIsoBoxSize.ts'
  */
 export function nextIsoBox(cursor: IsoBoxReadCursor<IsoInt64>): IsoBoxType | null {
 	const at = cursor.pos
-	const size = readIsoBoxSize(cursor.view, at, cursor.end)
+	const depth = (cursor as IsoBoxReadCursorState).depth || 0
+	const size = readListBoxSize(cursor.view, at, cursor.end, depth)
 
 	if (!size) {
-		checkTruncated(cursor, at, cursor.end)
+		checkTruncated(cursor, at, cursor.end, depth)
 		return null
 	}
 
