@@ -8,6 +8,10 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Changed
+
+- `ensureEncryptedInit` now adds no `enca` entry for an audio sample entry with a layout that ISO/IEC 14496-12 does not define. `@svta/cml-iso-bmff` 3.0.0 returns that entry as a raw box, and the output keeps its source bytes. Earlier releases write that entry and its `enca` entry with wrong child boxes ([#809](https://github.com/streaming-video-technology-alliance/common-media-library/pull/809)).
+
 ## [1.2.0] - 2026-11-29
 
 ### Changed
