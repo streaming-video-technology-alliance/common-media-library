@@ -141,11 +141,12 @@ describe('readEmsg', function () {
 		const boxes = readIsoBoxes(isoFile, { readers: { emsg: readEmsg } })
 		const box = findIsoBox(boxes, box => isIsoBoxType('emsg', box))
 
+		assert.ok(box)
+
 		// A version 0 box has a presentation time delta, and a version 1 box has a presentation time.
-		const time = box?.presentationTimeDelta ?? box?.presentationTime
+		const time = box.version === 1 ? box.presentationTime : box.presentationTimeDelta
 		// #endregion example
 
-		assert.ok(box)
 		assert.strictEqual(box.schemeIdUri, 'urn:mpeg:dash:event:2012')
 		assert.strictEqual(box.version, 0)
 		assert.strictEqual(time, 1)

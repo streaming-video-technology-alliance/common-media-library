@@ -1,5 +1,15 @@
 import { writeWith } from '../util/writeWith.ts'
-import { assert, describe, it, writeSubs } from '../util/box.ts'
+import {
+	assert,
+	createDefaultWriterConfig,
+	createIsoBoxWriteCursor,
+	describe,
+	it,
+	writeIsoBoxes,
+	writeSubs,
+	type SubSampleInformationBox,
+	type SubSampleInformationSubsampleV2,
+} from '../util/box.ts'
 import { boxBytes } from '../util/wideBoxes.ts'
 
 describe('writeSubs', function () {
@@ -79,5 +89,54 @@ describe('writeSubs', function () {
 			name: 'RangeError',
 			message: 'subs subsamples.length must be an integer from 0 to 65535, received 65536',
 		})
+	})
+
+	const NO_LAYOUT = { name: 'RangeError', message: 'writeSubs: no layout for version 2' }
+
+	function version2(subsamples: SubSampleInformationSubsampleV2[]): SubSampleInformationBox {
+		return {
+			type: 'subs',
+			version: 2,
+			flags: 0,
+			isSize16Bits: 1,
+			isShortRef: 1,
+			entries: subsamples.length ? [{ sampleDelta: 1, subsamples }] : [],
+		}
+	}
+
+	for (const [name, subsamples] of [
+		['a sub-sample with referenceIdx', [{ subsampleSize: 6, referenceIdx: 1 }]],
+		[
+			'a sub-sample with discardable and cspLengthMinus1',
+			[{ subsampleSize: 6, discardable: 1, cspLengthMinus1: 0 }],
+		],
+		[
+			'a sub-sample with every optional field',
+			[
+				{
+					subsampleSize: 6,
+					discardable: 1,
+					cspLengthMinus1: 3,
+					subsamplePriority: 2,
+					codecSpecificParameters: 3,
+				},
+			],
+		],
+		['no sub-sample', []],
+	] satisfies [string, SubSampleInformationSubsampleV2[]][]) {
+		it(`should throw a RangeError for a version 2 box object with ${name}`, function () {
+			assert.throws(() => writeWith(writeSubs, version2(subsamples)), NO_LAYOUT)
+		})
+	}
+
+	it('should write no byte before the RangeError for a version 2 box object', function () {
+		const cursor = createIsoBoxWriteCursor()
+
+		assert.throws(() => writeSubs(cursor, version2([])), NO_LAYOUT)
+		assert.strictEqual(cursor.pos, 0)
+	})
+
+	it('should throw the RangeError for a version 2 box object in writeIsoBoxes', function () {
+		assert.throws(() => writeIsoBoxes([version2([])], createDefaultWriterConfig()), NO_LAYOUT)
 	})
 })

@@ -331,6 +331,7 @@ describe('writeEmsg', function () {
 			messageData: new Uint8Array([1]),
 		}
 
+		// @ts-expect-error The type has no form for version 2.
 		const writer = writeWith(writeEmsg, box)
 
 		assert.deepStrictEqual(
@@ -394,6 +395,7 @@ describe('writeEmsg', function () {
 	it('should throw a RangeError for a version 0 box with no presentationTimeDelta', function () {
 		assert.throws(
 			() =>
+				// @ts-expect-error A box object of version 0 needs `presentationTimeDelta`.
 				writeWith(writeEmsg, {
 					type: 'emsg',
 					version: 0,
@@ -412,6 +414,7 @@ describe('writeEmsg', function () {
 	it('should throw a RangeError for a version 1 box with no presentationTime', function () {
 		assert.throws(
 			() =>
+				// @ts-expect-error A box object of version 1 needs `presentationTime`.
 				writeWith(writeEmsg, {
 					type: 'emsg',
 					version: 1,

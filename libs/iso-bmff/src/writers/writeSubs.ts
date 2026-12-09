@@ -10,17 +10,24 @@ import { endIsoBox } from '../endIsoBox.ts'
 /**
  * Write the `subs` box (`SubSampleInformationBox`).
  *
- * ISO/IEC 14496-12:2015 - 8.7.7
+ * ISO/IEC 14496-12:2026 - 8.7.7
+ *
+ * The writer has the layout of version 0 and version 1 only.
  *
  * @param cursor - The write cursor
  * @param box - The `SubSampleInformationBox` fields to write
  *
+ * @throws RangeError if the box object has version 2.
  * @throws RangeError if a value of the box does not fit its field.
  * @throws RangeError if an entry has more than 65535 subsamples.
  *
  * @public
  */
 export function writeSubs(cursor: IsoBoxWriteCursor, box: SubSampleInformationBox): void {
+	if (box.version === 2) {
+		throw new RangeError('writeSubs: no layout for version 2')
+	}
+
 	const start = beginIsoFullBox(cursor, 'subs', box.version, box.flags)
 	const writeSubsampleSize = box.version === 1 ? writeUint32 : writeUint16
 

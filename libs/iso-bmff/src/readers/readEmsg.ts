@@ -14,6 +14,9 @@ import { readBytes } from '../cursor/readBytes.ts'
  * The 64-bit integer fields of the result have the type that the `int64` function of the cursor returns.
  * With no option, they are numbers.
  *
+ * The result is the version 0 form or the version 1 form of `EventMessageBox`.
+ * A test of `version` selects the time field.
+ *
  * ISO/IEC 23009-1:2022 - 5.10.3.3
  *
  * @param cursor - The read cursor at the first byte after the box header
@@ -54,7 +57,7 @@ export function readEmsg<V extends IsoInt64>(
 
 	return {
 		type: 'emsg',
-		version,
+		version: version as 1,
 		flags,
 		timescale: readUint32(cursor),
 		presentationTimeDelta: undefined,

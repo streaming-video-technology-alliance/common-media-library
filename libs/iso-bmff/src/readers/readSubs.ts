@@ -11,13 +11,20 @@ import type { SubSampleInformationSubsample } from '../boxes/SubSampleInformatio
 /**
  * Read the `subs` box (`SubSampleInformationBox`).
  *
+ * ISO/IEC 14496-12:2026 - 8.7.7
+ *
+ * The reader has the layout of version 0 and version 1 only.
+ * A box of version 2 is a raw box in the result of `readIsoBoxes`.
+ *
  * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `SubSampleInformationBox`, or `undefined` for a box version above 1
+ * @returns The version 0 or version 1 form of `SubSampleInformationBox`, or `undefined` for a box version above 1
  *
  * @public
  */
-export function readSubs(cursor: IsoBoxReadCursor<IsoInt64>): SubSampleInformationBox | undefined {
+export function readSubs(
+	cursor: IsoBoxReadCursor<IsoInt64>,
+): Extract<SubSampleInformationBox, { version: 0 | 1 }> | undefined {
 	const version = readUint8(cursor)
 
 	if (version > 1) {
@@ -48,7 +55,7 @@ export function readSubs(cursor: IsoBoxReadCursor<IsoInt64>): SubSampleInformati
 
 	return {
 		type: 'subs',
-		version,
+		version: version as 0 | 1,
 		flags,
 		entries,
 	}
