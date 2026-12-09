@@ -24,6 +24,9 @@ const CONTAINER_SET: ReadonlySet<string> = /* @__PURE__ */ new Set(CONTAINERS)
  * The position of the cursor is then the first byte of that box.
  * After an error, the position of the cursor is the first byte of the box that failed, and `start` and `end` do not change.
  *
+ * In the cursor of a reader, `parent` is the first byte of the header of the box of this cursor. The value is `undefined` if this cursor is a new cursor, or a cursor that the package did not create.
+ * After the function returns or throws, `parent` of this cursor has its value from before the call.
+ *
  * @param cursor - The cursor at the first byte of the first box.
  * @param count - The maximum number of boxes. With no count, the function reads every box to `cursor.end`. With a count, the function does not read the bytes after the last box of the count.
  * @returns The boxes.
@@ -31,7 +34,7 @@ const CONTAINER_SET: ReadonlySet<string> = /* @__PURE__ */ new Set(CONTAINERS)
  * @throws RangeError if `count` is negative or `NaN`.
  * @throws RangeError if the cursor has the `truncated` option `'throw'` and the function reaches a truncated box. The message has the position of the box and the cause.
  * @throws RangeError if a reader throws a `RangeError`.
- * @throws RangeError if a box is deeper than 128 levels. The message has the box type and the limit.
+ * @throws RangeError if a box is deeper than 128 levels. The message has the box type and the limit. The count of levels starts at the first box of the data, also for a cursor from `seekIsoBox`, `seekIsoBoxes`, or `iterateChildBoxes`.
  *
  * @example
  * {@includeCode ../test/readChildBoxes.test.ts#example}
@@ -43,8 +46,9 @@ export function readChildBoxes<V extends IsoInt64 = number>(
 	count?: number,
 ): ParsedIsoBox<V>[] {
 	const state = cursor as IsoBoxReadCursorState
-	const { view, start, end, readers } = state
+	const { view, start, end, readers, parent } = state
 	const depth = state.depth || 0
+	const childParent = depth ? start : undefined
 	const max = count ?? Infinity
 	const boxes: ParsedIsoBox<V>[] = []
 
@@ -76,6 +80,7 @@ export function readChildBoxes<V extends IsoInt64 = number>(
 			state.pos = boxStart + header
 			state.start = boxStart
 			state.end = boxEnd
+			state.parent = childParent
 			state.depth = depth + 1
 
 			// A uuid reader returns undefined for a user type with no reader.
@@ -98,6 +103,7 @@ export function readChildBoxes<V extends IsoInt64 = number>(
 			state.pos = boxStart
 			state.start = start
 			state.end = end
+			state.parent = parent
 			state.depth = depth
 		}
 

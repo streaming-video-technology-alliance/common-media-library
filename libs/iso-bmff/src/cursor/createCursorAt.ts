@@ -9,6 +9,7 @@ import type { IsoBoxReadCursorState } from './IsoBoxReadCursorState.ts'
  * @param start - The first byte of the box.
  * @param pos - The position of the new cursor.
  * @param end - The byte after the last byte of the box.
+ * @param parent - The first byte of the parent box, or `undefined` for no parent box.
  * @param depth - The number of parent boxes of the box at `pos`. The default is the depth of `state`.
  * @returns The new cursor.
  *
@@ -19,16 +20,22 @@ export function createCursorAt(
 	start: number,
 	pos: number,
 	end: number,
+	parent: number | undefined,
 	depth: number = state.depth || 0,
 ): IsoBoxReadCursorState {
-	return {
+	const cursor: IsoBoxReadCursorState = {
 		view: state.view,
 		start,
 		pos,
 		end,
+		parent,
 		readers: state.readers,
 		int64: state.int64,
 		truncated: state.truncated,
-		depth,
 	}
+
+	// An object literal with 9 keys is slow on V8 5.3.
+	cursor.depth = depth
+
+	return cursor
 }

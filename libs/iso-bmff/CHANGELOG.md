@@ -8,6 +8,15 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Added
+
+- `IsoBoxReadCursor` has a new field, `parent`: the first byte of the header of the parent box. A custom reader can read a field of the parent box from `cursor.view` at that position. The value is `undefined` for a box with no parent box ([#801](https://github.com/streaming-video-technology-alliance/common-media-library/pull/801)).
+- The guide [Reading boxes](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#reading-a-field-of-the-parent-box) shows a custom reader for the sound description of a QuickTime file. The reader reads the version of the `stsd` box through `cursor.parent` ([#801](https://github.com/streaming-video-technology-alliance/common-media-library/pull/801)).
+
+### Changed
+
+- The limit of 128 levels of `readChildBoxes` now includes the levels above a cursor from `seekIsoBox`, `seekIsoBoxes`, or `iterateChildBoxes`. For a file with more than 128 levels, `readChildBoxes` on such a cursor now throws a `RangeError` ([#799](https://github.com/streaming-video-technology-alliance/common-media-library/pull/799)).
+
 ### Fixed
 
 - In the child list of a box, a box with a `size` of 0 is now a truncated box. `readIsoBoxes`, `readChildBoxes`, `nextIsoBox`, `iterateChildBoxes`, `seekIsoBox`, and `seekIsoBoxes` stop before that box, or throw a `RangeError` with `truncated: 'throw'`. A top-level box with a `size` of 0 and the result of `readIsoBoxSize` do not change ([#799](https://github.com/streaming-video-technology-alliance/common-media-library/pull/799)).

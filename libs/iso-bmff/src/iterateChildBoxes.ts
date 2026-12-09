@@ -11,6 +11,7 @@ function* iterate<V extends IsoInt64>(
 	state: IsoBoxReadCursorState,
 	at: number,
 	end: number,
+	parent: number | undefined,
 	depth: number,
 ): Generator<readonly [type: IsoBoxType, cursor: IsoBoxReadCursor<V>], void, undefined> {
 	const { view } = state
@@ -24,7 +25,7 @@ function* iterate<V extends IsoInt64>(
 		}
 
 		const pos = at + (view.getUint32(at) === 1 ? 16 : 8)
-		const child = createCursorAt(state, at, pos, at + size, depth + 1)
+		const child = createCursorAt(state, at, pos, at + size, parent, depth + 1)
 
 		yield [decodeFourCc(view, at + 4), child as IsoBoxReadCursor<V>]
 
@@ -36,7 +37,7 @@ function* iterate<V extends IsoInt64>(
  * Iterates over the boxes from the position of a cursor to its end, and yields a read cursor for each box.
  *
  * The function parses no content of a box. For each box, the result has the type of the box and a new cursor for that box.
- * In that cursor, `start` is the first byte of the box header, `pos` is the first byte after the header, and `end` is the first byte after the box.
+ * In that cursor, `start` is the first byte of the box header, `pos` is the first byte after the header, and `end` is the first byte after the box. `parent` is the first byte of the header of the parent box, or `undefined` for a box with no parent box.
  * For a `uuid` box, `pos` is the first byte of `usertype`. The cursor has the readers map, the `int64` option, and the `truncated` option of the input.
  *
  * The function reads `pos` and `end` of the input cursor when it is called, and does not move the input cursor.
@@ -63,5 +64,7 @@ export function iterateChildBoxes<V extends IsoInt64 = number>(
 ): Generator<readonly [type: IsoBoxType, cursor: IsoBoxReadCursor<V>], void, undefined> {
 	const state = cursor as IsoBoxReadCursorState
 
-	return iterate(state, state.pos, state.end, state.depth || 0)
+	const depth = state.depth || 0
+
+	return iterate(state, state.pos, state.end, depth ? state.start : undefined, depth)
 }

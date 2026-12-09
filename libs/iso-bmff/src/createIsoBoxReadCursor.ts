@@ -31,14 +31,19 @@ export function createIsoBoxReadCursor(
 		? new DataView(data.buffer, data.byteOffset, data.byteLength)
 		: new DataView(data)
 
-	return {
+	const cursor: IsoBoxReadCursorState = {
 		view,
 		start: 0,
 		pos: 0,
 		end: view.byteLength,
+		parent: undefined,
 		readers: config?.readers,
 		int64: config?.int64,
 		truncated: config?.truncated,
-		depth: 0,
 	}
+
+	// An object literal with 9 keys is slow on V8 5.3.
+	cursor.depth = 0
+
+	return cursor
 }
