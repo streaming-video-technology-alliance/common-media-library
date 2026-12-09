@@ -178,7 +178,7 @@ export function readTfdt<V extends IsoInt64>(
 
 No writer changes. A writer still accepts a box object with any version and follows the syntax, as in 2.1.0. A raw box writes its bytes. So a read and then a write of a box with an unknown version return the source bytes.
 
-The [union on `version` RFC](https://github.com/streaming-video-technology-alliance/common-media-library/pull/805) defines one exception. `writeSubs` throws a `RangeError` for a box object of version 2, because that box object has other fields than versions 0 and 1.
+The [union on `version` RFC](iso-bmff-subs-version-2.md) defines one exception. `writeSubs` throws a `RangeError` for a box object of version 2, because that box object has other fields than versions 0 and 1.
 
 To write a box with a version that the package does not know, pass a raw box. The write functions copy its bytes.
 

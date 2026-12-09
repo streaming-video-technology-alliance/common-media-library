@@ -42,7 +42,7 @@ if (subs && subs.version !== 2) {
 }
 ```
 
-This RFC depends on the [unknown box version RFC](https://github.com/streaming-video-technology-alliance/common-media-library/pull/800). With that RFC, a reader returns `undefined` for a version with no layout. So a box object from `readSubs` or `readEmsg` always has a `version` of its type.
+This RFC depends on the [unknown box version RFC](iso-bmff-unknown-box-version.md). With that RFC, a reader returns `undefined` for a version with no layout. So a box object from `readSubs` or `readEmsg` always has a `version` of its type.
 
 ## Motivation
 
