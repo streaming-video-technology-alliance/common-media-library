@@ -1,5 +1,5 @@
 ---
-status: draft
+status: accepted
 ---
 
 # RFC: An audio sample entry with no ISO layout is a raw box
@@ -181,4 +181,6 @@ The maintainer decided each question on 2026-12-07.
 
 ## Final Decision
 
-Pending.
+Accepted on 2026-12-09. The maintainer decided the two [unresolved questions](#unresolved-questions) on 2026-12-07.
+
+The raw box keeps every byte of an audio sample entry with a layout that ISO/IEC 14496-12 does not define. The package adds no field and no rule of a vendor format. The change is part of version 3.0.0.
