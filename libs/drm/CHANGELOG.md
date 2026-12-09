@@ -8,6 +8,10 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Fixed
+
+- `ensureEncryptedInit` now returns the source init segment if no sample entry gets an encrypted entry. Earlier releases return the source bytes two times with the default options. An init segment with only an `av01` sample entry is one example ([#811](https://github.com/streaming-video-technology-alliance/common-media-library/pull/811)).
+
 ## [1.2.0] - 2026-11-29
 
 ### Changed

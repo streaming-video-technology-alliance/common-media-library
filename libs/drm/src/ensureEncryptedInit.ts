@@ -101,7 +101,7 @@ export type EnsureEncryptedInitOptions = {
  * @param init - The init segment to ensure is encrypted.
  * @param options - The options for the encryption.
  *
- * @returns The encrypted init segment.
+ * @returns The encrypted init segment. If the function adds no encrypted sample entry, the result is `init`.
  *
  * @public
  *
@@ -135,6 +135,10 @@ export function ensureEncryptedInit(
 		(entry): entry is AudioSampleEntry | VisualSampleEntry =>
 			!('bytes' in entry) && (videoTypes.includes(entry.type) || audioTypes.includes(entry.type)),
 	)
+
+	if (!entries.length) {
+		return init
+	}
 
 	// Add sinf to each sample entry box
 	for (const entry of entries) {
