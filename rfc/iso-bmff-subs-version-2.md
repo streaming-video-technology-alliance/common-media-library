@@ -1,5 +1,5 @@
 ---
-status: draft
+status: accepted
 ---
 
 # RFC: A union on `version` for the `subs` and `emsg` box types
@@ -349,4 +349,6 @@ The maintainer decided each question on 2026-12-07 and 2026-12-08.
 
 ## Final Decision
 
-Pending.
+Accepted on 2026-12-09. The maintainer decided the five [unresolved questions](#unresolved-questions) on 2026-12-07 and 2026-12-08.
+
+The union shows at compile time which fields a `subs` box or an `emsg` box has for its version. Version 3.0.0 changes the types only. A later minor release adds the version 2 layout of the `subs` box and the functions for the `ssrt` box.
