@@ -31,8 +31,8 @@ if (mp4a) {
 
 This RFC depends on two other RFCs:
 
-- The [parent position RFC](https://github.com/streaming-video-technology-alliance/common-media-library/pull/801) adds `cursor.parent`. The reader reads the version of the `stsd` box through that field.
-- The [unknown box version RFC](https://github.com/streaming-video-technology-alliance/common-media-library/pull/800) lets every entry of `IsoBoxReaderMap` return `undefined`.
+- The [parent position RFC](iso-bmff-cursor-parent.md) adds `cursor.parent`. The reader reads the version of the `stsd` box through that field.
+- The [unknown box version RFC](iso-bmff-unknown-box-version.md) lets every entry of `IsoBoxReaderMap` return `undefined`.
 
 ## Motivation
 
