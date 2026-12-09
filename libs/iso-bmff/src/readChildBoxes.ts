@@ -24,7 +24,7 @@ const CONTAINER_SET: ReadonlySet<string> = /* @__PURE__ */ new Set(CONTAINERS)
  * The position of the cursor is then the first byte of that box.
  * After an error, the position of the cursor is the first byte of the box that failed, and `start` and `end` do not change.
  *
- * In the cursor of a reader, `parent` is the first byte of the header of the box of this cursor. The value is `undefined` if this cursor has no box.
+ * In the cursor of a reader, `parent` is the first byte of the header of the box of this cursor. The value is `undefined` if this cursor is a new cursor, or a cursor that the package did not create.
  * After the function returns or throws, `parent` of this cursor has its value from before the call.
  *
  * @param cursor - The cursor at the first byte of the first box.

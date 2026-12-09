@@ -37,6 +37,7 @@ export type IsoBoxReadCursor<V extends IsoInt64 = number> = {
 
 	/**
 	 * The first byte of the header of the parent box. The value is `undefined` for a box with no parent box, and for a new cursor.
+	 * The value is also `undefined` for a box that a function reads from a cursor that the package did not create.
 	 * A reader can read a field of the parent box from `view` at this position.
 	 */
 	readonly parent?: number

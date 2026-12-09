@@ -700,7 +700,9 @@ An error of a reader reaches the caller of `readIsoBoxes`. See [Incomplete boxes
 
 The layout of some boxes depends on a field of their parent box. `cursor.parent` is the position of the parent box in `cursor.view`, so a reader can read that field. The value is the first byte of the box header. A header has 8 bytes, or 16 bytes if its `size` field is 1.
 
-A sound description of a QuickTime file is one such box. It has 16 or 36 more bytes before its child boxes, and its `entry_version` is 1 or 2. ISO/IEC 14496-12 allows an `entry_version` other than 0 only in an `stsd` box of version 1. So the reader skips the bytes only if the `stsd` box has version 0.
+A sound description of a QuickTime file is one such box. With an `entry_version` of 1 or 2, the box has 16 or 36 more bytes before its child boxes. ISO/IEC 14496-12:2015 allows an `entry_version` of 1 only in an `stsd` box of version 1. So the reader returns the bytes in `quickTime` only if the `stsd` box has version 0.
+
+The 2026 edition states in clause 8.5.2.3 that the version of an `stsd` box is 0. A writer that follows that clause writes an `AudioSampleEntryV1` in an `stsd` box of version 0. For that entry, the reader returns the first 16 bytes of the child boxes in `quickTime`.
 
 `readAudioSampleEntry` reads the child boxes of such an entry at the wrong position. A custom reader returns the correct child boxes:
 
@@ -720,6 +722,7 @@ type SoundDescription = AudioSampleEntry<"mp4a"> & { quickTime?: Uint8Array };
 
 function readSoundDescription(cursor: IsoBoxReadCursor): SoundDescription {
 	const { view, parent } = cursor;
+	// With no parent box, the reader uses the layout of ISO/IEC 14496-12.
 	let stsdVersion = 1;
 
 	if (parent !== undefined) {
@@ -765,10 +768,10 @@ const boxes = readIsoBoxes(buffer, { readers: { stsd: readStsd, mp4a: readSoundD
 
 The field follows these rules:
 
-- `readIsoBoxes`, `readChildBoxes`, `iterateChildBoxes`, `seekIsoBox`, and `seekIsoBoxes` set the field. A copy of a cursor, such as `{ ...cursor }`, keeps the field.
+- `readIsoBoxes`, `readChildBoxes`, `iterateChildBoxes`, `seekIsoBox`, and `seekIsoBoxes` set the field. A copy of every key of a cursor, such as `{ ...cursor }`, keeps the field.
 - The parent box is the box whose body has the box of the cursor. For a sample entry, the parent box is the `stsd` box.
 - The field has the position of one parent box. To read a box above the parent box, start from the data with `seekIsoBox`.
-- A cursor that your code creates as an object literal has no parent box. The boxes that a function reads from that cursor have `parent` `undefined`. The boxes below those boxes have the field.
+- The package does not know the box of a cursor that your code creates as an object literal. The boxes that a function reads from that cursor have `parent` `undefined`. The boxes below those boxes have the field.
 
 ## Reading `uuid` boxes
 

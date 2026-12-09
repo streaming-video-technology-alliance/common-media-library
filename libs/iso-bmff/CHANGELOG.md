@@ -10,12 +10,12 @@ and this project adheres to
 
 ### Added
 
-- `IsoBoxReadCursor` has a new field, `parent`: the first byte of the header of the parent box. A custom reader can read a field of the parent box from `cursor.view` at that position. The value is `undefined` for a box with no parent box.
-- The guide [Reading boxes](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#reading-a-field-of-the-parent-box) shows a custom reader for the sound description of a QuickTime file. The reader reads the version of the `stsd` box through `cursor.parent`.
+- `IsoBoxReadCursor` has a new field, `parent`: the first byte of the header of the parent box. A custom reader can read a field of the parent box from `cursor.view` at that position. The value is `undefined` for a box with no parent box ([#801](https://github.com/streaming-video-technology-alliance/common-media-library/pull/801)).
+- The guide [Reading boxes](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#reading-a-field-of-the-parent-box) shows a custom reader for the sound description of a QuickTime file. The reader reads the version of the `stsd` box through `cursor.parent` ([#801](https://github.com/streaming-video-technology-alliance/common-media-library/pull/801)).
 
 ### Changed
 
-- The limit of 128 levels of `readChildBoxes` counts from the first box of the data for every cursor. Before, the count started at 0 for a cursor from `seekIsoBox`, `seekIsoBoxes`, or `iterateChildBoxes`.
+- The limit of 128 levels of `readChildBoxes` now includes the levels above a cursor from `seekIsoBox`, `seekIsoBoxes`, or `iterateChildBoxes`. For a file with more than 128 levels, `readChildBoxes` on such a cursor now throws a `RangeError` ([#799](https://github.com/streaming-video-technology-alliance/common-media-library/pull/799)).
 
 ### Fixed
 

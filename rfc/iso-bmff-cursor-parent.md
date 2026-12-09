@@ -35,7 +35,7 @@ function readStsdVersion(cursor: IsoBoxReadCursor): number | undefined {
 
 The layout of some boxes depends on a field of their parent box. A reader gets a cursor for its own box and the box type. The cursor has no position of the parent box, so the reader cannot read that field.
 
-Issue [#788](https://github.com/streaming-video-technology-alliance/common-media-library/issues/788) is the case that needs the field. A sound description of a QuickTime file has `entry_version` 1 or 2, and 16 or 36 more bytes before its child boxes. ISO/IEC 14496-12:2015, clause 12.2.3, uses `entry_version` 1 for `AudioSampleEntryV1`, which has no such bytes. The clause states that `AudioSampleEntryV1` must not occur in an `stsd` box of version 0. So the version of the `stsd` box separates the two layouts:
+Issue [#788](https://github.com/streaming-video-technology-alliance/common-media-library/issues/788) is the case that needs the field. A sound description of a QuickTime file with `entry_version` 1 or 2 has 16 or 36 more bytes before its child boxes. ISO/IEC 14496-12:2015, clause 12.2.3, uses `entry_version` 1 for `AudioSampleEntryV1`, which has no such bytes. The clause states that `AudioSampleEntryV1` must not occur in an `stsd` box of version 0. So the version of the `stsd` box separates the two layouts:
 
 | `stsd` version | `entry_version` | Layout | Bytes before the child boxes |
 |---|---|---|---|
@@ -68,6 +68,7 @@ type SoundDescription = AudioSampleEntry<'mp4a'> & { quickTime?: Uint8Array }
 
 function readSoundDescription(cursor: IsoBoxReadCursor): SoundDescription {
 	const { view, parent } = cursor
+	// With no parent box, the reader uses the layout of ISO/IEC 14496-12.
 	let stsdVersion = 1
 
 	if (parent !== undefined) {
@@ -136,6 +137,7 @@ export type IsoBoxReadCursor<V extends IsoInt64 = number> = {
 	readonly end: number
 	/**
 	 * The first byte of the header of the parent box. The value is `undefined` for a box with no parent box, and for a new cursor.
+	 * The value is also `undefined` for a box that a function reads from a cursor that the package did not create.
 	 * A reader can read a field of the parent box from `view` at this position.
 	 */
 	readonly parent?: number
@@ -174,7 +176,7 @@ A caller can create a cursor as an object literal with `view`, `start`, `pos`, a
 
 ### Depth limit
 
-`readChildBoxes` throws for a box that is deeper than 128 levels. The package keeps the level of a cursor in an internal field, `depth`. `parent` needs the level: a cursor at level 0 has no box. In 2.1.0, a cursor from `seekIsoBox`, `seekIsoBoxes`, or `iterateChildBoxes` has no level, so its count starts at 0. With this RFC, those cursors have the level of their box. The count of levels then starts at the first box of the data for every cursor.
+`readChildBoxes` throws for a box that is deeper than 128 levels. The package keeps the level of a cursor in an internal field, `depth`. `parent` needs the level: a cursor at level 0 has no box. In 2.1.0, a cursor from `seekIsoBox`, `seekIsoBoxes`, or `iterateChildBoxes` has no level, so its count starts at 0. With this RFC, those cursors have the level of their box. The count of levels then includes the levels above those cursors. The fix for a box with a `size` of 0 in a child list ([#799](https://github.com/streaming-video-technology-alliance/common-media-library/pull/799)) merged this part first.
 
 ### Cursor object
 
@@ -197,7 +199,7 @@ So `createIsoBoxReadCursor` and the internal `createCursorAt` write a literal wi
   | `seekIsoBoxes` | 1450 B | +106 B | 753 B | +56 B |
   | `readIsoBoxes`, `nextIsoBox`, `iterateChildBoxes`, `seekIsoBox`, `seekIsoBoxes`, `createIsoBoxReadCursor` | 3420 B | +276 B | 1574 B | +119 B |
 
-  The bundler is `vp pack` with `--minify`, ESM output, and the browser platform. Each bundle imports the `src` folder of the package. `gzip -9` counted the bytes from standard input, with no source map comment. Each "before" value is the same bundle at commit `c2439832f`.
+  The bundler is `vp pack` with `--minify`, ESM output, and the browser platform. Each bundle imports the `src` folder of the package. `gzip -9` counted the bytes from standard input, with no source map comment. Each "before" value is the same bundle at commit `c2439832f`, with the source of 2.1.0. So each change includes the cost of the `depth` key, and [#799](https://github.com/streaming-video-technology-alliance/common-media-library/pull/799) merged that key first.
 
 - **Time in Node.** Node 24.22.3, one process for each variant and case, 7 rounds, order alternating. The value is the median of the process medians.
 
@@ -251,8 +253,8 @@ One internal class could create every cursor, with a constructor that sets the n
 ## Prior art
 
 - codem-isoboxer 0.3.10 gives each box a `_parent` field with the object of the parent box. Its parser creates one object for each box, so the reference costs nothing more.
-- hls.js and shaka-player read 28 bytes for every audio sample entry and have no rule for the QuickTime layouts.
-- moq-playa skips 16 or 36 bytes by `entry_version` alone.
+- hls.js reads 28 bytes for every audio sample entry and has no rule for the QuickTime layouts.
+- shaka-player and moq-playa skip 16 or 36 bytes by `entry_version` alone.
 
 ## Unresolved questions
 
@@ -262,7 +264,7 @@ The maintainer decided the question on 2026-12-07.
 
 ## Future possibilities
 
-- `readAudioSampleEntry` still reads the child boxes of a QuickTime entry at the wrong position, with no error. ISO/IEC 14496-12 does not allow an `entry_version` other than 0 in an `stsd` box of version 0. With `cursor.parent`, the function can read the version of the `stsd` box and detect such an entry. A separate RFC for version 3.0.0 proposes that change.
+- `readAudioSampleEntry` still reads the child boxes of a QuickTime entry at the wrong position, with no error. ISO/IEC 14496-12:2015 does not allow an `entry_version` other than 0 in an `stsd` box of version 0. With `cursor.parent`, the function can read the version of the `stsd` box and detect such an entry. A separate RFC for version 3.0.0 proposes that change. The 2026 edition states a different rule for the version of the `stsd` box, and that RFC has the question.
 
 ## Final Decision
 
