@@ -5,7 +5,7 @@ description: Update code from version 2 to version 3.0.0
 
 # Migrating to Version 3
 
-Version 3.0.0 changes the result of a built-in reader for a box with an unknown version. The compiler reports each direct call that needs a change.
+Version 3.0.0 changes the result of a built-in reader for a box with an unknown version. Version 3.0.0 also makes the `subs` and `emsg` box types unions on `version`. The compiler reports each line that needs a change.
 
 The guide uses two terms:
 
@@ -63,3 +63,50 @@ for (const box of readIsoBoxes(buffer, { readers: { tfdt: readTfdt } })) {
 A custom reader of any box type can also return `undefined`. `readIsoBoxes` then returns a raw box for that box.
 
 To write a box with a version that the package does not know, pass a raw box. The write functions copy its bytes. A read and then a write of such a box return the source bytes.
+
+## The `subs` and `emsg` box types
+
+In version 3.0.0 of the package, `SubSampleInformationBox` (`subs`) and `EventMessageBox` (`emsg`) are unions on `version`. The set of fields of the two boxes differs between the versions. Every other box type keeps `version: number`.
+
+- **`EventMessageBox`.** The version 0 form has `presentationTimeDelta`, and the version 1 form has `presentationTime`.
+- **`SubSampleInformationBox`.** The form of versions 0 and 1 does not change. The new form of version 2 has the fields that ISO/IEC 14496-12:2026, clause 8.7.7, defines for that version.
+
+The change is at compile time, with one exception: `writeSubs` throws a `RangeError` for a box object of version 2. No result of a reader changes. `readSubs` returns `undefined` for a box of version 2, so no built-in reader returns the version 2 form.
+
+Test `version` before you read a field that only one version has:
+
+```typescript
+import {
+	createDefaultReaderConfig,
+	isIsoBoxType,
+	readIsoBoxes,
+} from "@svta/cml-iso-bmff";
+
+for (const box of readIsoBoxes(buffer, createDefaultReaderConfig())) {
+	if (isIsoBoxType("subs", box) && box.version !== 2) {
+		// A box of version 0 or 1: every sub-sample has every field.
+		console.log(box.entries[0]?.subsamples[0]?.subsamplePriority);
+	}
+
+	if (isIsoBoxType("emsg", box)) {
+		// Version 0 has `presentationTimeDelta`, and version 1 has `presentationTime`.
+		console.log(
+			box.version === 1 ? box.presentationTime : box.presentationTimeDelta,
+		);
+	}
+}
+```
+
+In the table, the column headings name the version of the package. Each other version is the version of a box.
+
+| Package version 2 | Package version 3.0.0 |
+|---|---|
+| `subsamplePriority`, `discardable`, and `codecSpecificParameters` of a `subs` sub-sample are numbers | The three fields are `number \| undefined` before a test of `version`. After the test `box.version !== 2`, the three fields are numbers. `subsampleSize` and `sampleDelta` need no test. |
+| A read of `presentationTimeDelta` or `presentationTime` of an `emsg` box is `number \| undefined` | No change, so `box.presentationTimeDelta ?? box.presentationTime` still compiles. After a test of `version`, the time field of that version is a number. |
+| An `emsg` box object of version 0 with no `presentationTimeDelta`, or of version 1 with no `presentationTime`, compiles | The box object is an error. Add the time field of the version. |
+| A `subs` or `emsg` box object in a variable with no type compiles at the write call | The write call is an error, because `version` is a `number` in that variable. Give the variable the box type, or use `satisfies`. See [Type safety](writing-boxes.md#type-safety). |
+| A custom reader for `subs` or `emsg` returns the result of `readUint8` as `version` | The result is an error. Test the value with `!==`, such as `if (version !== 0) { return }`, or use a cast. A test with `>` does not narrow a `number`. |
+| `writeSubs` writes a box object of version 2 with the layout of version 0, or throws a `RangeError` from `writeUint8` | `writeSubs` throws a `RangeError`: `writeSubs: no layout for version 2` |
+| `FullBox` and `SubSampleInformationEntry` have no type parameter | Each has one type parameter with a default. A use with no type argument does not change. |
+
+A later minor release adds the version 2 layout to `readSubs` and `writeSubs`. A `subs` box of version 2 is then a box object in place of a raw box. See [Changes in a minor release](reading-boxes.md#changes-in-a-minor-release).

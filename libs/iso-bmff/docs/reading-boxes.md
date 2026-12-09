@@ -98,6 +98,37 @@ if (tfdt) {
 }
 ```
 
+## Fields that depend on the version
+
+`SubSampleInformationBox` (`subs`) and `EventMessageBox` (`emsg`) are unions on `version`, because the set of fields differs between the versions. Test `version` before you read a field that only one version has:
+
+```typescript
+import {
+	createDefaultReaderConfig,
+	findIsoBox,
+	isIsoBoxType,
+	readIsoBoxes,
+} from "@svta/cml-iso-bmff";
+
+const boxes = readIsoBoxes(buffer, createDefaultReaderConfig());
+
+const emsg = findIsoBox(boxes, (box) => isIsoBoxType("emsg", box));
+if (emsg) {
+	// Version 0 has `presentationTimeDelta`, and version 1 has `presentationTime`.
+	console.log(
+		emsg.version === 1 ? emsg.presentationTime : emsg.presentationTimeDelta,
+	);
+}
+
+const subs = findIsoBox(boxes, (box) => isIsoBoxType("subs", box));
+if (subs && subs.version !== 2) {
+	// Version 0 or 1: every sub-sample has every field.
+	console.log(subs.entries[0]?.subsamples[0]?.subsamplePriority);
+}
+```
+
+ISO/IEC 14496-12:2026 defines version 2 of the `subs` box, and `SubSampleInformationBox` has a form for that version. `readSubs` has no layout for version 2 and returns `undefined`, so no built-in reader returns that form. Every other box type has `version: number`.
+
 ## Reading one box
 
 `seekIsoBox` finds a box by its path and returns a read cursor for that box. The function reads no other box. Pass the cursor to the reader of the box:

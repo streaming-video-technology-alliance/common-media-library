@@ -11,6 +11,8 @@ and this project adheres to
 ### Added
 
 - The guide [Migrating to version 3](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/migrating-to-v3.md) lists each change of version 3.0.0 and its replacement ([#807](https://github.com/streaming-video-technology-alliance/common-media-library/pull/807)).
+- The types `SubSampleInformationSubsampleV2` and `SubSampleReferenceTableEntry` describe a sub-sample of a `subs` box of version 2. ISO/IEC 14496-12:2026, clause 8.7.7, defines that version. No built-in reader returns the two types in this release ([#810](https://github.com/streaming-video-technology-alliance/common-media-library/pull/810)).
+- `FullBox` has a type parameter for the type of `version`. `SubSampleInformationEntry` has a type parameter for the type of a sub-sample. Each parameter has a default, so a use with no type argument does not change ([#810](https://github.com/streaming-video-technology-alliance/common-media-library/pull/810)).
 
 ### Changed
 
@@ -20,6 +22,12 @@ and this project adheres to
 - The result type of `IsoBoxReader` now includes `undefined`. A custom reader of any box type can return `undefined`, and `readIsoBoxes` then returns a raw box. Test the result of a call through the type ([#807](https://github.com/streaming-video-technology-alliance/common-media-library/pull/807)).
 - `readEmsg` now returns `undefined` for a box of version 2 or above. The result with empty strings, zeros, and all bytes in `messageData` no longer occurs. Read the body of the raw box as `box.bytes.subarray(box.headerSize)` ([#807](https://github.com/streaming-video-technology-alliance/common-media-library/pull/807)).
 - `readCtts` now returns `undefined` for a box of version 2 or above. The result with `entryCount` and an empty `entries` list no longer occurs ([#807](https://github.com/streaming-video-technology-alliance/common-media-library/pull/807)).
+- `SubSampleInformationBox` is now a union on `version`, with a new form for version 2. `subsamplePriority`, `discardable`, and `codecSpecificParameters` of a sub-sample are `number | undefined` before a test of `version`. Test `box.version !== 2` first ([#810](https://github.com/streaming-video-technology-alliance/common-media-library/pull/810)).
+- `EventMessageBox` is now a union on `version`. A box object of version 0 needs `presentationTimeDelta`, and a box object of version 1 needs `presentationTime`. A test of `version` selects the time field ([#810](https://github.com/streaming-video-technology-alliance/common-media-library/pull/810)).
+- A `subs` or `emsg` box object in a variable with no type no longer compiles at the write call. TypeScript gives `version: 1` the type `number` in that variable. Give the variable the box type, or use `satisfies` ([#810](https://github.com/streaming-video-technology-alliance/common-media-library/pull/810)).
+- A custom reader for `subs` or `emsg` that returns the result of `readUint8` as `version` no longer compiles. Test the value with `!==`, or use a cast. A test with `>` does not narrow a `number` ([#810](https://github.com/streaming-video-technology-alliance/common-media-library/pull/810)).
+- The result type of `readSubs` is now the form of versions 0 and 1 of `SubSampleInformationBox`, or `undefined`. The result itself does not change ([#810](https://github.com/streaming-video-technology-alliance/common-media-library/pull/810)).
+- `writeSubs` now throws a `RangeError` for a box object of version 2: `writeSubs: no layout for version 2`. The writer has the layout of versions 0 and 1 only ([#810](https://github.com/streaming-video-technology-alliance/common-media-library/pull/810)).
 
 ## [2.2.0] - 2026-12-09
 

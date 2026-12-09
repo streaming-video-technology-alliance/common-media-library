@@ -397,7 +397,7 @@ description: Update code from version 2 to version 3.0.0
 
 # Migrating to Version 3
 
-Version 3.0.0 changes the result of a built-in reader for a box with an unknown version. The compiler reports each direct call that needs a change.
+Version 3.0.0 changes the result of a built-in reader for a box with an unknown version. Version 3.0.0 also makes the `subs` and `emsg` box types unions on `version`. The compiler reports each line that needs a change.
 
 The guide uses two terms:
 
@@ -455,6 +455,53 @@ for (const box of readIsoBoxes(buffer, { readers: { tfdt: readTfdt } })) {
 A custom reader of any box type can also return `undefined`. `readIsoBoxes` then returns a raw box for that box.
 
 To write a box with a version that the package does not know, pass a raw box. The write functions copy its bytes. A read and then a write of such a box return the source bytes.
+
+## The `subs` and `emsg` box types
+
+In version 3.0.0 of the package, `SubSampleInformationBox` (`subs`) and `EventMessageBox` (`emsg`) are unions on `version`. The set of fields of the two boxes differs between the versions. Every other box type keeps `version: number`.
+
+- **`EventMessageBox`.** The version 0 form has `presentationTimeDelta`, and the version 1 form has `presentationTime`.
+- **`SubSampleInformationBox`.** The form of versions 0 and 1 does not change. The new form of version 2 has the fields that ISO/IEC 14496-12:2026, clause 8.7.7, defines for that version.
+
+The change is at compile time, with one exception: `writeSubs` throws a `RangeError` for a box object of version 2. No result of a reader changes. `readSubs` returns `undefined` for a box of version 2, so no built-in reader returns the version 2 form.
+
+Test `version` before you read a field that only one version has:
+
+```typescript
+import {
+	createDefaultReaderConfig,
+	isIsoBoxType,
+	readIsoBoxes,
+} from "@svta/cml-iso-bmff";
+
+for (const box of readIsoBoxes(buffer, createDefaultReaderConfig())) {
+	if (isIsoBoxType("subs", box) && box.version !== 2) {
+		// A box of version 0 or 1: every sub-sample has every field.
+		console.log(box.entries[0]?.subsamples[0]?.subsamplePriority);
+	}
+
+	if (isIsoBoxType("emsg", box)) {
+		// Version 0 has `presentationTimeDelta`, and version 1 has `presentationTime`.
+		console.log(
+			box.version === 1 ? box.presentationTime : box.presentationTimeDelta,
+		);
+	}
+}
+```
+
+In the table, the column headings name the version of the package. Each other version is the version of a box.
+
+| Package version 2 | Package version 3.0.0 |
+|---|---|
+| `subsamplePriority`, `discardable`, and `codecSpecificParameters` of a `subs` sub-sample are numbers | The three fields are `number \| undefined` before a test of `version`. After the test `box.version !== 2`, the three fields are numbers. `subsampleSize` and `sampleDelta` need no test. |
+| A read of `presentationTimeDelta` or `presentationTime` of an `emsg` box is `number \| undefined` | No change, so `box.presentationTimeDelta ?? box.presentationTime` still compiles. After a test of `version`, the time field of that version is a number. |
+| An `emsg` box object of version 0 with no `presentationTimeDelta`, or of version 1 with no `presentationTime`, compiles | The box object is an error. Add the time field of the version. |
+| A `subs` or `emsg` box object in a variable with no type compiles at the write call | The write call is an error, because `version` is a `number` in that variable. Give the variable the box type, or use `satisfies`. See [Type safety](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/writing-boxes.md#type-safety). |
+| A custom reader for `subs` or `emsg` returns the result of `readUint8` as `version` | The result is an error. Test the value with `!==`, such as `if (version !== 0) { return }`, or use a cast. A test with `>` does not narrow a `number`. |
+| `writeSubs` writes a box object of version 2 with the layout of version 0, or throws a `RangeError` from `writeUint8` | `writeSubs` throws a `RangeError`: `writeSubs: no layout for version 2` |
+| `FullBox` and `SubSampleInformationEntry` have no type parameter | Each has one type parameter with a default. A use with no type argument does not change. |
+
+A later minor release adds the version 2 layout to `readSubs` and `writeSubs`. A `subs` box of version 2 is then a box object in place of a raw box. See [Changes in a minor release](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#changes-in-a-minor-release).
 
 <!-- libs/iso-bmff/docs/reading-boxes.md -->
 ---
@@ -556,6 +603,37 @@ if (tfdt) {
 	console.log(tfdt.baseMediaDecodeTime);
 }
 ```
+
+## Fields that depend on the version
+
+`SubSampleInformationBox` (`subs`) and `EventMessageBox` (`emsg`) are unions on `version`, because the set of fields differs between the versions. Test `version` before you read a field that only one version has:
+
+```typescript
+import {
+	createDefaultReaderConfig,
+	findIsoBox,
+	isIsoBoxType,
+	readIsoBoxes,
+} from "@svta/cml-iso-bmff";
+
+const boxes = readIsoBoxes(buffer, createDefaultReaderConfig());
+
+const emsg = findIsoBox(boxes, (box) => isIsoBoxType("emsg", box));
+if (emsg) {
+	// Version 0 has `presentationTimeDelta`, and version 1 has `presentationTime`.
+	console.log(
+		emsg.version === 1 ? emsg.presentationTime : emsg.presentationTimeDelta,
+	);
+}
+
+const subs = findIsoBox(boxes, (box) => isIsoBoxType("subs", box));
+if (subs && subs.version !== 2) {
+	// Version 0 or 1: every sub-sample has every field.
+	console.log(subs.entries[0]?.subsamples[0]?.subsamplePriority);
+}
+```
+
+ISO/IEC 14496-12:2026 defines version 2 of the `subs` box, and `SubSampleInformationBox` has a form for that version. `readSubs` has no layout for version 2 and returns `undefined`, so no built-in reader returns that form. Every other box type has `version: number`.
 
 ## Reading one box
 
@@ -1490,7 +1568,7 @@ The write functions check a box object against its box type. A box object has th
 
 If you provide box objects, also provide a configuration object that names the writers for those box types. The key of the `writers` map is the exact four-character type. The keys `'url '` and `'urn '` have a trailing space. The keys `url` and `urn` also find the writers of those boxes.
 
-A writer follows the `flags` and the `version` of the box. The writer writes a field only when the flags or the version select that field. A field that the flags or the version select must have a value.
+A writer follows the `flags` and the `version` of the box. The writer writes a field only when the flags or the version select that field. A field that the flags or the version select must have a value. `writeSubs` has no layout for version 2 of the `subs` box. The writer throws a `RangeError` for a box object of that version.
 
 A writer throws a `RangeError` for a value that its field cannot hold. A writer never writes other bytes in place of the value. The message has the function or the box field, the values that the field takes, and the received value. The rules:
 
@@ -1885,6 +1963,33 @@ const box = {
 } satisfies FileTypeBox;
 ```
 
+`SubSampleInformationBox` (`subs`) and `EventMessageBox` (`emsg`) are unions on `version`. In a variable with no type, TypeScript gives `version: 1` the type `number`, and the write call does not compile. Give the variable the box type, or use `satisfies`:
+
+```typescript
+import {
+	createDefaultWriterConfig,
+	writeIsoBoxes,
+	type EventMessageBox,
+} from "@svta/cml-iso-bmff";
+
+const emsg = {
+	type: "emsg",
+	version: 1,
+	flags: 0,
+	schemeIdUri: "urn:example:event",
+	value: "",
+	timescale: 1000,
+	presentationTime: 5000,
+	eventDuration: 0,
+	id: 1,
+	messageData: new Uint8Array(0),
+} satisfies EventMessageBox;
+
+const bytes = writeIsoBoxes([emsg], createDefaultWriterConfig());
+```
+
+A box object of version 0 needs `presentationTimeDelta`, and a box object of version 1 needs `presentationTime`.
+
 <!-- libs/iso-bmff/config/cml-iso-bmff.api.md -->
 ## API Report File for "@svta/cml-iso-bmff"
 
@@ -2040,17 +2145,21 @@ export type EditListEntry<V extends IsoInt64 = number> = {
 export function endIsoBox(cursor: IsoBoxWriteCursor, start: number): void;
 
 // @public
-export type EventMessageBox<V extends IsoInt64 = number> = FullBox & {
+export type EventMessageBox<V extends IsoInt64 = number> = {
     type: "emsg";
     schemeIdUri: string;
     value: string;
     timescale: number;
-    presentationTimeDelta?: number;
-    presentationTime?: V;
     eventDuration: number;
     id: number;
     messageData: Uint8Array;
-};
+} & ((FullBox<0> & {
+    presentationTimeDelta: number;
+    presentationTime?: undefined;
+}) | (FullBox<1> & {
+    presentationTimeDelta?: undefined;
+    presentationTime: V;
+}));
 
 // @public
 export type ExtendedLanguageBox = FullBox & {
@@ -2080,8 +2189,8 @@ export type FreeSpaceBox<T extends "free" | "skip" = "free"> = {
 };
 
 // @public
-export type FullBox = {
-    version: number;
+export type FullBox<Ver extends number = number> = {
+    version: Ver;
     flags: number;
 };
 
@@ -2789,7 +2898,9 @@ export function readStyp(cursor: IsoBoxReadCursor<IsoInt64>): SegmentTypeBox;
 export function readStz2(cursor: IsoBoxReadCursor<IsoInt64>): CompactSampleSizeBox | undefined;
 
 // @public
-export function readSubs(cursor: IsoBoxReadCursor<IsoInt64>): SubSampleInformationBox | undefined;
+export function readSubs(cursor: IsoBoxReadCursor<IsoInt64>): Extract<SubSampleInformationBox, {
+    version: 0 | 1;
+}> | undefined;
 
 // @public
 export function readTemplate16(cursor: IsoBoxReadCursor<IsoInt64>): number;
@@ -3021,15 +3132,20 @@ export type SoundMediaHeaderBox = FullBox & {
 };
 
 // @public
-export type SubSampleInformationBox = FullBox & {
+export type SubSampleInformationBox = (FullBox<0 | 1> & {
     type: "subs";
     entries: SubSampleInformationEntry[];
-};
+}) | (FullBox<2> & {
+    type: "subs";
+    isSize16Bits: number;
+    isShortRef: number;
+    entries: SubSampleInformationEntry<SubSampleInformationSubsampleV2>[];
+});
 
 // @public
-export type SubSampleInformationEntry = {
+export type SubSampleInformationEntry<S = SubSampleInformationSubsample> = {
     sampleDelta: number;
-    subsamples: SubSampleInformationSubsample[];
+    subsamples: S[];
 };
 
 // @public
@@ -3038,6 +3154,27 @@ export type SubSampleInformationSubsample = {
     subsamplePriority: number;
     discardable: number;
     codecSpecificParameters: number;
+};
+
+// @public
+export type SubSampleInformationSubsampleV2 = {
+    subsampleSize: number;
+    referenceIdx: number;
+    discardable?: undefined;
+    cspLengthMinus1?: undefined;
+    subsamplePriority?: undefined;
+    codecSpecificParameters?: undefined;
+} | ({
+    subsampleSize: number;
+    referenceIdx?: undefined;
+} & SubSampleReferenceTableEntry);
+
+// @public
+export type SubSampleReferenceTableEntry = {
+    discardable: number;
+    cspLengthMinus1: number;
+    subsamplePriority?: number;
+    codecSpecificParameters?: number;
 };
 
 // @public
