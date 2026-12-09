@@ -1,5 +1,7 @@
 ---
-status: accepted
+status: implemented
+implemented-in: @svta/cml-iso-bmff@2.2.0
+implementation-pr: https://github.com/streaming-video-technology-alliance/common-media-library/pull/801
 ---
 
 # RFC: Position of the parent box on the read cursor
