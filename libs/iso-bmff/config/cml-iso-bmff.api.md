@@ -297,6 +297,7 @@ export type IsoBoxReadCursor<V extends IsoInt64 = number> = {
     readonly start: number;
     pos: number;
     readonly end: number;
+    readonly parent?: number;
     readonly readers?: Record<IsoBoxType, {
         r(cursor: IsoBoxReadCursor<V>, type: IsoBoxType): {
             type: IsoBoxType;

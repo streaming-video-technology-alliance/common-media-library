@@ -1,13 +1,13 @@
 import type { IsoBoxReadCursorState } from './cursor/IsoBoxReadCursorState.ts'
 import { checkTruncated } from './cursor/checkTruncated.ts'
 import { createCursorAt } from './cursor/createCursorAt.ts'
+import { readListBoxSize } from './cursor/readListBoxSize.ts'
 import { createIsoBoxReadCursor } from './createIsoBoxReadCursor.ts'
 import type { IsoBoxData } from './IsoBoxData.ts'
 import type { IsoBoxReadConfig } from './IsoBoxReadConfig.ts'
 import type { IsoBoxReadCursor } from './IsoBoxReadCursor.ts'
 import type { IsoBoxType } from './IsoBoxType.ts'
 import type { IsoInt64 } from './IsoInt64.ts'
-import { readIsoBoxSize } from './readIsoBoxSize.ts'
 import { fourCcToUint32 } from './utils/fourCcToUint32.ts'
 
 // Adds a cursor for each box at the path, from the list of boxes of one level
@@ -17,24 +17,26 @@ function collectIsoBoxes(
 	level: number,
 	at: number,
 	end: number,
+	parent: number | undefined,
 	result: IsoBoxReadCursorState[],
 ): void {
 	const { view } = state
 	const code = codes[level]
+	const depth = (state.depth || 0) + level
 
-	for (let size; (size = readIsoBoxSize(view, at, end)); at += size) {
+	for (let size; (size = readListBoxSize(view, at, end, depth)); at += size) {
 		if (view.getUint32(at + 4) === code) {
 			const pos = at + (view.getUint32(at) === 1 ? 16 : 8)
 
 			if (level === codes.length - 1) {
-				result.push(createCursorAt(state, at, pos, at + size))
+				result.push(createCursorAt(state, at, pos, at + size, parent, depth + 1))
 			} else {
-				collectIsoBoxes(state, codes, level + 1, pos, at + size, result)
+				collectIsoBoxes(state, codes, level + 1, pos, at + size, at, result)
 			}
 		}
 	}
 
-	checkTruncated(state, at, end)
+	checkTruncated(state, at, end, depth)
 }
 
 /**
@@ -43,7 +45,7 @@ function collectIsoBoxes(
  * The function treats the body of each box in the path as a list of boxes. It compares the type of each box with the path.
  * The function searches every box of each type in the path, not only the first one. The result has the boxes in the order of the data.
  * The first cursor of the result is the box that `seekIsoBox` returns for the same input.
- * In each cursor of the result, `start` is the first byte of the box header. `pos` is the first byte after the header, and `end` is the first byte after the box.
+ * In each cursor of the result, `start` is the first byte of the box header. `pos` is the first byte after the header, and `end` is the first byte after the box. `parent` is the first byte of the header of the parent box, or `undefined` for a box with no parent box.
  * For a `uuid` box, `pos` is the first byte of `usertype`.
  *
  * The search of a list of boxes stops before a truncated box. If that list is the body of a box, the search continues after that box.
@@ -103,9 +105,17 @@ export function seekIsoBoxes(
 	}
 
 	if (codes.length) {
-		collectIsoBoxes(state, codes, 0, state.pos, state.end, result)
+		collectIsoBoxes(
+			state,
+			codes,
+			0,
+			state.pos,
+			state.end,
+			state.depth ? state.start : undefined,
+			result,
+		)
 	} else {
-		result.push(createCursorAt(state, state.start, state.pos, state.end))
+		result.push(createCursorAt(state, state.start, state.pos, state.end, state.parent))
 	}
 
 	return result

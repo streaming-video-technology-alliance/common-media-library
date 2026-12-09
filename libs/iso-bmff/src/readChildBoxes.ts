@@ -1,11 +1,11 @@
 import type { IsoBoxReadCursorState } from './cursor/IsoBoxReadCursorState.ts'
 import { checkTruncated } from './cursor/checkTruncated.ts'
 import { decodeFourCc } from './cursor/decodeFourCc.ts'
+import { readListBoxSize } from './cursor/readListBoxSize.ts'
 import type { IsoBoxReadCursor } from './IsoBoxReadCursor.ts'
 import type { IsoInt64 } from './IsoInt64.ts'
 import type { IsoRawBox } from './IsoRawBox.ts'
 import type { ParsedIsoBox } from './ParsedIsoBox.ts'
-import { readIsoBoxSize } from './readIsoBoxSize.ts'
 import { CONTAINERS } from './utils/CONTAINERS.ts'
 
 const CONTAINER_SET: ReadonlySet<string> = /* @__PURE__ */ new Set(CONTAINERS)
@@ -20,8 +20,12 @@ const CONTAINER_SET: ReadonlySet<string> = /* @__PURE__ */ new Set(CONTAINERS)
  * A `uuid` box is also a raw box if its reader returns `undefined`.
  *
  * The function stops before a truncated box: the data ends inside the box, or the size is below the header size.
+ * In the child list of a box, a box with `size` 0 is also a truncated box.
  * The position of the cursor is then the first byte of that box.
  * After an error, the position of the cursor is the first byte of the box that failed, and `start` and `end` do not change.
+ *
+ * In the cursor of a reader, `parent` is the first byte of the header of the box of this cursor. The value is `undefined` if this cursor is a new cursor, or a cursor that the package did not create.
+ * After the function returns or throws, `parent` of this cursor has its value from before the call.
  *
  * @param cursor - The cursor at the first byte of the first box.
  * @param count - The maximum number of boxes. With no count, the function reads every box to `cursor.end`. With a count, the function does not read the bytes after the last box of the count.
@@ -30,7 +34,7 @@ const CONTAINER_SET: ReadonlySet<string> = /* @__PURE__ */ new Set(CONTAINERS)
  * @throws RangeError if `count` is negative or `NaN`.
  * @throws RangeError if the cursor has the `truncated` option `'throw'` and the function reaches a truncated box. The message has the position of the box and the cause.
  * @throws RangeError if a reader throws a `RangeError`.
- * @throws RangeError if a box is deeper than 128 levels. The message has the box type and the limit.
+ * @throws RangeError if a box is deeper than 128 levels. The message has the box type and the limit. The count of levels starts at the first box of the data, also for a cursor from `seekIsoBox`, `seekIsoBoxes`, or `iterateChildBoxes`.
  *
  * @example
  * {@includeCode ../test/readChildBoxes.test.ts#example}
@@ -42,8 +46,9 @@ export function readChildBoxes<V extends IsoInt64 = number>(
 	count?: number,
 ): ParsedIsoBox<V>[] {
 	const state = cursor as IsoBoxReadCursorState
-	const { view, start, end, readers } = state
+	const { view, start, end, readers, parent } = state
 	const depth = state.depth || 0
+	const childParent = depth ? start : undefined
 	const max = count ?? Infinity
 	const boxes: ParsedIsoBox<V>[] = []
 
@@ -53,10 +58,10 @@ export function readChildBoxes<V extends IsoInt64 = number>(
 
 	while (boxes.length < max) {
 		const boxStart = state.pos
-		const size = readIsoBoxSize(view, boxStart, end)
+		const size = readListBoxSize(view, boxStart, end, depth)
 
 		if (!size) {
-			checkTruncated(state, boxStart, end)
+			checkTruncated(state, boxStart, end, depth)
 			break
 		}
 
@@ -75,6 +80,7 @@ export function readChildBoxes<V extends IsoInt64 = number>(
 			state.pos = boxStart + header
 			state.start = boxStart
 			state.end = boxEnd
+			state.parent = childParent
 			state.depth = depth + 1
 
 			// A uuid reader returns undefined for a user type with no reader.
@@ -97,6 +103,7 @@ export function readChildBoxes<V extends IsoInt64 = number>(
 			state.pos = boxStart
 			state.start = start
 			state.end = end
+			state.parent = parent
 			state.depth = depth
 		}
 

@@ -8,6 +8,22 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-09
+
+### Added
+
+- `IsoBoxReadCursor` has a new field, `parent`: the first byte of the header of the parent box. A custom reader can read a field of the parent box from `cursor.view` at that position. The value is `undefined` for a box with no parent box ([#801](https://github.com/streaming-video-technology-alliance/common-media-library/pull/801)).
+- The guide [Reading boxes](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#reading-a-field-of-the-parent-box) shows a custom reader for the sound description of a QuickTime file. The reader reads the version of the `stsd` box through `cursor.parent` ([#801](https://github.com/streaming-video-technology-alliance/common-media-library/pull/801)).
+
+### Changed
+
+- The limit of 128 levels of `readChildBoxes` now includes the levels above a cursor from `seekIsoBox`, `seekIsoBoxes`, or `iterateChildBoxes`. For a file with more than 128 levels, `readChildBoxes` on such a cursor now throws a `RangeError` ([#799](https://github.com/streaming-video-technology-alliance/common-media-library/pull/799)).
+
+### Fixed
+
+- In the child list of a box, a box with a `size` of 0 is now a truncated box. `readIsoBoxes`, `readChildBoxes`, `nextIsoBox`, `iterateChildBoxes`, `seekIsoBox`, and `seekIsoBoxes` stop before that box, or throw a `RangeError` with `truncated: 'throw'`. A top-level box with a `size` of 0 and the result of `readIsoBoxSize` do not change ([#799](https://github.com/streaming-video-technology-alliance/common-media-library/pull/799)).
+- `readIsoBoxes` and `readChildBoxes` now throw a `RangeError` for an `stsd` or `dref` box that has an entry with a `size` of 0. The count of complete entries is then below `entry_count`, also with `truncated: 'stop'` ([#799](https://github.com/streaming-video-technology-alliance/common-media-library/pull/799)).
+
 ## [2.1.0] - 2026-11-30
 
 ### Added
@@ -499,7 +515,8 @@ Official stable release. No changes since 1.0.0-beta.2.
 - Convert to mono-repo ([#238](https://github.com/streaming-video-technology-alliance/common-media-library/issues/238))
 - Produce single bundled export for each package ([#260](https://github.com/streaming-video-technology-alliance/common-media-library/issues/260))
 
-[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/iso-bmff-v2.1.0...HEAD
+[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/iso-bmff-v2.2.0...HEAD
+[2.2.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/iso-bmff-v2.1.0...iso-bmff-v2.2.0
 [2.1.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/iso-bmff-v2.0.0...iso-bmff-v2.1.0
 [2.0.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/iso-bmff-v1.0.7...iso-bmff-v2.0.0
 [1.0.7]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/iso-bmff-v1.0.6...iso-bmff-v1.0.7
