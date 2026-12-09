@@ -670,7 +670,7 @@ export type ProtectionSystemSpecificHeaderBox = FullBox & {
 export function readArdi(cursor: IsoBoxReadCursor<IsoInt64>): AudioRenderingIndicationBox | undefined;
 
 // @public
-export function readAudioSampleEntry<T extends IsoBoxType, V extends IsoInt64>(cursor: IsoBoxReadCursor<V>, type: T): AudioSampleEntry<T, V>;
+export function readAudioSampleEntry<T extends IsoBoxType, V extends IsoInt64>(cursor: IsoBoxReadCursor<V>, type: T): AudioSampleEntry<T, V> | undefined;
 
 // @public
 export function readAvc1<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): VisualSampleEntry<"avc1", V>;
@@ -715,7 +715,7 @@ export function readElst<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): EditL
 export function readEmsg<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): EventMessageBox<V> | undefined;
 
 // @public
-export function readEnca<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): AudioSampleEntry<"enca", V>;
+export function readEnca<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): AudioSampleEntry<"enca", V> | undefined;
 
 // @public
 export function readEncv<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): VisualSampleEntry<"encv", V>;
@@ -814,7 +814,7 @@ export function readMoof<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): Movie
 export function readMoov<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): MovieBox<V>;
 
 // @public
-export function readMp4a<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): AudioSampleEntry<"mp4a", V>;
+export function readMp4a<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): AudioSampleEntry<"mp4a", V> | undefined;
 
 // @public
 export function readMvex<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): MovieExtendsBox<V>;

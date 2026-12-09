@@ -148,4 +148,23 @@ describe('ensureEncryptedInit', () => {
 
 		equal(Buffer.compare(result, modified), 0)
 	})
+
+	it('should add no enca entry for an audio sample entry with no ISO layout', () => {
+		// An mp4a entry with an entry_version of 1 and 16 more bytes before its esds box, in an stsd box of version 0.
+		const entry =
+			'000000436d703461' +
+			'000000000000000100010000000000000002001000000000bb800000' +
+			'00000400000000000000000000000002' +
+			'0000000f6573647300000000030100'
+		const stsd = `00000053737473640000000000000001${entry}`
+		const init = new Uint8Array(
+			hexToArrayBuffer(
+				`0000007b6d6f6f76000000737472616b0000006b6d646961000000636d696e660000005b7374626c${stsd}`,
+			),
+		)
+
+		const result = ensureEncryptedInit(init, { includeOriginal: false })
+
+		equal(Buffer.compare(result, init), 0)
+	})
 })
