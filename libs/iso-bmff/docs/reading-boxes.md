@@ -102,18 +102,18 @@ if (tfdt) {
 
 ISO/IEC 14496-12, clause 12.2.3, defines two layouts of an audio sample entry. Both layouts have 28 bytes of fields, then child boxes. `AudioSampleEntry` has an `entry_version` of 0. `AudioSampleEntryV1` has an `entry_version` of 1, and the clause requires an `stsd` box of version 1 for that entry.
 
-Some files have another layout. The sound description of a QuickTime file has 16 or 36 more bytes before its child boxes. The package reads no vendor format. `readAudioSampleEntry`, `readMp4a`, and `readEnca` therefore return `undefined` for an entry with a layout that the specification does not define:
+Some files have another layout. The sound description of a QuickTime file with an `entry_version` of 1 or 2 has 16 or 36 more bytes before its child boxes. The package reads no vendor format. An **entry with no ISO layout** is an audio sample entry with a layout that ISO/IEC 14496-12 does not define. `readAudioSampleEntry`, `readMp4a`, and `readEnca` return `undefined` for that entry:
 
 | `entry_version` | Version of the parent box | Result |
 |---|---|---|
 | 0 | Any | The entry, with its child boxes |
 | 1 | 0 | `undefined` |
-| 1 | Not 0, or no parent box | The entry, with its child boxes |
+| 1 | Not 0, or no `cursor.parent` | The entry, with its child boxes |
 | 2 or above | Any | `undefined` |
 
 The rules apply to each audio key of the default configuration: `ac-3`, `ac-4`, `ec-3`, `enca`, `fLaC`, `mp4a`, and `Opus`.
 
-In a list of boxes, an entry with no ISO layout is a raw box with every byte of the entry. `isIsoBoxType` returns `false` for the raw box. A write of the list returns the source bytes of the entry:
+In a list of boxes, an entry with no ISO layout is a raw box with every byte of the entry box. `isIsoBoxType` returns `false` for the raw box. A write of the list returns the source bytes of the entry:
 
 ```typescript
 import {
@@ -132,7 +132,7 @@ if (mp4a) {
 }
 ```
 
-A direct call of the three readers has the result type `AudioSampleEntry | undefined`. Test the result before you read a field:
+The result type of a direct call of the three readers includes `undefined`. Test the result before you read a field:
 
 ```typescript
 import { readMp4a, seekIsoBox } from "@svta/cml-iso-bmff";
@@ -153,10 +153,10 @@ if (stsd) {
 
 The readers follow these rules:
 
-- The reader reads the version of the parent box at `cursor.parent`. A cursor with no `parent` has no version to test, so the reader then reads every entry with an `entry_version` of 1. [Reading a field of the parent box](#reading-a-field-of-the-parent-box) lists the cursors that have the field.
+- The reader reads the version of the parent box at `cursor.parent`. A cursor with no `parent` has no version to test. The reader then reads every entry with an `entry_version` of 1. [Reading a field of the parent box](#reading-a-field-of-the-parent-box) lists the cursors that have the field.
 - The reader does not check the type of the parent box. ISO/IEC 14496-12 allows a sample entry only in an `stsd` box.
-- For a result of `undefined`, the reader reads only the first 10 bytes of the entry. An entry with fewer than 10 bytes throws a `RangeError`.
-- ISO/IEC 14496-12:2026, clause 8.5.2.3, states that the version of an `stsd` box is 0. A writer that follows that clause writes an `AudioSampleEntryV1` in an `stsd` box of version 0. That entry is a raw box.
+- For a result of `undefined`, the reader reads only the first 10 bytes of the entry body. An entry body with fewer than 10 bytes throws a `RangeError`.
+- An `AudioSampleEntryV1` in an `stsd` box of version 0 is a raw box. [Reading a field of the parent box](#reading-a-field-of-the-parent-box) names the clause that lets a writer create that entry.
 - To read the fields or the child boxes of an entry with no ISO layout, add a custom reader for the entry type. [Reading a field of the parent box](#reading-a-field-of-the-parent-box) has a reader for the sound description of a QuickTime file.
 
 ## Reading one box

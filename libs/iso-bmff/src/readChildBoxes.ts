@@ -19,7 +19,7 @@ const CONTAINER_SET: ReadonlySet<string> = /* @__PURE__ */ new Set(CONTAINERS)
  * A box with no reader and a type in `CONTAINERS` gets its child boxes in `boxes`. Any other box with no reader is a raw box.
  * A box is also a raw box if its reader returns `undefined`.
  * A built-in reader returns `undefined` for a box version that the syntax of the box does not define.
- * The audio sample entry readers return `undefined` for an entry with a layout that ISO/IEC 14496-12 does not define.
+ * A reader of an audio sample entry returns `undefined` for an entry with a layout that ISO/IEC 14496-12 does not define.
  *
  * The function stops before a truncated box: the data ends inside the box, or the size is below the header size.
  * In the child list of a box, a box with `size` 0 is also a truncated box.

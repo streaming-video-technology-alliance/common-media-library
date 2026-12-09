@@ -180,4 +180,28 @@ describe('ensureEncryptedInit', () => {
 
 		equal(Buffer.compare(result, init), 0)
 	})
+	it('should add an enca entry only for the entry with an ISO layout', () => {
+		// An mp4a entry with an entry_version of 1 and 16 more bytes, then an ec-3 entry with an entry_version of 0.
+		const quickTime =
+			'000000436d703461' +
+			'000000000000000100010000000000000002001000000000bb800000' +
+			'00000400000000000000000000000002' +
+			'0000000f6573647300000000030100'
+		const iso = '0000002465632d33' + '000000000000000100000000000000000002001000000000bb800000'
+		const stsd = `00000077737473640000000000000002${quickTime}${iso}`
+		const init = new Uint8Array(
+			hexToArrayBuffer(
+				`0000009f6d6f6f76000000977472616b0000008f6d646961000000876d696e660000007f7374626c${stsd}`,
+			),
+		)
+
+		const result = ensureEncryptedInit(init, { includeOriginal: false })
+		const text = Buffer.from(result).toString('latin1')
+		const types = ['enca', 'mp4a', 'ec-3', 'frma', 'esds'].map(type => text.split(type).length - 1)
+
+		// One enca entry with frma ec-3, the mp4a entry with its esds box, and the ec-3 entry.
+		equal(types.join(), '1,1,2,1,1')
+		equal(text.indexOf('enca') < text.indexOf('mp4a'), true)
+		equal(text.includes(Buffer.from(quickTime, 'hex').toString('latin1')), true)
+	})
 })
