@@ -7,7 +7,7 @@ import { endIsoBox } from '../endIsoBox.ts'
 /**
  * Write the `mfro` box (`MovieFragmentRandomAccessOffsetBox`).
  *
- * ISO/IEC 14496-12:2015 - 8.8.11
+ * ISO/IEC 14496-12:2026 - 8.8.11
  *
  * The writer writes the stored `parentSize`. Set `parentSize` after a change to the children of the `mfra` box.
  *

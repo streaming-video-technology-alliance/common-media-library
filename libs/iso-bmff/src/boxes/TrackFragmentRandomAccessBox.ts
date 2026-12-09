@@ -5,7 +5,7 @@ import type { TrackFragmentRandomAccessEntry } from './TrackFragmentRandomAccess
 /**
  * Track Fragment Random Access Box (`tfra`).
  *
- * ISO/IEC 14496-12:2015 - 8.8.10
+ * ISO/IEC 14496-12:2026 - 8.8.10
  *
  * @public
  */
