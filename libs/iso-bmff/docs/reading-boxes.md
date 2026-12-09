@@ -141,6 +141,8 @@ const times = seekIsoBoxes(buffer, ["moof", "traf", "tfdt"]).map(
 );
 ```
 
+An element of `times` is `undefined` for a `tfdt` box with an unknown version.
+
 The function searches every box of each type in the path. So the path `["moov", "trak"]` returns a cursor for each track. The first cursor of the array is the box that `seekIsoBox` returns. Pass one of the cursors to `seekIsoBox` or to `seekIsoBoxes` to search inside that track:
 
 ```typescript
@@ -155,6 +157,8 @@ for (const trak of seekIsoBoxes(initSegment, ["moov", "trak"])) {
 	}
 }
 ```
+
+The example logs `undefined` for a `tkhd` box or an `mdhd` box with an unknown version.
 
 The result is an empty array if the data has no box at the path. `seekIsoBoxes` also accepts a read cursor in place of the data. The search then starts at the position of that cursor, and the function does not move that cursor. The third argument takes the `int64` option. For a box with fields before its child boxes, move the position of a cursor past the fields first, as for `seekIsoBox`.
 
@@ -235,6 +239,8 @@ if (moof) {
 	}
 }
 ```
+
+The example logs `undefined` for the fields of a `tfhd` box or a `trun` box with an unknown version.
 
 By default, the iteration stops before a truncated box. The cursors have the readers map, the `int64` option, and the `truncated` option of the input. So `readChildBoxes(child)` reads the child boxes of a container with the same configuration. The function creates a cursor for each box. In a loop that reads no content, `nextIsoBox` steps over the boxes and creates no cursor.
 
@@ -630,12 +636,14 @@ A player often needs the number of samples and the duration of a track fragment,
 import { readTfhd, readTrex, readTrunTotals, seekIsoBox, seekIsoBoxes } from "@svta/cml-iso-bmff";
 
 const trex = seekIsoBox(initSegment, ["moov", "mvex", "trex"]);
-const trexDuration = (trex ? readTrex(trex)?.defaultSampleDuration : undefined) ?? 0;
+const trackDefaults = trex ? readTrex(trex) : undefined;
 const traf = seekIsoBox(buffer, ["moof", "traf"]);
+const tfhd = traf ? seekIsoBox(traf, ["tfhd"]) : null;
+const fragmentDefaults = tfhd ? readTfhd(tfhd) : undefined;
 
-if (traf) {
-	const tfhd = seekIsoBox(traf, ["tfhd"]);
-	const defaultDuration = (tfhd ? readTfhd(tfhd)?.defaultSampleDuration : undefined) ?? trexDuration;
+if (traf && fragmentDefaults && trackDefaults) {
+	const defaultDuration =
+		fragmentDefaults.defaultSampleDuration ?? trackDefaults.defaultSampleDuration;
 	let duration = 0;
 
 	for (const cursor of seekIsoBoxes(traf, ["trun"])) {
@@ -649,7 +657,7 @@ if (traf) {
 }
 ```
 
-The total uses only the values of the sample records. `totalSampleDuration` is `undefined` for a box with no flag 0x000100. In that case, your code applies the default of the `tfhd` box. If the `tfhd` box has no default, your code applies the default of the `trex` box. The `trex` box is the one with the `trackId` of the `tfhd` box. The result is not a box object, so the function is not a reader of the `readers` map. To read a field of one sample, use `readTrun` and `resolveTrunSamples`.
+The total uses only the values of the sample records. `totalSampleDuration` is `undefined` for a box with no flag 0x000100. In that case, your code applies the default of the `tfhd` box. If the `tfhd` box has no default, your code applies the default of the `trex` box. The `trex` box is the one with the `trackId` of the `tfhd` box. `readTfhd` and `readTrex` return `undefined` for an unknown box version. The example then calculates no duration, because that box gives no default. The result is not a box object, so the function is not a reader of the `readers` map. To read a field of one sample, use `readTrun` and `resolveTrunSamples`.
 
 ## Reading 64-bit fields
 
