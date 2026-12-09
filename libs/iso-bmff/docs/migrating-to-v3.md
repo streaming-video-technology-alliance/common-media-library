@@ -10,48 +10,27 @@ Version 3.0.0 changes the result of a built-in reader for a box with an unknown 
 The guide uses two terms:
 
 - A **box object** is an object with a `type` field and the fields of the box, such as the result of `readTfdt`.
-- A **raw box** is the result of `readIsoBoxes` for a box that no reader read: `{ type, bytes, headerSize }`.
+- A **raw box** is `{ type, bytes, headerSize }`. `readIsoBoxes` returns a raw box for a box with no reader and a type outside `CONTAINERS`. `readIsoBoxes` also returns a raw box if the reader of the box returns `undefined`.
 
 ## Unknown box versions
 
-ISO/IEC 14496-12:2026, clause 4.2.2, requires a reader to skip a full box with an unrecognized version. In version 2, every built-in reader returns a box object for every version. A `tfdt` box of version 2 then gives a decode time from the layout of version 0.
+ISO/IEC 14496-12:2026, clause 4.2.2, requires a reader to skip a full box if the reader does not know the version of the box. In version 2 of the package, every built-in reader returns a box object for every box version. A `tfdt` box with a `version` of 2 then gives a decode time from the layout of version 0.
 
-In version 3.0.0, 41 built-in readers return `undefined` for a version that the syntax of the box does not define. [Unknown box versions](reading-boxes.md#unknown-box-versions) in the reading guide lists the 41 readers and their known versions. `readPssh`, `readTenc`, and the writers do not change.
+In version 3.0.0, 41 built-in readers return `undefined` for an unknown version. [Unknown box versions](reading-boxes.md#unknown-box-versions) in the reading guide defines that term and lists the 41 readers with their known versions. `readPssh`, `readTenc`, and the writers do not change.
 
 The change has three effects:
 
-- **A use of the result as a box does not compile.** The result type of each of the 41 readers is `Box | undefined`. A field read on the result is an error. An assignment of the result to a variable of the box type is also an error.
+- **A use of the result as a box does not compile.** The result type of each of the 41 readers includes `undefined`. A field read on the result is an error. An assignment of the result to a variable of the box type is also an error.
 - **A direct call returns `undefined` for an unknown version.** JavaScript code that reads a field of the result with no test throws a `TypeError`.
 - **A list of boxes has a raw box for an unknown version.** Code that tests `box.type` and then reads a field gets `undefined` for the field.
 
-The last two effects apply only to a box with a version that the spec does not define.
+The last two effects apply only to a box with an unknown version.
 
-The compiler does not report two patterns: a spread of the result, and an argument that accepts `undefined`. The table at the end of this section has the replacement for each pattern.
+The compiler does not report two patterns: a spread of the result, and an argument that accepts `undefined`.
 
-Test the result of a direct call before you read a field:
+Test the result of a direct call before you read a field. In a list of boxes, narrow each box with `isIsoBoxType`. The function returns `false` for a raw box. [Unknown box versions](reading-boxes.md#unknown-box-versions) in the reading guide has an example of each case. The table shows each pattern and its replacement:
 
-```typescript
-import { readTfdt, seekIsoBox } from "@svta/cml-iso-bmff";
-
-const cursor = seekIsoBox(buffer, ["moof", "traf", "tfdt"]);
-
-// Version 2: const time = cursor ? readTfdt(cursor).baseMediaDecodeTime : null;
-const time = cursor ? readTfdt(cursor)?.baseMediaDecodeTime : null;
-```
-
-In a list of boxes, narrow each box with `isIsoBoxType`. The function returns `false` for a raw box:
-
-```typescript
-import { isIsoBoxType, readIsoBoxes, readTfdt } from "@svta/cml-iso-bmff";
-
-for (const box of readIsoBoxes(buffer, { readers: { tfdt: readTfdt } })) {
-	if (isIsoBoxType("tfdt", box)) {
-		console.log(box.baseMediaDecodeTime);
-	}
-}
-```
-
-| Version 2 | Version 3.0.0 |
+| Package version 2 | Package version 3.0.0 |
 |---|---|
 | `readTfdt(cursor).baseMediaDecodeTime` | `readTfdt(cursor)?.baseMediaDecodeTime`, or a test of the result for `undefined` |
 | `const box: MovieFragmentHeaderBox = readMfhd(cursor)` | `const box = readMfhd(cursor)`, then a test of `box` |
@@ -65,4 +44,4 @@ for (const box of readIsoBoxes(buffer, { readers: { tfdt: readTfdt } })) {
 
 A custom reader of any box type can also return `undefined`. `readIsoBoxes` then returns a raw box for that box.
 
-To write a box with a version that the package does not know, pass a raw box. The write functions copy its bytes. A read and then a write of such a box return the source bytes.
+To write a box with an unknown version, pass a raw box. The write functions copy its bytes. A read and then a write of such a box return the source bytes.

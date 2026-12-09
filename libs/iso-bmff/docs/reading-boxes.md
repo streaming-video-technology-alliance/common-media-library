@@ -61,7 +61,7 @@ A box object from a built-in reader has every key of its type. A field that the 
 
 ## Unknown box versions
 
-ISO/IEC 14496-12:2026, clause 4.2.2, requires a reader to skip a full box with an unrecognized version. A built-in reader therefore returns `undefined` for a version that the syntax of the box does not define. The reader then reads only the version byte, and throws no error. The table shows the versions that each reader knows:
+ISO/IEC 14496-12:2026, clause 4.2.2, requires a reader to skip a full box if the reader does not know the version of the box. A built-in reader therefore returns `undefined` for an unknown version. The reader then reads only the version byte, and throws no error. An **unknown version** is a version outside the known versions of the reader. The table shows the versions that each reader knows:
 
 | Readers | Known versions |
 |---|---|
@@ -69,7 +69,7 @@ ISO/IEC 14496-12:2026, clause 4.2.2, requires a reader to skip a full box with a
 | `readArdi`, `readCo64`, `readDref`, `readElng`, `readHdlr`, `readKind`, `readLabl`, `readMeta`, `readMfhd`, `readMfro`, `readPrsl`, `readSchm`, `readSdtp`, `readSmhd`, `readSsix`, `readStco`, `readSthd`, `readStsc`, `readStss`, `readStsz`, `readStts`, `readStz2`, `readTfhd`, `readTrex`, `readUrl`, `readUrn`, `readVmhd` | 0 |
 | `readPssh`, `readTenc` | Every version. The syntax of these boxes defines a layout for each version. |
 
-A reader of a box that is not a full box has no version to test. That reader always returns a box object.
+A built-in reader of a box that is not a full box has no version to test. That reader returns a box object for every box. The reader of the `uuid` key returns `undefined` for a user type with no reader.
 
 In a list of boxes, a box with an unknown version is a raw box. `isIsoBoxType` returns `false` for a raw box, so code that narrows with `isIsoBoxType` skips the box. A write of the list returns the source bytes of the box:
 
@@ -84,7 +84,7 @@ for (const box of readIsoBoxes(buffer, { readers: { tfdt: readTfdt } })) {
 }
 ```
 
-A direct call of a reader in the first two rows of the table has the result type `Box | undefined`. Test the result before you read a field:
+The result type of a direct call of a reader in the first two rows of the table includes `undefined`. Test the result before you read a field:
 
 ```typescript
 import { readTfdt, seekIsoBox } from "@svta/cml-iso-bmff";
@@ -788,6 +788,11 @@ import {
 
 const readTfdtWide = <V extends IsoInt64>(cursor: IsoBoxReadCursor<V>) => {
 	const version = readUint8(cursor);
+
+	if (version > 1) {
+		return undefined;
+	}
+
 	const flags = readUint24(cursor);
 	const baseMediaDecodeTime = readWideUint(cursor, version === 1 ? 8 : 4);
 	return {
@@ -812,7 +817,7 @@ const readers = { tfdt: readTfdtWide };
 const stored = readIsoBoxes(buffer, { int64: readInt64AsBigInt, readers });
 ```
 
-The result type follows the `int64` option, not the readers map. With `isIsoBoxType("tfdt", box)`, the box has the built-in type with `bigint` fields. To read the `source` field, cast the box to `ReturnType<typeof readTfdtWide<bigint>>`.
+The result type follows the `int64` option, not the readers map. With `isIsoBoxType("tfdt", box)`, the box has the built-in type with `bigint` fields. To read the `source` field, cast the box to `NonNullable<ReturnType<typeof readTfdtWide<bigint>>>`.
 
 TypeScript reads the type of the `int64` function to select the type of the fields. Pass a named function, such as `readInt64AsBigInt`. For a function that you write inside the configuration object, give the `cursor` parameter the type `IsoBoxReadCursor<IsoInt64>`. Without that type, a function after a `readers` map with a generic reader can fail to compile.
 
@@ -869,6 +874,11 @@ import {
 
 const readTfdtExact = (cursor: IsoBoxReadCursor) => {
 	const version = readUint8(cursor);
+
+	if (version > 1) {
+		return undefined;
+	}
+
 	const flags = readUint24(cursor);
 	const exactTime =
 		version === 1 ? readUint64(cursor) : BigInt(readUint32(cursor));
@@ -887,7 +897,7 @@ const boxes = readIsoBoxes(buffer, {
 	},
 });
 
-type TfdtExact = ReturnType<typeof readTfdtExact>;
+type TfdtExact = NonNullable<ReturnType<typeof readTfdtExact>>;
 
 for (const box of boxes) {
 	if (isIsoBoxType("tfdt", box)) {
