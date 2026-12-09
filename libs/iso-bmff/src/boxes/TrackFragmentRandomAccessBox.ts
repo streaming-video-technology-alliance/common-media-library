@@ -16,7 +16,7 @@ export type TrackFragmentRandomAccessBox<V extends IsoInt64 = number> = FullBox 
 	lengthSizeOfTrafNum: number
 	/** The byte length of the `trunNumber` field of each entry, minus one. */
 	lengthSizeOfTrunNum: number
-	/** The byte length of the `sampleNumber` field of each entry, minus one. */
+	/** The byte length of the `sampleDelta` field of each entry, minus one. */
 	lengthSizeOfSampleNum: number
 	entries: TrackFragmentRandomAccessEntry<V>[]
 }

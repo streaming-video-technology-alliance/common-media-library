@@ -19,6 +19,6 @@ export function readMfro(cursor: IsoBoxReadCursor<IsoInt64>): MovieFragmentRando
 		type: 'mfro',
 		version: readUint8(cursor),
 		flags: readUint24(cursor),
-		mfraSize: readUint32(cursor),
+		parentSize: readUint32(cursor),
 	}
 }

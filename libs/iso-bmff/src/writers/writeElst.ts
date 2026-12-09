@@ -30,7 +30,7 @@ export function writeElst(cursor: IsoBoxWriteCursor, box: EditListBox<IsoInt64>)
 	writeUint32(cursor, box.entries.length)
 
 	for (const entry of box.entries) {
-		writeWideUint(cursor, entry.segmentDuration, size)
+		writeWideUint(cursor, entry.editDuration, size)
 		writeWideInt(cursor, entry.mediaTime, size)
 		writeInt16(cursor, entry.mediaRateInteger)
 		writeInt16(cursor, entry.mediaRateFraction)

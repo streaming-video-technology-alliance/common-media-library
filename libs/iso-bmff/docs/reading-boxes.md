@@ -484,7 +484,7 @@ The list of a cursor from `createIsoBoxReadCursor` is a top-level list, even if 
 
 Some QuickTime files have 4 zero bytes after the last child box of a `udta` box. Other QuickTime files have those bytes at the end of an `avc1` or `hvc1` sample entry. A box header has at least 8 bytes, so the reader stops before those bytes. The box object has the child boxes and no field for those bytes.
 
-A writer builds a container or a sample entry from the child boxes of the box object. A write therefore omits those bytes. The written box is shorter than the source box by those bytes. If the `moov` box precedes the `mdat` box, the chunk offsets of the written file then address other bytes. The `mfraSize` field of an `mfro` box has the same limit. See [Writing a changed `mfra` box](writing-boxes.md#writing-a-changed-mfra-box).
+A writer builds a container or a sample entry from the child boxes of the box object. A write therefore omits those bytes. The written box is shorter than the source box by those bytes. If the `moov` box precedes the `mdat` box, the chunk offsets of the written file then address other bytes. The `parentSize` field of an `mfro` box has the same limit. See [Writing a changed `mfra` box](writing-boxes.md#writing-a-changed-mfra-box).
 
 ### Throwing for an incomplete box
 
@@ -621,7 +621,7 @@ The option applies to these fields:
 | `emsg`                 | `presentationTime`                              |
 | `mehd`                 | `fragmentDuration`                              |
 | `mvhd`, `mdhd`, `tkhd` | `creationTime`, `modificationTime`, `duration`  |
-| `elst`                 | `segmentDuration` and `mediaTime` of each entry |
+| `elst`                 | `editDuration` and `mediaTime` of each entry    |
 | `tfhd`                 | `baseDataOffset`                                |
 | `co64`                 | each entry of `chunkOffset`                     |
 

@@ -4,11 +4,11 @@ import type { IsoInt64 } from '../IsoInt64.ts'
 /**
  * Sub Track Box (`strk`).
  *
- * ISO/IEC 14496-12:2015 - 8.14.3
+ * ISO/IEC 14496-12:2026 - 8.13.3
  *
  * @public
  */
-export type SubTrack<V extends IsoInt64 = number> = {
+export type SubTrackBox<V extends IsoInt64 = number> = {
 	type: 'strk'
 	boxes: ParsedIsoBox<V>[]
 }

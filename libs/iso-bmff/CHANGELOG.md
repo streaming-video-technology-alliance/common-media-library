@@ -8,6 +8,26 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Added
+
+- The guide [Migrating to version 3](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/migrating-to-v3.md) lists each change of version 3.0.0 and its replacement ([#804](https://github.com/streaming-video-technology-alliance/common-media-library/pull/804)).
+
+### Changed
+
+- Each entry of an `elst` box now has the field `editDuration`, the name of ISO/IEC 14496-12:2026. The old name is `segmentDuration`. Replace `entry.segmentDuration` with `entry.editDuration` ([#804](https://github.com/streaming-video-technology-alliance/common-media-library/pull/804)).
+- Each entry of a `tfra` box now has the field `sampleDelta`, the name of the 2026 edition. The old name is `sampleNumber`. Replace `entry.sampleNumber` with `entry.sampleDelta`, and keep `sampleNumber` of the `stss` box ([#804](https://github.com/streaming-video-technology-alliance/common-media-library/pull/804)).
+- The `mfro` box now has the field `parentSize`, the name of the 2026 edition. The old name is `mfraSize`. Replace `box.mfraSize` with `box.parentSize` ([#804](https://github.com/streaming-video-technology-alliance/common-media-library/pull/804)).
+- At run time, a read of `segmentDuration`, `sampleNumber` of a `tfra` entry, or `mfraSize` returns `undefined`. The compiler does not report code that reads a field with a string key. `writeElst`, `writeTfra`, and `writeMfro` throw a `RangeError` for a box with only the old field name ([#804](https://github.com/streaming-video-technology-alliance/common-media-library/pull/804)).
+- The type of the `strk` box now has the name `SubTrackBox`, the class name of the 2026 edition. The old name is `SubTrack`. Replace each reference, because the package has no alias for the old name ([#804](https://github.com/streaming-video-technology-alliance/common-media-library/pull/804)).
+- The type of the `strd` box now has the name `SubTrackDefinitionBox`, the class name of the 2026 edition. The old name is `SubTrackDefinition`. Replace each reference, because the package has no alias for the old name ([#804](https://github.com/streaming-video-technology-alliance/common-media-library/pull/804)).
+- With the default configuration, `readIsoBoxes` now returns a `meco` box as a raw box, because the 2026 edition no longer defines the box. `isContainer` returns `false` for that box, and `findIsoBox` does not find a box inside it. `writeIsoBoxes` writes the same bytes ([#804](https://github.com/streaming-video-technology-alliance/common-media-library/pull/804)).
+
+### Removed
+
+- `readMeco` and `writeMeco` are removed. To read the child boxes of a `meco` box, add a custom reader and a custom writer. The guide [Migrating to version 3](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/migrating-to-v3.md#the-meco-box) shows both functions ([#804](https://github.com/streaming-video-technology-alliance/common-media-library/pull/804)).
+- The type `AdditionalMetadataContainerBox` is removed. Declare a box type for `meco` in `IsoCustomBoxMap` ([#804](https://github.com/streaming-video-technology-alliance/common-media-library/pull/804)).
+- The `meco` key of `IsoBoxMap` and `IsoBoxContainerMap` and the `meco` item of `CONTAINERS` are removed ([#804](https://github.com/streaming-video-technology-alliance/common-media-library/pull/804)).
+
 ## [2.2.0] - 2026-12-09
 
 ### Added

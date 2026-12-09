@@ -30,7 +30,7 @@ export function readElst<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): EditL
 
 	for (let i = 0; i < entryCount; i++) {
 		entries.push({
-			segmentDuration: readWideUint(cursor, size),
+			editDuration: readWideUint(cursor, size),
 			mediaTime: readWideInt(cursor, size),
 			mediaRateInteger: readInt16(cursor),
 			mediaRateFraction: readInt16(cursor),

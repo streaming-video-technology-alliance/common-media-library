@@ -47,7 +47,7 @@ export function readTfra<V extends IsoInt64>(
 			moofOffset: readWideUint(cursor, size),
 			trafNumber: readTrafNumber(cursor),
 			trunNumber: readTrunNumber(cursor),
-			sampleNumber: readSampleNumber(cursor),
+			sampleDelta: readSampleNumber(cursor),
 		})
 	}
 

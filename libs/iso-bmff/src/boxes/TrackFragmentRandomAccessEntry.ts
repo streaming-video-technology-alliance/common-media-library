@@ -10,5 +10,6 @@ export type TrackFragmentRandomAccessEntry<V extends IsoInt64 = number> = {
 	moofOffset: V
 	trafNumber: number
 	trunNumber: number
-	sampleNumber: number
+	/** The number of the sync sample in its `trun` box. The first sample of the `trun` box has the number 1. */
+	sampleDelta: number
 }

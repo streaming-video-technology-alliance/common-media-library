@@ -11,7 +11,7 @@ import { writeContainerBox } from '../utils/writeContainerBox.ts'
  *
  * Each 64-bit integer field of a child box is a `number` or a `bigint`.
  *
- * The writer does not change the `mfraSize` field of the `mfro` child. Set `mfraSize` after a change to the children.
+ * The writer does not change the `parentSize` field of the `mfro` child. Set `parentSize` after a change to the children.
  *
  * @param cursor - The write cursor
  * @param box - The `MovieFragmentRandomAccessBox` fields to write

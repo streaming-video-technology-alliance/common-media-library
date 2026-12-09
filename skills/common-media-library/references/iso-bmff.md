@@ -69,6 +69,7 @@ Some exports need a runtime API:
 - [Writing boxes](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/writing-boxes.md) - Write boxes to a byte array or a stream
 - [Utilities](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/utilities.md) - Traverse boxes and type guards
 - [Migrating to version 2](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/migrating-to-v2.md) - Update code from version 1 to version 2.0.0
+- [Migrating to version 3](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/migrating-to-v3.md) - Update code from version 2 to version 3.0.0
 
 <!-- libs/iso-bmff/docs/migrating-to-v2.md -->
 ---
@@ -387,6 +388,131 @@ The compiler does not report these changes.
 | `IsoBoxWriter<B>` returns an `ArrayBufferView` | `IsoBoxWriter<B>` takes the cursor and the box, and returns nothing |
 | `IsoBoxReaderMap` and `IsoBoxWriterMap` accept a function under any key | The maps take a key of `IsoBoxMap` only. A reader returns the box type of that key, and a writer takes that box type. Add another box type to `IsoCustomBoxMap`. |
 | `CONTAINERS` is a `string[]`, and code can add a type with `push` | `CONTAINERS` is a `readonly string[]`. To read another container box, add a reader that calls `readChildBoxes`. |
+
+<!-- libs/iso-bmff/docs/migrating-to-v3.md -->
+---
+title: Migrating to Version 3
+description: Update code from version 2 to version 3.0.0
+---
+
+# Migrating to Version 3
+
+Version 3.0.0 uses the names of ISO/IEC 14496-12:2026. Version 2 uses the names of the 2015 edition.
+
+The compiler reports most changes. The tables in this guide list each change and its replacement.
+
+A **raw box** is the result of `readIsoBoxes` for a box with no reader and a type outside `CONTAINERS`: `{ type, bytes, headerSize }`.
+
+## Renamed fields
+
+Three fields have the name of the 2026 edition. The value of each field does not change.
+
+| Box | Type | Version 2 | Version 3.0.0 |
+|---|---|---|---|
+| `elst` | `EditListEntry` | `segmentDuration` | `editDuration` |
+| `tfra` | `TrackFragmentRandomAccessEntry` | `sampleNumber` | `sampleDelta` |
+| `mfro` | `MovieFragmentRandomAccessOffsetBox` | `mfraSize` | `parentSize` |
+
+`sampleNumber` of the `stss` box does not change.
+
+```typescript
+import { findIsoBox, isIsoBoxType, readElst, readIsoBoxes } from "@svta/cml-iso-bmff";
+
+const boxes = readIsoBoxes(initSegment, { readers: { elst: readElst } });
+const elst = findIsoBox(boxes, (box) => isIsoBoxType("elst", box));
+
+// Version 2: elst?.entries[0]?.segmentDuration
+console.log(elst?.entries[0]?.editDuration);
+```
+
+The compiler reports an old field name on a typed box. The compiler does not report code that reads a field with a string key. At run time, a read of an old field name returns `undefined`.
+
+`writeElst`, `writeTfra`, and `writeMfro` throw a `RangeError` for a box that has only the old field name.
+
+## Renamed types
+
+Two box types have the class name of the 2026 edition. The package has no alias for an old type name.
+
+| Box | Version 2 | Version 3.0.0 |
+|---|---|---|
+| `strk` | `SubTrack` | `SubTrackBox` |
+| `strd` | `SubTrackDefinition` | `SubTrackDefinitionBox` |
+
+`readStrk`, `writeStrk`, `readStrd`, and `writeStrd` keep their names. Their parameter types and return types use the new type names.
+
+## The `meco` box
+
+The 2026 edition no longer defines the `meco` box. Version 3.0.0 removes each part of the package for that box.
+
+| Version 2 | Version 3.0.0 |
+|---|---|
+| `readMeco`, `writeMeco` | A custom reader and a custom writer. See the example in this section. |
+| `AdditionalMetadataContainerBox` | A box type of your program in `IsoCustomBoxMap` |
+| The `meco` key of `IsoBoxMap` and `IsoBoxContainerMap` | No key. `IsoBoxMap` has the key again after a declaration in `IsoCustomBoxMap`. |
+| The `meco` item of `CONTAINERS` | No item |
+
+With the default configuration, a `meco` box is a raw box:
+
+| Call | Version 2 | Version 3.0.0 |
+|---|---|---|
+| `readIsoBoxes` | A box object with the child boxes in `boxes` | A raw box with `bytes` |
+| `writeIsoBoxes` with that result | The same bytes | The same bytes |
+| `isContainer` with that result | `true` | `false` |
+| `findIsoBox`, `filterIsoBoxes`, or `traverseIsoBoxes` for a box inside the `meco` box | Finds the box | Does not find the box |
+| `seekIsoBox` or `seekIsoBoxes` with a path through `meco` | Finds the box | Finds the box |
+
+To read the child boxes, declare the box type and add a reader to the configuration. A write of that box object also needs a writer for `meco`:
+
+```typescript
+import {
+	beginIsoBox,
+	createDefaultReaderConfig,
+	createDefaultWriterConfig,
+	endIsoBox,
+	readChildBoxes,
+	readIsoBoxes,
+	writeChildBoxes,
+	writeIsoBoxes,
+	type IsoBoxReadCursor,
+	type IsoBoxWriteCursor,
+	type ParsedIsoBox,
+} from "@svta/cml-iso-bmff";
+
+type MecoBox = { type: "meco"; boxes: ParsedIsoBox[] };
+
+declare module "@svta/cml-iso-bmff" {
+	interface IsoCustomBoxMap {
+		meco: MecoBox;
+	}
+}
+
+const readMeco = (cursor: IsoBoxReadCursor): MecoBox => ({
+	type: "meco",
+	boxes: readChildBoxes(cursor),
+});
+
+const writeMeco = (cursor: IsoBoxWriteCursor, box: MecoBox) => {
+	const start = beginIsoBox(cursor, box.type);
+	writeChildBoxes(cursor, box.boxes);
+	endIsoBox(cursor, start);
+};
+
+const readConfig = createDefaultReaderConfig();
+const boxes = readIsoBoxes(buffer, {
+	...readConfig,
+	readers: { ...readConfig.readers, meco: readMeco },
+});
+
+const writeConfig = createDefaultWriterConfig();
+const bytes = writeIsoBoxes(boxes, {
+	...writeConfig,
+	writers: { ...writeConfig.writers, meco: writeMeco },
+});
+```
+
+With no writer for `meco`, `writeIsoBoxes` throws an `Error` with the message "No writer found for box type: meco".
+
+The example reads with no `int64` option. With `readInt64AsBigInt`, declare `boxes` as `ParsedIsoBox<bigint>[]` and the cursor of the reader as `IsoBoxReadCursor<bigint>`. See [Custom readers and the option](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#custom-readers-and-the-option).
 
 <!-- libs/iso-bmff/docs/reading-boxes.md -->
 ---
@@ -875,7 +1001,7 @@ The list of a cursor from `createIsoBoxReadCursor` is a top-level list, even if 
 
 Some QuickTime files have 4 zero bytes after the last child box of a `udta` box. Other QuickTime files have those bytes at the end of an `avc1` or `hvc1` sample entry. A box header has at least 8 bytes, so the reader stops before those bytes. The box object has the child boxes and no field for those bytes.
 
-A writer builds a container or a sample entry from the child boxes of the box object. A write therefore omits those bytes. The written box is shorter than the source box by those bytes. If the `moov` box precedes the `mdat` box, the chunk offsets of the written file then address other bytes. The `mfraSize` field of an `mfro` box has the same limit. See [Writing a changed `mfra` box](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/writing-boxes.md#writing-a-changed-mfra-box).
+A writer builds a container or a sample entry from the child boxes of the box object. A write therefore omits those bytes. The written box is shorter than the source box by those bytes. If the `moov` box precedes the `mdat` box, the chunk offsets of the written file then address other bytes. The `parentSize` field of an `mfro` box has the same limit. See [Writing a changed `mfra` box](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/writing-boxes.md#writing-a-changed-mfra-box).
 
 ### Throwing for an incomplete box
 
@@ -1012,7 +1138,7 @@ The option applies to these fields:
 | `emsg`                 | `presentationTime`                              |
 | `mehd`                 | `fragmentDuration`                              |
 | `mvhd`, `mdhd`, `tkhd` | `creationTime`, `modificationTime`, `duration`  |
-| `elst`                 | `segmentDuration` and `mediaTime` of each entry |
+| `elst`                 | `editDuration` and `mediaTime` of each entry    |
 | `tfhd`                 | `baseDataOffset`                                |
 | `co64`                 | each entry of `chunkOffset`                     |
 
@@ -1727,7 +1853,7 @@ const tfdt = cursor.bytes.slice(0, cursor.pos);
 
 ## Writing a changed `mfra` box
 
-The `mfraSize` field of an `mfro` box is the size in bytes of the enclosing `mfra` box. `writeMfro` writes the stored value, and `writeMfra` does not change it. After a change to the children of an `mfra` box, set `mfraSize` to the new size of the `mfra` box.
+The `parentSize` field of an `mfro` box is the size in bytes of the enclosing `mfra` box. `writeMfro` writes the stored value, and `writeMfra` does not change it. After a change to the children of an `mfra` box, set `parentSize` to the new size of the `mfra` box.
 
 ## Type safety
 
@@ -1776,12 +1902,6 @@ const box = {
 > Do not edit this file. It is a report generated by [API Extractor](https://api-extractor.com/).
 
 ```ts
-
-// @public
-export type AdditionalMetadataContainerBox<V extends IsoInt64 = number> = {
-    type: "meco";
-    boxes: ParsedIsoBox<V>[];
-};
 
 // @public
 export type AudioRenderingIndicationBox = FullBox & {
@@ -1915,7 +2035,7 @@ export type EditListBox<V extends IsoInt64 = number> = FullBox & {
 
 // @public
 export type EditListEntry<V extends IsoInt64 = number> = {
-    segmentDuration: V;
+    editDuration: V;
     mediaTime: V;
     mediaRateInteger: number;
     mediaRateFraction: number;
@@ -2028,7 +2148,6 @@ export type IsoBoxContainerMap<V extends IsoInt64 = number> = {
     grpl: GroupsListBox<V>;
     ludt: LoudnessBox<V>;
     mdia: MediaBox<V>;
-    meco: AdditionalMetadataContainerBox<V>;
     mfra: MovieFragmentRandomAccessBox<V>;
     minf: MediaInformationBox<V>;
     moof: MovieFragmentBox<V>;
@@ -2038,8 +2157,8 @@ export type IsoBoxContainerMap<V extends IsoInt64 = number> = {
     schi: SchemeInformationBox<V>;
     sinf: ProtectionSchemeInfoBox<V>;
     stbl: SampleTableBox<V>;
-    strd: SubTrackDefinition<V>;
-    strk: SubTrack<V>;
+    strd: SubTrackDefinitionBox<V>;
+    strk: SubTrackBox<V>;
     traf: TrackFragmentBox<V>;
     trak: TrackBox<V>;
     tref: TrackReferenceBox<V>;
@@ -2169,7 +2288,6 @@ export type IsoBuiltInBoxMap<V extends IsoInt64 = number> = {
     mdat: MediaDataBox;
     mdhd: MediaHeaderBox<V>;
     mdia: MediaBox<V>;
-    meco: AdditionalMetadataContainerBox<V>;
     mehd: MovieExtendsHeaderBox<V>;
     meta: MetaBox<V>;
     mfhd: MovieFragmentHeaderBox;
@@ -2198,8 +2316,8 @@ export type IsoBuiltInBoxMap<V extends IsoInt64 = number> = {
     stbl: SampleTableBox<V>;
     stco: ChunkOffsetBox;
     sthd: SubtitleMediaHeaderBox;
-    strd: SubTrackDefinition<V>;
-    strk: SubTrack<V>;
+    strd: SubTrackDefinitionBox<V>;
+    strk: SubTrackBox<V>;
     stsc: SampleToChunkBox;
     stsd: SampleDescriptionBox<V>;
     stss: SyncSampleBox;
@@ -2376,7 +2494,7 @@ export type MovieFragmentRandomAccessBox<V extends IsoInt64 = number> = {
 // @public
 export type MovieFragmentRandomAccessOffsetBox = FullBox & {
     type: "mfro";
-    mfraSize: number;
+    parentSize: number;
 };
 
 // @public
@@ -2560,9 +2678,6 @@ export function readMdhd<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): Media
 export function readMdia<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): MediaBox<V>;
 
 // @public
-export function readMeco<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): AdditionalMetadataContainerBox<V>;
-
-// @public
 export function readMehd<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): MovieExtendsHeaderBox<V>;
 
 // @public
@@ -2644,10 +2759,10 @@ export function readStco(cursor: IsoBoxReadCursor<IsoInt64>): ChunkOffsetBox;
 export function readSthd(cursor: IsoBoxReadCursor<IsoInt64>): SubtitleMediaHeaderBox;
 
 // @public
-export function readStrd<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): SubTrackDefinition<V>;
+export function readStrd<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): SubTrackDefinitionBox<V>;
 
 // @public
-export function readStrk<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): SubTrack<V>;
+export function readStrk<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): SubTrackBox<V>;
 
 // @public
 export function readStsc(cursor: IsoBoxReadCursor<IsoInt64>): SampleToChunkBox;
@@ -2948,13 +3063,13 @@ export type SubtitleMediaHeaderBox = FullBox & {
 };
 
 // @public
-export type SubTrack<V extends IsoInt64 = number> = {
+export type SubTrackBox<V extends IsoInt64 = number> = {
     type: "strk";
     boxes: ParsedIsoBox<V>[];
 };
 
 // @public
-export type SubTrackDefinition<V extends IsoInt64 = number> = {
+export type SubTrackDefinitionBox<V extends IsoInt64 = number> = {
     type: "strd";
     boxes: ParsedIsoBox<V>[];
 };
@@ -3043,7 +3158,7 @@ export type TrackFragmentRandomAccessEntry<V extends IsoInt64 = number> = {
     moofOffset: V;
     trafNumber: number;
     trunNumber: number;
-    sampleNumber: number;
+    sampleDelta: number;
 };
 
 // @public
@@ -3313,9 +3428,6 @@ export function writeMdhd(cursor: IsoBoxWriteCursor, box: MediaHeaderBox<IsoInt6
 export function writeMdia(cursor: IsoBoxWriteCursor, box: MediaBox<IsoInt64>): void;
 
 // @public
-export function writeMeco(cursor: IsoBoxWriteCursor, box: AdditionalMetadataContainerBox<IsoInt64>): void;
-
-// @public
 export function writeMehd(cursor: IsoBoxWriteCursor, box: MovieExtendsHeaderBox<IsoInt64>): void;
 
 // @public
@@ -3397,10 +3509,10 @@ export function writeStco(cursor: IsoBoxWriteCursor, box: ChunkOffsetBox): void;
 export function writeSthd(cursor: IsoBoxWriteCursor, box: SubtitleMediaHeaderBox): void;
 
 // @public
-export function writeStrd(cursor: IsoBoxWriteCursor, box: SubTrackDefinition<IsoInt64>): void;
+export function writeStrd(cursor: IsoBoxWriteCursor, box: SubTrackDefinitionBox<IsoInt64>): void;
 
 // @public
-export function writeStrk(cursor: IsoBoxWriteCursor, box: SubTrack<IsoInt64>): void;
+export function writeStrk(cursor: IsoBoxWriteCursor, box: SubTrackBox<IsoInt64>): void;
 
 // @public
 export function writeStsc(cursor: IsoBoxWriteCursor, box: SampleToChunkBox): void;

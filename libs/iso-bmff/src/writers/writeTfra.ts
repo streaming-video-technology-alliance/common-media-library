@@ -49,7 +49,7 @@ export function writeTfra(
 		writeWideUint(cursor, entry.moofOffset, size)
 		writeTrafNumber(cursor, entry.trafNumber)
 		writeTrunNumber(cursor, entry.trunNumber)
-		writeSampleNumber(cursor, entry.sampleNumber)
+		writeSampleNumber(cursor, entry.sampleDelta)
 	}
 
 	endIsoBox(cursor, start)
