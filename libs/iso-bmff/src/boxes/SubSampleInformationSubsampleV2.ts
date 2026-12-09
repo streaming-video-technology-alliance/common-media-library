@@ -1,13 +1,13 @@
 import type { SubSampleReferenceTableEntry } from './SubSampleReferenceTableEntry.ts'
 
 /**
- * A sub-sample of an entry of a version 2 Sub-Sample Information Box (`subs`).
+ * A sub-sample of an entry of a Sub-Sample Information Box (`subs`) of version 2.
+ *
+ * ISO/IEC 14496-12:2026 - 8.7.7
  *
  * A sub-sample has one of two forms.
  * The first form has `referenceIdx`, the index of an entry in the Sub-Sample Reference Table Box (`ssrt`).
  * The second form has the properties of the sub-sample.
- *
- * ISO/IEC 14496-12:2026 - 8.7.7
  *
  * @public
  */

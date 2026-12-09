@@ -15,7 +15,7 @@ The write functions check a box object against its box type. A box object has th
 
 If you provide box objects, also provide a configuration object that names the writers for those box types. The key of the `writers` map is the exact four-character type. The keys `'url '` and `'urn '` have a trailing space. The keys `url` and `urn` also find the writers of those boxes.
 
-A writer follows the `flags` and the `version` of the box. The writer writes a field only when the flags or the version select that field. A field that the flags or the version select must have a value. `writeSubs` has no layout for version 2 of the `subs` box. The writer throws a `RangeError` for a box object of that version.
+A writer follows the `flags` and the `version` of the box. The writer writes a field only when the flags or the version select that field. A field that the flags or the version select must have a value.
 
 A writer throws a `RangeError` for a value that its field cannot hold. A writer never writes other bytes in place of the value. The message has the function or the box field, the values that the field takes, and the received value. The rules:
 
@@ -410,7 +410,7 @@ const box = {
 } satisfies FileTypeBox;
 ```
 
-`SubSampleInformationBox` (`subs`) and `EventMessageBox` (`emsg`) are unions on `version`. In a variable with no type, TypeScript gives `version: 1` the type `number`, and the write call does not compile. Give the variable the box type, or use `satisfies`:
+`SubSampleInformationBox` (`subs`) and `EventMessageBox` (`emsg`) are unions on `version`. For a box object of these two types in a variable, a literal `type` is not enough. TypeScript gives `version: 1` the type `number` in that variable, and the write call does not compile. Give the variable the box type, or use `satisfies`:
 
 ```typescript
 import {

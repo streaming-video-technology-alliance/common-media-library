@@ -65,7 +65,8 @@ ISO/IEC 14496-12:2026, clause 4.2.2, requires a reader to skip a full box if the
 
 | Readers | Known versions |
 |---|---|
-| `readCtts`, `readElst`, `readEmsg`, `readMdhd`, `readMehd`, `readMvhd`, `readPrft`, `readSidx`, `readStsd`, `readSubs`, `readTfdt`, `readTfra`, `readTkhd`, `readTrun` | 0 and 1 |
+| `readCtts`, `readElst`, `readEmsg`, `readMdhd`, `readMehd`, `readMvhd`, `readPrft`, `readSidx`, `readStsd`, `readTfdt`, `readTfra`, `readTkhd`, `readTrun` | 0 and 1 |
+| `readSubs` | 0, 1, and 2 |
 | `readArdi`, `readCo64`, `readDref`, `readElng`, `readHdlr`, `readKind`, `readLabl`, `readMeta`, `readMfhd`, `readMfro`, `readPrsl`, `readSchm`, `readSdtp`, `readSmhd`, `readSsix`, `readStco`, `readSthd`, `readStsc`, `readStss`, `readStsz`, `readStts`, `readStz2`, `readTfhd`, `readTrex`, `readUrl`, `readUrn`, `readVmhd` | 0 |
 | `readPssh`, `readTenc` | Every version. The syntax of these boxes defines a layout for each version. |
 
@@ -84,7 +85,7 @@ for (const box of readIsoBoxes(buffer, { readers: { tfdt: readTfdt } })) {
 }
 ```
 
-The result type of a direct call of a reader in the first two rows of the table includes `undefined`. Test the result before you read a field:
+The result type of a direct call of a reader in the first three rows of the table includes `undefined`. Test the result before you read a field:
 
 ```typescript
 import { readTfdt, seekIsoBox } from "@svta/cml-iso-bmff";
@@ -124,10 +125,19 @@ const subs = findIsoBox(boxes, (box) => isIsoBoxType("subs", box));
 if (subs && subs.version !== 2) {
 	// Version 0 or 1: every sub-sample has every field.
 	console.log(subs.entries[0]?.subsamples[0]?.subsamplePriority);
+} else if (subs) {
+	// Version 2: a sub-sample has `referenceIdx`, or the properties of the sub-sample.
+	const subsample = subs.entries[0]?.subsamples[0];
+	console.log(subsample?.referenceIdx ?? subsample?.discardable);
 }
 ```
 
-ISO/IEC 14496-12:2026 defines version 2 of the `subs` box, and `SubSampleInformationBox` has a form for that version. `readSubs` has no layout for version 2 and returns `undefined`, so no built-in reader returns that form. Every other box type has `version: number`.
+ISO/IEC 14496-12:2026 defines version 2 of the `subs` box. A sub-sample of a version 2 box has one of two forms:
+
+- The first form has `referenceIdx`, the index of an entry in the table of an `ssrt` box. The package has no reader for the `ssrt` box, so that box is a raw box.
+- The second form has `discardable` and `cspLengthMinus1`. `subsamplePriority` and `codecSpecificParameters` are `undefined` if the box does not have the two fields.
+
+Every other box type has `version: number`.
 
 ## Reading one box
 

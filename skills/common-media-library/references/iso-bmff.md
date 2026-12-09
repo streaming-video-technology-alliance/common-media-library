@@ -397,7 +397,7 @@ description: Update code from version 2 to version 3.0.0
 
 # Migrating to Version 3
 
-Version 3.0.0 changes the result of a built-in reader for a box with an unknown version. The compiler reports each use of the result of a direct call as a box. Version 3.0.0 also makes the `subs` and `emsg` box types unions on `version`.
+Version 3.0.0 changes the result of a built-in reader for a box with an unknown version. The compiler reports each use of the result of a direct call as a box. Version 3.0.0 also makes the `subs` and `emsg` box types unions on `version`. Version 3.0.0 also reads and writes version 2 of the `subs` box. The compiler reports each use of the two box types that needs a change.
 
 The guide uses two terms:
 
@@ -442,12 +442,9 @@ To write a box with an unknown version, pass a raw box. The write functions copy
 
 In version 3.0.0 of the package, `SubSampleInformationBox` (`subs`) and `EventMessageBox` (`emsg`) are unions on `version`. The set of fields of the two boxes differs between the versions. Every other box type keeps `version: number`.
 
-- **`EventMessageBox`.** The version 0 form has `presentationTimeDelta`, and the version 1 form has `presentationTime`.
-- **`SubSampleInformationBox`.** The form of versions 0 and 1 does not change. The new form of version 2 has the fields that ISO/IEC 14496-12:2026, clause 8.7.7, defines for that version.
+Version 3.0.0 also reads and writes version 2 of the `subs` box. ISO/IEC 14496-12:2026, clause 8.7.7, defines that version. The unions change no result of `readEmsg`.
 
-The change is at compile time, with one exception: `writeSubs` throws a `RangeError` for a box object of version 2. No result of a reader changes. `readSubs` returns `undefined` for a box of version 2, so no built-in reader returns the version 2 form.
-
-Test `version` before you read a field that only one version has. [Fields that depend on the version](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#fields-that-depend-on-the-version) in the reading guide has an example.
+Test `version` before you read a field that only one version has. [Fields that depend on the version](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#fields-that-depend-on-the-version) in the reading guide has an example and the fields of version 2.
 
 In the table, the column headings name the version of the package. Each other version is the version of a box.
 
@@ -456,12 +453,11 @@ In the table, the column headings name the version of the package. Each other ve
 | `subsamplePriority`, `discardable`, and `codecSpecificParameters` of a `subs` sub-sample are numbers | The three fields are `number \| undefined` before a test of `version`. After the test `box.version !== 2`, the three fields are numbers. `subsampleSize` and `sampleDelta` need no test. |
 | A read of `presentationTimeDelta` or `presentationTime` of an `emsg` box is `number \| undefined` | No change, so `box.presentationTimeDelta ?? box.presentationTime` still compiles. After a test of `version`, the time field of that version is a number. |
 | An `emsg` box object of version 0 with no `presentationTimeDelta`, or of version 1 with no `presentationTime`, compiles | The box object is an error. Add the time field of the version. |
-| A `subs` or `emsg` box object in a variable with no type compiles at the write call | The write call is an error, because `version` is a `number` in that variable. Give the variable the box type, or use `satisfies`. See [Type safety](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/writing-boxes.md#type-safety). |
+| A `subs` or `emsg` box object in a variable needs only a literal `type` at the write call, such as `{ type: "emsg" as const, version: 1, ... }` | The write call is an error, because `version` is a `number` in that variable. Give the variable the box type, or use `satisfies`. See [Type safety](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/writing-boxes.md#type-safety). |
 | A custom reader for `subs` or `emsg` returns the result of `readUint8` as `version` | The result is an error. Test the value with `!==`, such as `if (version !== 0) { return }`, or use a cast. A test with `>` does not narrow a `number`. |
-| `writeSubs` writes a box object of version 2 with the layout of version 0, or throws a `RangeError` from `writeUint8` | `writeSubs` throws a `RangeError`: `writeSubs: no layout for version 2` |
-| `FullBox` and `SubSampleInformationEntry` have no type parameter | Each has one type parameter with a default. A use with no type argument does not change. |
-
-A later minor release adds the version 2 layout to `readSubs` and `writeSubs`. A `subs` box of version 2 is then a box object in place of a raw box. See [Changes in a minor release](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#changes-in-a-minor-release).
+| `readSubs` reads a `subs` box of version 2 with the layout of version 0 | `readSubs` returns a box object with `isSize16Bits`, `isShortRef`, and sub-samples of the type `SubSampleInformationSubsampleV2` |
+| `writeSubs` writes a box object of version 2 with the layout of version 0, or throws a `RangeError` from `writeUint8` | `writeSubs` writes the layout of version 2. The writer throws a `RangeError` for a value that does not fit its field. |
+| `FullBox` and `SubSampleInformationEntry` have no type parameter | `FullBox` has a type parameter for `version`, and `SubSampleInformationEntry` has one for the sub-sample. Each parameter has a default, so a use with no type argument does not change. |
 
 <!-- libs/iso-bmff/docs/reading-boxes.md -->
 ---
@@ -531,7 +527,8 @@ ISO/IEC 14496-12:2026, clause 4.2.2, requires a reader to skip a full box if the
 
 | Readers | Known versions |
 |---|---|
-| `readCtts`, `readElst`, `readEmsg`, `readMdhd`, `readMehd`, `readMvhd`, `readPrft`, `readSidx`, `readStsd`, `readSubs`, `readTfdt`, `readTfra`, `readTkhd`, `readTrun` | 0 and 1 |
+| `readCtts`, `readElst`, `readEmsg`, `readMdhd`, `readMehd`, `readMvhd`, `readPrft`, `readSidx`, `readStsd`, `readTfdt`, `readTfra`, `readTkhd`, `readTrun` | 0 and 1 |
+| `readSubs` | 0, 1, and 2 |
 | `readArdi`, `readCo64`, `readDref`, `readElng`, `readHdlr`, `readKind`, `readLabl`, `readMeta`, `readMfhd`, `readMfro`, `readPrsl`, `readSchm`, `readSdtp`, `readSmhd`, `readSsix`, `readStco`, `readSthd`, `readStsc`, `readStss`, `readStsz`, `readStts`, `readStz2`, `readTfhd`, `readTrex`, `readUrl`, `readUrn`, `readVmhd` | 0 |
 | `readPssh`, `readTenc` | Every version. The syntax of these boxes defines a layout for each version. |
 
@@ -550,7 +547,7 @@ for (const box of readIsoBoxes(buffer, { readers: { tfdt: readTfdt } })) {
 }
 ```
 
-The result type of a direct call of a reader in the first two rows of the table includes `undefined`. Test the result before you read a field:
+The result type of a direct call of a reader in the first three rows of the table includes `undefined`. Test the result before you read a field:
 
 ```typescript
 import { readTfdt, seekIsoBox } from "@svta/cml-iso-bmff";
@@ -590,10 +587,19 @@ const subs = findIsoBox(boxes, (box) => isIsoBoxType("subs", box));
 if (subs && subs.version !== 2) {
 	// Version 0 or 1: every sub-sample has every field.
 	console.log(subs.entries[0]?.subsamples[0]?.subsamplePriority);
+} else if (subs) {
+	// Version 2: a sub-sample has `referenceIdx`, or the properties of the sub-sample.
+	const subsample = subs.entries[0]?.subsamples[0];
+	console.log(subsample?.referenceIdx ?? subsample?.discardable);
 }
 ```
 
-ISO/IEC 14496-12:2026 defines version 2 of the `subs` box, and `SubSampleInformationBox` has a form for that version. `readSubs` has no layout for version 2 and returns `undefined`, so no built-in reader returns that form. Every other box type has `version: number`.
+ISO/IEC 14496-12:2026 defines version 2 of the `subs` box. A sub-sample of a version 2 box has one of two forms:
+
+- The first form has `referenceIdx`, the index of an entry in the table of an `ssrt` box. The package has no reader for the `ssrt` box, so that box is a raw box.
+- The second form has `discardable` and `cspLengthMinus1`. `subsamplePriority` and `codecSpecificParameters` are `undefined` if the box does not have the two fields.
+
+Every other box type has `version: number`.
 
 ## Reading one box
 
@@ -1546,7 +1552,7 @@ The write functions check a box object against its box type. A box object has th
 
 If you provide box objects, also provide a configuration object that names the writers for those box types. The key of the `writers` map is the exact four-character type. The keys `'url '` and `'urn '` have a trailing space. The keys `url` and `urn` also find the writers of those boxes.
 
-A writer follows the `flags` and the `version` of the box. The writer writes a field only when the flags or the version select that field. A field that the flags or the version select must have a value. `writeSubs` has no layout for version 2 of the `subs` box. The writer throws a `RangeError` for a box object of that version.
+A writer follows the `flags` and the `version` of the box. The writer writes a field only when the flags or the version select that field. A field that the flags or the version select must have a value.
 
 A writer throws a `RangeError` for a value that its field cannot hold. A writer never writes other bytes in place of the value. The message has the function or the box field, the values that the field takes, and the received value. The rules:
 
@@ -1941,7 +1947,7 @@ const box = {
 } satisfies FileTypeBox;
 ```
 
-`SubSampleInformationBox` (`subs`) and `EventMessageBox` (`emsg`) are unions on `version`. In a variable with no type, TypeScript gives `version: 1` the type `number`, and the write call does not compile. Give the variable the box type, or use `satisfies`:
+`SubSampleInformationBox` (`subs`) and `EventMessageBox` (`emsg`) are unions on `version`. For a box object of these two types in a variable, a literal `type` is not enough. TypeScript gives `version: 1` the type `number` in that variable, and the write call does not compile. Give the variable the box type, or use `satisfies`:
 
 ```typescript
 import {
@@ -2876,9 +2882,7 @@ export function readStyp(cursor: IsoBoxReadCursor<IsoInt64>): SegmentTypeBox;
 export function readStz2(cursor: IsoBoxReadCursor<IsoInt64>): CompactSampleSizeBox | undefined;
 
 // @public
-export function readSubs(cursor: IsoBoxReadCursor<IsoInt64>): Extract<SubSampleInformationBox, {
-    version: 0 | 1;
-}> | undefined;
+export function readSubs(cursor: IsoBoxReadCursor<IsoInt64>): SubSampleInformationBox | undefined;
 
 // @public
 export function readTemplate16(cursor: IsoBoxReadCursor<IsoInt64>): number;

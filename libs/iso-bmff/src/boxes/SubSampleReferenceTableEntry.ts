@@ -1,9 +1,9 @@
 /**
- * The properties of a sub-sample of a version 2 Sub-Sample Information Box (`subs`).
- *
- * An entry of the Sub-Sample Reference Table Box (`ssrt`) has the same properties.
+ * The properties of a sub-sample of a Sub-Sample Information Box (`subs`) of version 2.
  *
  * ISO/IEC 14496-12:2026 - 8.7.7 and 8.7.10
+ *
+ * An entry of the Sub-Sample Reference Table Box (`ssrt`) has the same properties.
  *
  * @public
  */
