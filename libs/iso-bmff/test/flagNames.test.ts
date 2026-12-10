@@ -49,45 +49,30 @@ describe('flag names', function () {
 
 	it('should have the flag values of the tfhd box', function () {
 		// ISO/IEC 14496-12:2026 - 8.8.7.1
-		assert.deepStrictEqual(
-			[
-				TFHD_BASE_DATA_OFFSET_PRESENT,
-				TFHD_SAMPLE_DESCRIPTION_INDEX_PRESENT,
-				TFHD_DEFAULT_SAMPLE_DURATION_PRESENT,
-				TFHD_DEFAULT_SAMPLE_SIZE_PRESENT,
-				TFHD_DEFAULT_SAMPLE_FLAGS_PRESENT,
-				TFHD_DURATION_IS_EMPTY,
-				TFHD_DEFAULT_BASE_IS_MOOF,
-			],
-			[0x000001, 0x000002, 0x000008, 0x000010, 0x000020, 0x010000, 0x020000],
-		)
+		assert.strictEqual(TFHD_BASE_DATA_OFFSET_PRESENT, 0x000001)
+		assert.strictEqual(TFHD_SAMPLE_DESCRIPTION_INDEX_PRESENT, 0x000002)
+		assert.strictEqual(TFHD_DEFAULT_SAMPLE_DURATION_PRESENT, 0x000008)
+		assert.strictEqual(TFHD_DEFAULT_SAMPLE_SIZE_PRESENT, 0x000010)
+		assert.strictEqual(TFHD_DEFAULT_SAMPLE_FLAGS_PRESENT, 0x000020)
+		assert.strictEqual(TFHD_DURATION_IS_EMPTY, 0x010000)
+		assert.strictEqual(TFHD_DEFAULT_BASE_IS_MOOF, 0x020000)
 	})
 
 	it('should have the flag values of the trun box', function () {
 		// ISO/IEC 14496-12:2026 - 8.8.8.1
-		assert.deepStrictEqual(
-			[
-				TRUN_DATA_OFFSET_PRESENT,
-				TRUN_FIRST_SAMPLE_FLAGS_PRESENT,
-				TRUN_SAMPLE_DURATION_PRESENT,
-				TRUN_SAMPLE_SIZE_PRESENT,
-				TRUN_SAMPLE_FLAGS_PRESENT,
-				TRUN_SAMPLE_COMPOSITION_TIME_OFFSETS_PRESENT,
-			],
-			[0x000001, 0x000004, 0x000100, 0x000200, 0x000400, 0x000800],
-		)
+		assert.strictEqual(TRUN_DATA_OFFSET_PRESENT, 0x000001)
+		assert.strictEqual(TRUN_FIRST_SAMPLE_FLAGS_PRESENT, 0x000004)
+		assert.strictEqual(TRUN_SAMPLE_DURATION_PRESENT, 0x000100)
+		assert.strictEqual(TRUN_SAMPLE_SIZE_PRESENT, 0x000200)
+		assert.strictEqual(TRUN_SAMPLE_FLAGS_PRESENT, 0x000400)
+		assert.strictEqual(TRUN_SAMPLE_COMPOSITION_TIME_OFFSETS_PRESENT, 0x000800)
 	})
 
 	it('should have the flag values of the tkhd box', function () {
 		// ISO/IEC 14496-12:2026 - 8.3.2.3
-		assert.deepStrictEqual(
-			[
-				TKHD_TRACK_ENABLED,
-				TKHD_TRACK_IN_MOVIE,
-				TKHD_TRACK_IN_PREVIEW,
-				TKHD_TRACK_SIZE_IS_ASPECT_RATIO,
-			],
-			[0x000001, 0x000002, 0x000004, 0x000008],
-		)
+		assert.strictEqual(TKHD_TRACK_ENABLED, 0x000001)
+		assert.strictEqual(TKHD_TRACK_IN_MOVIE, 0x000002)
+		assert.strictEqual(TKHD_TRACK_IN_PREVIEW, 0x000004)
+		assert.strictEqual(TKHD_TRACK_SIZE_IS_ASPECT_RATIO, 0x000008)
 	})
 })
