@@ -8,11 +8,11 @@ Documentation: [cml.svta.org/packages/iso-bmff](https://cml.svta.org/packages/is
 ## When to use
 
 - Read the boxes of an init or media segment, with the content or the position of each box: `readIsoBoxes`, `findIsoBox`, `filterIsoBoxes`, `traverseIsoBoxes`, `iterateChildBoxes`
-- Read the track timescale, the sample entry type (such as `avc1`), the duration and size of each sample, or the duration of a whole `trun` box from moov and moof: `readMdhd`, `readStsd`, `readTrex`, `readTfhd`, `readTrun`, `resolveTrunSamples`, `readTrunTotals`
+- Read the track timescale, the sample entry type (such as `avc1`), the duration, size, and flags of each sample, or the duration of a whole `trun` box from moov and moof: `readMdhd`, `readStsd`, `readTrex`, `readTfhd`, `readTrun`, `resolveTrunSamples`, `decodeSampleFlags`, `readTrunTotals`
 - Read the base media decode time, the segment index, or event messages, from one box or from every box at a path: `seekIsoBox`, `seekIsoBoxes`, `readTfdt`, `readSidx`, `readEmsg`
 - Read a 64-bit field, such as a tfdt time at a 10 MHz timescale, exactly or with an overflow report: `readInt64AsBigInt`, `createInt64OverflowReader`
 - Read the fields of a pssh box, or the scheme and the default key ID of an encrypted track: `readPssh`, `readStsd`, `readEncv`, `readEnca`, `readSchm`, `readTenc`
-- Write or patch boxes, such as inserting emsg or rewriting tfdt, to a byte array or a ReadableStream: `writeIsoBoxes`, `writeIsoBox`, `writeEmsg`, `writeTfdt`, `createIsoBoxReadableStream`
+- Write or patch boxes, such as inserting emsg, rewriting tfdt, or setting the flags of a sample, to a byte array or a ReadableStream: `writeIsoBoxes`, `writeIsoBox`, `writeEmsg`, `writeTfdt`, `encodeSampleFlags`, `createIsoBoxReadableStream`
 - Read or write a container box, such as moov or moof, with an optional named function: `readMoov`, `writeMoov`
 - Read or write a box type that the package does not name: `createIsoBoxReadCursor`, `readUint32`, `readChildBoxes`, `beginIsoBox`, `writeUint32`, `writeChildBoxes`
 
@@ -1485,6 +1485,7 @@ The `trun` box omits a sample field that the `tfhd` box or the `trex` box suppli
 
 ```typescript
 import {
+	decodeSampleFlags,
 	findIsoBox,
 	isIsoBoxType,
 	readIsoBoxes,
@@ -1505,11 +1506,16 @@ const trun = findIsoBox(segment, (box) => isIsoBoxType("trun", box));
 if (trun && trex) {
 	const samples = resolveTrunSamples(trun, tfhd, trex);
 	const duration = samples.reduce((sum, sample) => sum + sample.sampleDuration, 0);
-	console.log(duration);
+	const syncSamples = samples.filter(
+		(sample) => decodeSampleFlags(sample.sampleFlags).sampleIsNonSyncSample === 0,
+	);
+	console.log(duration, syncSamples.length);
 }
 ```
 
 The `trex` box is the one of the track of the fragment, with `tfhd.trackId === trex.trackId`. The function does not check the track. With a `trex` box, every field of the result is a number. With no `trex` box, a field is `undefined` when no box has a value for it.
+
+`sampleFlags` of a sample is the 32-bit number of the sample flags. `decodeSampleFlags` returns the fields of that number. A sample with `sampleIsNonSyncSample` of 0 is a sync sample.
 
 The function reads only `defaultSampleDuration`, `defaultSampleSize`, and `defaultSampleFlags` of the two boxes. Each parameter also accepts an object with only those fields. The type of such an object is `TrackRunSampleDefaults`. For a number in every field of the result, the `trex` object needs all three fields. Use such an object for defaults that your code stores without the boxes:
 
@@ -2054,6 +2060,41 @@ const bytes = writeIsoBoxes(boxes, {
 sourceBuffer.appendBuffer(bytes);
 ```
 
+## Setting the flags of a box
+
+The package has a constant for each flag of the `tfhd`, `trun`, and `tkhd` boxes. Combine the constants of a box with `|`. `encodeSampleFlags` returns the sample flags for `defaultSampleFlags`, `firstSampleFlags`, or `sampleFlags`:
+
+```typescript
+import {
+	encodeSampleFlags,
+	TRUN_DATA_OFFSET_PRESENT,
+	TRUN_FIRST_SAMPLE_FLAGS_PRESENT,
+	TRUN_SAMPLE_DURATION_PRESENT,
+	TRUN_SAMPLE_SIZE_PRESENT,
+	writeIsoBox,
+	writeTrun,
+	type TrackRunBox,
+} from "@svta/cml-iso-bmff";
+
+const box: TrackRunBox = {
+	type: "trun",
+	version: 0,
+	flags:
+		TRUN_DATA_OFFSET_PRESENT |
+		TRUN_FIRST_SAMPLE_FLAGS_PRESENT |
+		TRUN_SAMPLE_DURATION_PRESENT |
+		TRUN_SAMPLE_SIZE_PRESENT,
+	dataOffset: 8,
+	// The first sample is a sync sample.
+	firstSampleFlags: encodeSampleFlags({ sampleDependsOn: 2, sampleIsNonSyncSample: 0 }),
+	samples: [{ sampleDuration: 3000, sampleSize: 100 }],
+};
+
+const bytes = writeIsoBox(box, { writers: { trun: writeTrun } });
+
+console.log(bytes.length); // 32
+```
+
 ## Writing a `pssh` box
 
 `writePssh` writes the `pssh` box of one key system. `systemId` and each item of `kid` have 16 bytes. The writer writes `kid` only for a box of version 1 or above. For a box of version 0, pass an empty array:
@@ -2532,6 +2573,9 @@ export type DataReferenceBox<V extends IsoInt64 = number> = FullBox & {
 };
 
 // @public
+export function decodeSampleFlags(flags: number): SampleFlags;
+
+// @public
 export type EditBox<V extends IsoInt64 = number> = {
     type: "edts";
     boxes: ParsedIsoBox<V>[];
@@ -2550,6 +2594,9 @@ export type EditListEntry<V extends IsoInt64 = number> = {
     mediaRateInteger: number;
     mediaRateFraction: number;
 };
+
+// @public
+export function encodeSampleFlags(flags: Partial<SampleFlags>): number;
 
 // @public
 export function endIsoBox(cursor: IsoBoxWriteCursor, start: number): void;
@@ -3450,6 +3497,17 @@ export type SampleEntry<T extends IsoBoxType = IsoBoxType, V extends IsoInt64 = 
 };
 
 // @public
+export type SampleFlags = {
+    isLeading: number;
+    sampleDependsOn: number;
+    sampleIsDependedOn: number;
+    sampleHasRedundancy: number;
+    samplePaddingValue: number;
+    sampleIsNonSyncSample: number;
+    sampleDegradationPriority: number;
+};
+
+// @public
 export type SampleSizeBox = FullBox & {
     type: "stsz";
     sampleSize: number;
@@ -3629,6 +3687,27 @@ export type SyncSampleBox = FullBox & {
 };
 
 // @public
+export const TFHD_BASE_DATA_OFFSET_PRESENT = 1;
+
+// @public
+export const TFHD_DEFAULT_BASE_IS_MOOF = 131072;
+
+// @public
+export const TFHD_DEFAULT_SAMPLE_DURATION_PRESENT = 8;
+
+// @public
+export const TFHD_DEFAULT_SAMPLE_FLAGS_PRESENT = 32;
+
+// @public
+export const TFHD_DEFAULT_SAMPLE_SIZE_PRESENT = 16;
+
+// @public
+export const TFHD_DURATION_IS_EMPTY = 65536;
+
+// @public
+export const TFHD_SAMPLE_DESCRIPTION_INDEX_PRESENT = 2;
+
+// @public
 export type TimeToSampleBox = FullBox & {
     type: "stts";
     entries: TimeToSampleEntry[];
@@ -3639,6 +3718,18 @@ export type TimeToSampleEntry = {
     sampleCount: number;
     sampleDelta: number;
 };
+
+// @public
+export const TKHD_TRACK_ENABLED = 1;
+
+// @public
+export const TKHD_TRACK_IN_MOVIE = 2;
+
+// @public
+export const TKHD_TRACK_IN_PREVIEW = 4;
+
+// @public
+export const TKHD_TRACK_SIZE_IS_ASPECT_RATIO = 8;
 
 // @public
 export type TrackBox<V extends IsoInt64 = number> = {
@@ -3778,6 +3869,24 @@ export type TraverseIsoBoxesConfig = {
     depthFirst?: boolean;
     maxDepth?: number;
 };
+
+// @public
+export const TRUN_DATA_OFFSET_PRESENT = 1;
+
+// @public
+export const TRUN_FIRST_SAMPLE_FLAGS_PRESENT = 4;
+
+// @public
+export const TRUN_SAMPLE_COMPOSITION_TIME_OFFSETS_PRESENT = 2048;
+
+// @public
+export const TRUN_SAMPLE_DURATION_PRESENT = 256;
+
+// @public
+export const TRUN_SAMPLE_FLAGS_PRESENT = 1024;
+
+// @public
+export const TRUN_SAMPLE_SIZE_PRESENT = 512;
 
 // @public
 export type TypeBox<T extends "ftyp" | "styp"> = {

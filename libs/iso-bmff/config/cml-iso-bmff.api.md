@@ -123,6 +123,9 @@ export type DataReferenceBox<V extends IsoInt64 = number> = FullBox & {
 };
 
 // @public
+export function decodeSampleFlags(flags: number): SampleFlags;
+
+// @public
 export type EditBox<V extends IsoInt64 = number> = {
     type: "edts";
     boxes: ParsedIsoBox<V>[];
@@ -141,6 +144,9 @@ export type EditListEntry<V extends IsoInt64 = number> = {
     mediaRateInteger: number;
     mediaRateFraction: number;
 };
+
+// @public
+export function encodeSampleFlags(flags: Partial<SampleFlags>): number;
 
 // @public
 export function endIsoBox(cursor: IsoBoxWriteCursor, start: number): void;
@@ -1041,6 +1047,17 @@ export type SampleEntry<T extends IsoBoxType = IsoBoxType, V extends IsoInt64 = 
 };
 
 // @public
+export type SampleFlags = {
+    isLeading: number;
+    sampleDependsOn: number;
+    sampleIsDependedOn: number;
+    sampleHasRedundancy: number;
+    samplePaddingValue: number;
+    sampleIsNonSyncSample: number;
+    sampleDegradationPriority: number;
+};
+
+// @public
 export type SampleSizeBox = FullBox & {
     type: "stsz";
     sampleSize: number;
@@ -1220,6 +1237,27 @@ export type SyncSampleBox = FullBox & {
 };
 
 // @public
+export const TFHD_BASE_DATA_OFFSET_PRESENT = 1;
+
+// @public
+export const TFHD_DEFAULT_BASE_IS_MOOF = 131072;
+
+// @public
+export const TFHD_DEFAULT_SAMPLE_DURATION_PRESENT = 8;
+
+// @public
+export const TFHD_DEFAULT_SAMPLE_FLAGS_PRESENT = 32;
+
+// @public
+export const TFHD_DEFAULT_SAMPLE_SIZE_PRESENT = 16;
+
+// @public
+export const TFHD_DURATION_IS_EMPTY = 65536;
+
+// @public
+export const TFHD_SAMPLE_DESCRIPTION_INDEX_PRESENT = 2;
+
+// @public
 export type TimeToSampleBox = FullBox & {
     type: "stts";
     entries: TimeToSampleEntry[];
@@ -1230,6 +1268,18 @@ export type TimeToSampleEntry = {
     sampleCount: number;
     sampleDelta: number;
 };
+
+// @public
+export const TKHD_TRACK_ENABLED = 1;
+
+// @public
+export const TKHD_TRACK_IN_MOVIE = 2;
+
+// @public
+export const TKHD_TRACK_IN_PREVIEW = 4;
+
+// @public
+export const TKHD_TRACK_SIZE_IS_ASPECT_RATIO = 8;
 
 // @public
 export type TrackBox<V extends IsoInt64 = number> = {
@@ -1369,6 +1419,24 @@ export type TraverseIsoBoxesConfig = {
     depthFirst?: boolean;
     maxDepth?: number;
 };
+
+// @public
+export const TRUN_DATA_OFFSET_PRESENT = 1;
+
+// @public
+export const TRUN_FIRST_SAMPLE_FLAGS_PRESENT = 4;
+
+// @public
+export const TRUN_SAMPLE_COMPOSITION_TIME_OFFSETS_PRESENT = 2048;
+
+// @public
+export const TRUN_SAMPLE_DURATION_PRESENT = 256;
+
+// @public
+export const TRUN_SAMPLE_FLAGS_PRESENT = 1024;
+
+// @public
+export const TRUN_SAMPLE_SIZE_PRESENT = 512;
 
 // @public
 export type TypeBox<T extends "ftyp" | "styp"> = {

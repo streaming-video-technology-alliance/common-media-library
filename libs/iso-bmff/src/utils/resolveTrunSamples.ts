@@ -17,7 +17,7 @@ export type TrackRunSampleDefaults = {
 	readonly defaultSampleDuration?: number
 	/** The default size of a sample in bytes. */
 	readonly defaultSampleSize?: number
-	/** The default flags of a sample. */
+	/** The default flags of a sample. `decodeSampleFlags` returns the fields of the value. */
 	readonly defaultSampleFlags?: number
 }
 
@@ -34,7 +34,7 @@ export type ResolvedTrackRunSample = {
 	sampleDuration?: number
 	/** The size of the sample in bytes. */
 	sampleSize?: number
-	/** The flags of the sample, as the `sample_flags` field of ISO/IEC 14496-12, clause 8.8.3.1. */
+	/** The flags of the sample, as the `sample_flags` field of ISO/IEC 14496-12, clause 8.8.3.1. `decodeSampleFlags` returns the fields of the value. */
 	sampleFlags?: number
 	/** The composition time offset of the sample. A box with no offsets has 0. */
 	sampleCompositionTimeOffset: number

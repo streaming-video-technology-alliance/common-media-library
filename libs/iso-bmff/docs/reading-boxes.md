@@ -833,6 +833,7 @@ The `trun` box omits a sample field that the `tfhd` box or the `trex` box suppli
 
 ```typescript
 import {
+	decodeSampleFlags,
 	findIsoBox,
 	isIsoBoxType,
 	readIsoBoxes,
@@ -853,11 +854,16 @@ const trun = findIsoBox(segment, (box) => isIsoBoxType("trun", box));
 if (trun && trex) {
 	const samples = resolveTrunSamples(trun, tfhd, trex);
 	const duration = samples.reduce((sum, sample) => sum + sample.sampleDuration, 0);
-	console.log(duration);
+	const syncSamples = samples.filter(
+		(sample) => decodeSampleFlags(sample.sampleFlags).sampleIsNonSyncSample === 0,
+	);
+	console.log(duration, syncSamples.length);
 }
 ```
 
 The `trex` box is the one of the track of the fragment, with `tfhd.trackId === trex.trackId`. The function does not check the track. With a `trex` box, every field of the result is a number. With no `trex` box, a field is `undefined` when no box has a value for it.
+
+`sampleFlags` of a sample is the 32-bit number of the sample flags. `decodeSampleFlags` returns the fields of that number. A sample with `sampleIsNonSyncSample` of 0 is a sync sample.
 
 The function reads only `defaultSampleDuration`, `defaultSampleSize`, and `defaultSampleFlags` of the two boxes. Each parameter also accepts an object with only those fields. The type of such an object is `TrackRunSampleDefaults`. For a number in every field of the result, the `trex` object needs all three fields. Use such an object for defaults that your code stores without the boxes:
 

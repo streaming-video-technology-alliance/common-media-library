@@ -107,6 +107,41 @@ const bytes = writeIsoBoxes(boxes, {
 sourceBuffer.appendBuffer(bytes);
 ```
 
+## Setting the flags of a box
+
+The package has a constant for each flag of the `tfhd`, `trun`, and `tkhd` boxes. Combine the constants of a box with `|`. `encodeSampleFlags` returns the sample flags for `defaultSampleFlags`, `firstSampleFlags`, or `sampleFlags`:
+
+```typescript
+import {
+	encodeSampleFlags,
+	TRUN_DATA_OFFSET_PRESENT,
+	TRUN_FIRST_SAMPLE_FLAGS_PRESENT,
+	TRUN_SAMPLE_DURATION_PRESENT,
+	TRUN_SAMPLE_SIZE_PRESENT,
+	writeIsoBox,
+	writeTrun,
+	type TrackRunBox,
+} from "@svta/cml-iso-bmff";
+
+const box: TrackRunBox = {
+	type: "trun",
+	version: 0,
+	flags:
+		TRUN_DATA_OFFSET_PRESENT |
+		TRUN_FIRST_SAMPLE_FLAGS_PRESENT |
+		TRUN_SAMPLE_DURATION_PRESENT |
+		TRUN_SAMPLE_SIZE_PRESENT,
+	dataOffset: 8,
+	// The first sample is a sync sample.
+	firstSampleFlags: encodeSampleFlags({ sampleDependsOn: 2, sampleIsNonSyncSample: 0 }),
+	samples: [{ sampleDuration: 3000, sampleSize: 100 }],
+};
+
+const bytes = writeIsoBox(box, { writers: { trun: writeTrun } });
+
+console.log(bytes.length); // 32
+```
+
 ## Writing a `pssh` box
 
 `writePssh` writes the `pssh` box of one key system. `systemId` and each item of `kid` have 16 bytes. The writer writes `kid` only for a box of version 1 or above. For a box of version 0, pass an empty array:
