@@ -88,7 +88,7 @@ In version 3.0.0, `readMeta` returns `undefined` for a `meta` box with the Quick
 | Package version 2 | Package version 3.0.0 |
 |---|---|
 | A `meta` box with the QuickTime layout is a box object with wrong `flags` and no child boxes | The box is a raw box, and a write returns the source bytes. A custom reader returns the child boxes. See [`meta` boxes with the QuickTime layout](reading-boxes.md#meta-boxes-with-the-quicktime-layout). |
-| A direct call of `readMeta` for that box returns the same box object | The call returns `undefined` and does not move the cursor |
+| A direct call of `readMeta` for that box returns the same box object | The call returns `undefined` |
 | With the `truncated` option `'throw'`, a read of that box throws a `RangeError` | The read throws no error |
 
 ## The `subs` and `emsg` box types

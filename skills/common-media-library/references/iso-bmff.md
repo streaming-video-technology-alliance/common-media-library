@@ -480,7 +480,7 @@ In version 3.0.0, `readMeta` returns `undefined` for a `meta` box with the Quick
 | Package version 2 | Package version 3.0.0 |
 |---|---|
 | A `meta` box with the QuickTime layout is a box object with wrong `flags` and no child boxes | The box is a raw box, and a write returns the source bytes. A custom reader returns the child boxes. See [`meta` boxes with the QuickTime layout](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#meta-boxes-with-the-quicktime-layout). |
-| A direct call of `readMeta` for that box returns the same box object | The call returns `undefined` and does not move the cursor |
+| A direct call of `readMeta` for that box returns the same box object | The call returns `undefined` |
 | With the `truncated` option `'throw'`, a read of that box throws a `RangeError` | The read throws no error |
 
 ## The `subs` and `emsg` box types
@@ -694,7 +694,7 @@ ISO/IEC 14496-12:2026, clause 4.2.2, requires a reader to skip a full box if the
 
 A built-in reader of a box that is not a full box has no version to test. That reader returns a box object for every box, with two exceptions. A reader of an audio sample entry returns `undefined` for an entry with no ISO layout. See [Audio sample entries with no ISO layout](#audio-sample-entries-with-no-iso-layout). The reader of the `uuid` key returns `undefined` for a user type with no reader.
 
-`readMeta` has a second cause for a result of `undefined`, a `meta` box with the QuickTime layout. The reader then reads no byte. See [`meta` boxes with the QuickTime layout](#meta-boxes-with-the-quicktime-layout).
+`readMeta` has a second cause for a result of `undefined`, a `meta` box with the QuickTime layout. See [`meta` boxes with the QuickTime layout](#meta-boxes-with-the-quicktime-layout).
 
 In a list of boxes, a box with an unknown version is a raw box. `isIsoBoxType` returns `false` for a raw box, so code that narrows with `isIsoBoxType` skips the box. A write of the list returns the source bytes of the box:
 
@@ -842,7 +842,7 @@ The test has two limits. `readMeta` reads these two boxes as a `meta` box with t
 
 A direct call of `readMeta` does not move the cursor for a box with the QuickTime layout. For an unknown version, the reader moves the cursor by 1 byte.
 
-To read the child boxes of a `meta` box with the QuickTime layout, add a custom reader for the `meta` key. The reader finds the cause of an `undefined` result from the position of the cursor:
+To read the child boxes of a `meta` box with the QuickTime layout, add a custom reader for the `meta` key:
 
 ```typescript
 import {
@@ -873,7 +873,7 @@ const boxes = readIsoBoxes(buffer, { readers: { meta: readMetaOfBothLayouts } })
 
 `writeMeta` writes the ISO layout, with `version` and `flags`. So the written box is 4 bytes longer than a source box with the QuickTime layout.
 
-`seekIsoBox` and `seekIsoBoxes` know no box type. A path through a `meta` box with the QuickTime layout needs no change of the cursor, so `seekIsoBox(buffer, ["moov", "meta", "keys"])` finds the `keys` box. For the ISO layout, move the position of the cursor past `version` and `flags` first. See [Reading one box](#reading-one-box).
+A path of `seekIsoBox` or `seekIsoBoxes` through a `meta` box with the QuickTime layout needs no change of the cursor. So `seekIsoBox(buffer, ["moov", "meta", "keys"])` finds the `keys` box. For the ISO layout, see [Reading one box](#reading-one-box).
 
 ## Reading one box
 
@@ -892,7 +892,7 @@ The function returns `null` for a missing box. By default, the function also ret
 
 If a box of a type has no box at the rest of the path, `seekIsoBox` searches the next box of that type. So the path `["moov", "trak", "edts"]` finds the `edts` box of the second track if the first track has none. For a missing box, the function searches every box of each type in the path.
 
-`seekIsoBox` treats the body of each box in the path as a list of boxes. Some boxes have fields before their child boxes, such as `meta`, `stsd`, and the sample entries. For such a box, move the position of the cursor past the fields, then call `seekIsoBox` again with the cursor. The second call does not move the first cursor. A `meta` box with the QuickTime layout has no fields before its child boxes. See [`meta` boxes with the QuickTime layout](#meta-boxes-with-the-quicktime-layout).
+`seekIsoBox` treats the body of each box in the path as a list of boxes. Some boxes have fields before their child boxes, such as `meta`, `stsd`, and the sample entries. For such a box, move the position of the cursor past the fields, then call `seekIsoBox` again with the cursor. The second call does not move the first cursor:
 
 ```typescript
 import { seekIsoBox } from "@svta/cml-iso-bmff";
@@ -905,6 +905,8 @@ if (stsd) {
 	console.log(avc1 && avc1.end - avc1.start);
 }
 ```
+
+A `meta` box with the QuickTime layout has no fields before its child boxes. See [`meta` boxes with the QuickTime layout](#meta-boxes-with-the-quicktime-layout).
 
 ## Reading every box at a path
 

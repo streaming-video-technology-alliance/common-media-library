@@ -24,6 +24,12 @@ const KEYS = boxBytes('keys', [0, 4], [0, 4])
 // These 57 bytes are the input of issue 741.
 const QUICKTIME_META = boxBytes('meta', HDLR, KEYS)
 
+const QUICKTIME_LAYOUTS: [name: string, bytes: Uint8Array][] = [
+	['an hdlr box as the first child box', QUICKTIME_META],
+	['a keys box as the first child box', boxBytes('meta', KEYS, HDLR)],
+	['a body of 8 bytes', boxBytes('meta', boxBytes('free'))],
+]
+
 // The custom reader of the guide "Reading boxes".
 function readMetaOfBothLayouts<V extends IsoInt64>(
 	cursor: IsoBoxReadCursor<V>,
@@ -53,21 +59,6 @@ describe('readMeta', function () {
 		// #endregion example
 	})
 
-	it('should read a meta box with an hdlr box as its first child box', function () {
-		const bytes = boxBytes('meta', [0, 1], [0, 3], HDLR, KEYS)
-		const [box] = readIsoBoxes(bytes, { readers: { meta: readMeta } })
-
-		assert.deepStrictEqual(box, {
-			type: 'meta',
-			version: 0,
-			flags: 0,
-			boxes: [
-				{ type: 'hdlr', bytes: HDLR, headerSize: 8 },
-				{ type: 'keys', bytes: KEYS, headerSize: 8 },
-			],
-		})
-	})
-
 	it('should read a meta box with flags other than 0', function () {
 		const bytes = boxBytes('meta', [0, 1], [1, 3], HDLR)
 		const [box] = readIsoBoxes(bytes, { readers: { meta: readMeta } })
@@ -80,8 +71,9 @@ describe('readMeta', function () {
 		})
 	})
 
-	it('should read a meta box with only version and flags', function () {
-		const [box] = readIsoBoxes(boxBytes('meta', [0, 1], [0, 3]), { readers: { meta: readMeta } })
+	it('should read a meta box with a child box that does not fit in the body', function () {
+		const bytes = boxBytes('meta', [0, 1], [0, 3], [100, 4], [0x66726565, 4])
+		const [box] = readIsoBoxes(bytes, { readers: { meta: readMeta } })
 
 		assert.deepStrictEqual(box, { type: 'meta', version: 0, flags: 0, boxes: [] })
 	})
@@ -93,28 +85,15 @@ describe('readMeta', function () {
 		assert.deepStrictEqual(box, { type: 'meta', version: 0, flags: 1, boxes: [] })
 	})
 
-	it('should return a raw box for a meta box with the QuickTime layout', function () {
-		const boxes = readIsoBoxes(QUICKTIME_META, createDefaultReaderConfig())
+	for (const [name, bytes] of QUICKTIME_LAYOUTS) {
+		it(`should return a raw box for the QuickTime layout with ${name}`, function () {
+			const boxes = readIsoBoxes(bytes, createDefaultReaderConfig())
 
-		assert.deepStrictEqual(boxes, [{ type: 'meta', bytes: QUICKTIME_META, headerSize: 8 }])
-		assert.strictEqual(isIsoBoxType('meta', boxes[0]), false)
-	})
-
-	it('should return a raw box for the QuickTime layout with another first child box', function () {
-		const bytes = boxBytes('meta', KEYS, HDLR)
-		const boxes = readIsoBoxes(bytes, createDefaultReaderConfig())
-
-		assert.deepStrictEqual(boxes, [{ type: 'meta', bytes, headerSize: 8 }])
-		assert.deepStrictEqual(writeIsoBoxes(boxes, createDefaultWriterConfig()), bytes)
-	})
-
-	it('should return a raw box for the QuickTime layout with a body of 8 bytes', function () {
-		const bytes = boxBytes('meta', boxBytes('free'))
-
-		assert.deepStrictEqual(readIsoBoxes(bytes, createDefaultReaderConfig()), [
-			{ type: 'meta', bytes, headerSize: 8 },
-		])
-	})
+			assert.deepStrictEqual(boxes, [{ type: 'meta', bytes, headerSize: 8 }])
+			assert.strictEqual(isIsoBoxType('meta', boxes[0]), false)
+			assert.deepStrictEqual(writeIsoBoxes(boxes, createDefaultWriterConfig()), bytes)
+		})
+	}
 
 	it('should return a raw box for the QuickTime layout in a parent box', function () {
 		const bytes = boxBytes(
@@ -141,12 +120,6 @@ describe('readMeta', function () {
 		})
 
 		assert.deepStrictEqual(boxes, [{ type: 'meta', bytes: QUICKTIME_META, headerSize: 8 }])
-	})
-
-	it('should keep the bytes of a meta box with the QuickTime layout in a write', function () {
-		const boxes = readIsoBoxes(QUICKTIME_META, createDefaultReaderConfig())
-
-		assert.deepStrictEqual(writeIsoBoxes(boxes, createDefaultWriterConfig()), QUICKTIME_META)
 	})
 
 	it('should return undefined from a direct call and not move the cursor', function () {
