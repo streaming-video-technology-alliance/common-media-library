@@ -4,6 +4,7 @@ import { checkUint } from '../cursor/checkUint.ts'
 import { beginIsoFullBox } from '../beginIsoFullBox.ts'
 import { writeUint8 } from '../cursor/writeUint8.ts'
 import { writeUint16 } from '../cursor/writeUint16.ts'
+import { writeUint24 } from '../cursor/writeUint24.ts'
 import { writeUint32 } from '../cursor/writeUint32.ts'
 import { endIsoBox } from '../endIsoBox.ts'
 
@@ -32,6 +33,7 @@ export function writeSubs(cursor: IsoBoxWriteCursor, box: SubSampleInformationBo
 	if (box.version === 2) {
 		const { isSize16Bits, isShortRef } = box
 		const writeSubsampleSize = isSize16Bits ? writeUint16 : writeUint32
+		const fields = [writeUint8, writeUint16, writeUint24, writeUint32]
 
 		writeUint8(
 			cursor,
@@ -78,12 +80,10 @@ export function writeSubs(cursor: IsoBoxWriteCursor, box: SubSampleInformationBo
 					checkUint(
 						'codecSpecificParameters',
 						codecSpecificParameters,
-						2 ** (8 * cspLengthMinus1 + 8) - 1,
+						0xffffffff >>> (24 - 8 * cspLengthMinus1),
 					)
 
-					for (let shift = 8 * cspLengthMinus1; shift >= 0; shift -= 8) {
-						writeUint8(cursor, (codecSpecificParameters >>> shift) & 0xff)
-					}
+					fields[cspLengthMinus1](cursor, codecSpecificParameters)
 				}
 			}
 		}

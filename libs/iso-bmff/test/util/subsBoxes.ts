@@ -43,3 +43,27 @@ export const VERSION_2_LONG: Uint8Array<ArrayBuffer> = boxBytes(
 	[0x68, 1],
 	[255, 1],
 )
+
+/** The byte count and the value of `codecSpecificParameters` for each `cspLengthMinus1`. */
+export const CODEC_PARAMETER_CASES = [
+	[1, 0xab],
+	[2, 0xabcd],
+	[3, 0xabcdef],
+	[4, 0xabcdef01],
+] as const
+
+/** A `subs` box of version 2 with one sub-sample that has `length` bytes of codec parameters. */
+export function codecParameterBox(length: 1 | 2 | 3 | 4, value: number): Uint8Array<ArrayBuffer> {
+	return boxBytes(
+		'subs',
+		[2, 1],
+		[0, 3],
+		[1, 4],
+		[0xc0, 1],
+		[1, 4],
+		[1, 2],
+		[6, 2],
+		[0x10 | ((length - 1) << 2), 1],
+		[value, length],
+	)
+}

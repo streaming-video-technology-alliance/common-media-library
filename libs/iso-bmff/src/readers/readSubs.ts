@@ -39,6 +39,7 @@ export function readSubs(cursor: IsoBoxReadCursor<IsoInt64>): SubSampleInformati
 		const isSize16Bits = sizes >> 7
 		const isShortRef = (sizes >> 6) & 1
 		const readSubsampleSize = isSize16Bits ? readUint16 : readUint32
+		const fields = [readUint8, readUint16, readUint24, readUint32]
 		const entries: SubSampleInformationEntry<SubSampleInformationSubsampleV2>[] = []
 
 		for (let i = 0; i < entryCount; i++) {
@@ -64,15 +65,7 @@ export function readSubs(cursor: IsoBoxReadCursor<IsoInt64>): SubSampleInformati
 
 				const cspLengthMinus1 = (bits >> 2) & 3
 				const subsamplePriority = bits & 0x20 ? readUint8(cursor) : undefined
-				let codecSpecificParameters: number | undefined
-
-				if (bits & 0x10) {
-					codecSpecificParameters = 0
-
-					for (let k = 0; k <= cspLengthMinus1; k++) {
-						codecSpecificParameters = codecSpecificParameters * 256 + readUint8(cursor)
-					}
-				}
+				const codecSpecificParameters = bits & 0x10 ? fields[cspLengthMinus1](cursor) : undefined
 
 				subsamples.push({
 					subsampleSize,

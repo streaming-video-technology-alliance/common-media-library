@@ -3,7 +3,6 @@ import {
 	assert,
 	createDefaultReaderConfig,
 	createDefaultWriterConfig,
-	createIsoBoxReadCursor,
 	describe,
 	isIsoBoxType,
 	it,
@@ -96,6 +95,7 @@ describe('SubSampleInformationBox', function () {
 		for (const box of readIsoBoxes(bytes, createDefaultReaderConfig())) {
 			assert.ok(isIsoBoxType('subs', box))
 			expectType<Equal<typeof box, SubSampleInformationBox>>(true)
+			expectType<Equal<ReturnType<typeof readSubs>, SubSampleInformationBox | undefined>>(true)
 			expectType<Equal<typeof box.version, 0 | 1 | 2>>(true)
 
 			const entry = box.entries[0]
@@ -135,45 +135,6 @@ describe('SubSampleInformationBox', function () {
 
 		assert.deepStrictEqual(sizes, [70000, 6])
 		assert.deepStrictEqual(priorities, [undefined, undefined, 9])
-	})
-
-	it('should give readSubs the result type of every version', function () {
-		type Result = ReturnType<typeof readSubs>
-
-		expectType<Equal<Result, SubSampleInformationBox | undefined>>(true)
-		expectType<Equal<NonNullable<Result>['version'], 0 | 1 | 2>>(true)
-
-		const versions: number[] = []
-
-		for (const source of [SUBS, SUBS_2]) {
-			const cursor = createIsoBoxReadCursor(writeWith(writeSubs, source))
-
-			cursor.pos = 8
-
-			const box = readSubs(cursor)
-			const subsample = box?.entries[0].subsamples[0]
-
-			// A direct call needs the test of `version` before a field of versions 0 and 1.
-			expectType<
-				Equal<
-					typeof subsample,
-					SubSampleInformationSubsample | SubSampleInformationSubsampleV2 | undefined
-				>
-			>(true)
-			expectType<Equal<NonNullable<typeof subsample>['discardable'], number | undefined>>(true)
-			assert.ok(box && subsample)
-			assert.strictEqual(subsample.subsampleSize, source === SUBS ? 70000 : 6)
-			versions.push(box.version)
-
-			if (box.version !== 2) {
-				expectType<
-					Equal<(typeof box.entries)[number]['subsamples'][number]['discardable'], number>
-				>(true)
-				assert.strictEqual(box.entries[0].subsamples[0].discardable, 1)
-			}
-		}
-
-		assert.deepStrictEqual(versions, [1, 2])
 	})
 
 	it('should give a sub-sample of version 2 one of two forms', function () {

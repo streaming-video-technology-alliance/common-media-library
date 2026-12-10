@@ -9,7 +9,12 @@ import {
 	type SubSampleInformationBox,
 	type SubSampleInformationSubsampleV2,
 } from '../util/box.ts'
-import { VERSION_2_LONG, VERSION_2_SHORT } from '../util/subsBoxes.ts'
+import {
+	CODEC_PARAMETER_CASES,
+	codecParameterBox,
+	VERSION_2_LONG,
+	VERSION_2_SHORT,
+} from '../util/subsBoxes.ts'
 import { boxBytes } from '../util/wideBoxes.ts'
 
 describe('writeSubs', function () {
@@ -147,12 +152,7 @@ describe('writeSubs', function () {
 		assert.deepStrictEqual(bytes, VERSION_2_LONG)
 	})
 
-	for (const [length, value] of [
-		[1, 0xab],
-		[2, 0xabcd],
-		[3, 0xabcdef],
-		[4, 0xabcdef01],
-	] as const) {
+	for (const [length, value] of CODEC_PARAMETER_CASES) {
 		it(`should write codecSpecificParameters in ${length} bytes for cspLengthMinus1 ${length - 1}`, function () {
 			const bytes = writeWith(
 				writeSubs,
@@ -166,21 +166,7 @@ describe('writeSubs', function () {
 				]),
 			)
 
-			assert.deepStrictEqual(
-				bytes,
-				boxBytes(
-					'subs',
-					[2, 1],
-					[0, 3],
-					[1, 4],
-					[0xc0, 1],
-					[1, 4],
-					[1, 2],
-					[6, 2],
-					[0x10 | ((length - 1) << 2), 1],
-					[value, length],
-				),
-			)
+			assert.deepStrictEqual(bytes, codecParameterBox(length, value))
 		})
 	}
 

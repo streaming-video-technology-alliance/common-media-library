@@ -9,7 +9,12 @@ import {
 	readSubs,
 	writeSubs,
 } from '../util/box.ts'
-import { VERSION_2_LONG, VERSION_2_SHORT } from '../util/subsBoxes.ts'
+import {
+	CODEC_PARAMETER_CASES,
+	codecParameterBox,
+	VERSION_2_LONG,
+	VERSION_2_SHORT,
+} from '../util/subsBoxes.ts'
 import { writeWith } from '../util/writeWith.ts'
 import { boxBytes } from '../util/wideBoxes.ts'
 
@@ -161,26 +166,11 @@ describe('readSubs', function () {
 		}
 	})
 
-	for (const [length, value] of [
-		[1, 0xab],
-		[2, 0xabcd],
-		[3, 0xabcdef],
-		[4, 0xabcdef01],
-	] as const) {
+	for (const [length, value] of CODEC_PARAMETER_CASES) {
 		it(`should read codecSpecificParameters of ${length} bytes in a version 2 box`, function () {
-			const bytes = boxBytes(
-				'subs',
-				[2, 1],
-				[0, 3],
-				[1, 4],
-				[0xc0, 1],
-				[1, 4],
-				[1, 2],
-				[6, 2],
-				[0x10 | ((length - 1) << 2), 1],
-				[value, length],
-			)
-			const [box] = readIsoBoxes(bytes, { readers: { subs: readSubs } })
+			const [box] = readIsoBoxes(codecParameterBox(length, value), {
+				readers: { subs: readSubs },
+			})
 
 			assert.ok(isIsoBoxType('subs', box))
 			assert.ok(box.version === 2)
@@ -189,8 +179,11 @@ describe('readSubs', function () {
 		})
 	}
 
-	for (const source of [VERSION_2_SHORT, VERSION_2_LONG]) {
-		it(`should write the source bytes after a read of a version 2 box of ${source.length} bytes`, function () {
+	for (const [name, source] of [
+		['16-bit sizes and a 7-bit reference index', VERSION_2_SHORT],
+		['32-bit sizes and a 15-bit reference index', VERSION_2_LONG],
+	] as const) {
+		it(`should write the source bytes after a read of a version 2 box with ${name}`, function () {
 			const [box] = readIsoBoxes(source, createDefaultReaderConfig())
 
 			assert.ok(isIsoBoxType('subs', box))
