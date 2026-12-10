@@ -95,7 +95,7 @@ JavaScript code with no type check needs the same test. For a box of version 2, 
 
 ### A custom reader
 
-A custom reader of any box type can also return `undefined`. `readIsoBoxes` then returns a raw box. In 2.1.0, only the reader of `uuid` has this result type.
+A custom reader of any box type can also return `undefined`. `readIsoBoxes` then returns a raw box. In 2.1.0, only the reader of `uuid` has this result type. A reader of one user type for `createUuidReader` can also return `undefined`.
 
 ## Reference-level explanation
 
@@ -148,11 +148,13 @@ export type IsoBoxReader<
 > = (cursor: IsoBoxReadCursor<V>, type: B['type']) => B | undefined
 
 export type IsoBoxReaderMap<V extends IsoInt64 = number> = {
-  [K in Exclude<keyof IsoBoxMap, 'uuid'>]?: (
-    cursor: IsoBoxReadCursor<V>,
-    type: K,
-  ) => IsoBoxMap<V>[K] | undefined
-} & /* url, urn, and uuid, with the same result type */
+  [K in keyof IsoBoxMap]?: IsoBoxReader<IsoBoxMap<V>[K], V>
+} & /* url and urn, with the same result type */
+
+export type IsoUuidBoxReader<
+  U extends keyof IsoCustomUuidBoxMap,
+  V extends IsoInt64 = number,
+> = (cursor: IsoBoxReadCursor<V>, userType: U) => IsoCustomUuidBoxMap[U] | undefined
 
 export function readTfdt<V extends IsoInt64>(
   cursor: IsoBoxReadCursor<V>,
@@ -161,7 +163,9 @@ export function readTfdt<V extends IsoInt64>(
 
 - The return type of the 41 readers gets `| undefined`.
 - The result type of `IsoBoxReader` gets `| undefined`. A call through that type must test the result.
-- Each entry of `IsoBoxReaderMap` accepts a reader that returns `undefined`. The `uuid` entry already has this result type. The implementation must confirm both types with a type test.
+- Each entry of `IsoBoxReaderMap` has the type `IsoBoxReader`, so each entry accepts a reader that returns `undefined`. The `uuid` entry has no separate type.
+- The result type of `IsoUuidBoxReader` gets `| undefined`. For that result, `readIsoBoxes` returns a raw box with the `userType` field.
+- The implementation must confirm these types with a type test.
 - `ParsedIsoBox`, the result type of `readIsoBoxes` and `readChildBoxes`, does not change. The type is already `IsoBox<V> | IsoRawBox` for every box type.
 - The box types of the 41 boxes do not change.
 
@@ -184,11 +188,12 @@ To write a box with a version that the package does not know, pass a raw box. Th
 
 ### Compatibility
 
-The change has two effects at run time and one effect at compile time.
+The change has two effects at run time and two effects at compile time.
 
 - **Run time, a direct call.** For an unknown version, one of the 41 readers returns `undefined` where 2.1.0 returns a box object. Code that reads a field of the result with no test throws a `TypeError`.
 - **Run time, a list of boxes.** For an unknown version, the result has a raw box where 2.1.0 has a box object. Code that tests `box.type` and then reads a field gets `undefined` for the field.
-- **Compile time.** Every use of the result of a direct call as a box is an error. A field read is one case. An assignment to a variable of the box type is another case. So is an argument of the box type, such as the value of `WeakMap.set`. A call through the `IsoBoxReader` type has the same error.
+- **Compile time, a direct call.** Every use of the result of a direct call as a box is an error. A field read is one case. An assignment to a variable of the box type is another case. So is an argument of the box type, such as the value of `WeakMap.set`. A call through the `IsoBoxReader` type or the `IsoUuidBoxReader` type has the same error.
+- **Compile time, the `uuid` key.** `IsoBoxReaderMap<IsoInt64>` no longer accepts a `uuid` reader that takes `IsoBoxReadCursor<number>`. Give that reader the cursor type `IsoBoxReadCursor<IsoInt64>`, as for every other key.
 
 Both effects at run time apply only to a box with a version that the spec does not define.
 
@@ -198,7 +203,7 @@ Migration: test the result of a direct call for `undefined` before any use. For 
 
 The release is a major version, 3.0.0. The maintainer decided this on 2026-12-07. The reasons:
 
-- The return type of 41 readers and of `IsoBoxReader` gets `| undefined`. Semantic versioning requires a major version for that change.
+- The return type of 41 readers, of `IsoBoxReader`, and of `IsoUuidBoxReader` gets `| undefined`. Semantic versioning requires a major version for that change.
 - One release changes every reader of a full box. A release for the 13 readers and a later release for the 28 readers would break direct calls two times.
 - Other breaking changes can go into the same release, such as a reader for version 2 of `subs`.
 
@@ -302,3 +307,5 @@ The maintainer decided each question on 2026-12-07.
 Accepted on 2026-12-09. The maintainer decided the four [unresolved questions](#unresolved-questions) on 2026-12-07.
 
 The rule follows clause 4.2.2 of ISO/IEC 14496-12:2026: a reader skips a box with an unrecognized version. An adopter then gets no box object with the fields of another version. The change is part of version 3.0.0.
+
+Amended on 2026-12-09, with the implementation in [#807](https://github.com/streaming-video-technology-alliance/common-media-library/pull/807). The `uuid` key of `IsoBoxReaderMap` has the type `IsoBoxReader`, and the result type of `IsoUuidBoxReader` includes `undefined`. The maintainer accepted both type changes in that pull request.
