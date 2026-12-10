@@ -10,7 +10,7 @@ The `readIsoBoxes` function reads boxes from a buffer and returns an array of bo
 - A **box object** has a `type` field and the fields of the box. A reader returns a box object.
 - A **raw box** is a box with no reader: `{ type, bytes, headerSize }`. `type` is the four-character code of the box. `bytes` is the complete box, with its header. The body of the box is `box.bytes.subarray(box.headerSize)`. A raw `uuid` box also has `userType`, the 16 bytes of the `usertype` field. No other raw box has that field.
 
-The bytes of a raw box share memory with the input. A box is also a raw box if its reader returns `undefined`. See [Unknown box versions](#unknown-box-versions) and [Audio sample entries with no ISO layout](#audio-sample-entries-with-no-iso-layout).
+The bytes of a raw box share memory with the input. A box is also a raw box if its reader returns `undefined`. See [Unknown box versions](#unknown-box-versions), [Audio sample entries with no ISO layout](#audio-sample-entries-with-no-iso-layout), and [`meta` boxes with the QuickTime layout](#meta-boxes-with-the-quicktime-layout).
 
 Every box has its four-character code in `type`. A test such as `box.type === "tfdt"` matches a box object and a raw box, so the test does not narrow the box. Narrow a box with `isIsoBoxType`, which returns `false` for a raw box. A box with no reader is a raw box, so add the reader of a box type before you narrow to that type. The test `"bytes" in box` narrows a box to a raw box.
 
@@ -199,6 +199,49 @@ The readers follow these rules:
 - For a result of `undefined`, the reader reads only the first 10 bytes of the entry body. An entry body with fewer than 10 bytes throws a `RangeError`.
 - An `AudioSampleEntryV1` in an `stsd` box of version 0 is a raw box. [Reading a field of the parent box](#reading-a-field-of-the-parent-box) names the clause that lets a writer create that entry.
 - To read the fields or the child boxes of an entry with no ISO layout, add a custom reader for the entry type. [Reading a field of the parent box](#reading-a-field-of-the-parent-box) has a reader for the sound description of a QuickTime file.
+
+## `meta` boxes with the QuickTime layout
+
+ISO/IEC 14496-12 defines the `meta` box as a full box. The body starts with `version` and `flags`, and the child boxes follow. The QuickTime file format defines a `meta` box with no `version` and `flags`. In that box, the child boxes start at the first byte of the body.
+
+The package reads no vendor format. `readMeta` returns `undefined` for a `meta` box with the QuickTime layout. The reader finds that layout with one test: the body has 8 bytes or more, and bytes 4 to 7 of the body are `hdlr`. In an ISO `meta` box, those bytes are the size of the first child box.
+
+In a list of boxes, a `meta` box with the QuickTime layout is a raw box with every byte of the box. `isIsoBoxType` returns `false` for the raw box. A write of the list returns the source bytes of the box.
+
+The rules have two limits:
+
+- The test matches only a box whose first child box is `hdlr`. `readMeta` reads a box with the QuickTime layout and another first child box as an ISO `meta` box. The `flags` and the child boxes of that result are wrong.
+- A direct call of `readMeta` does not move the cursor for a result of `undefined` from this test.
+
+To read the child boxes of a `meta` box with the QuickTime layout, add a custom reader for the `meta` key:
+
+```typescript
+import {
+	readChildBoxes,
+	readIsoBoxes,
+	readMeta,
+	type IsoBoxReadCursor,
+	type IsoInt64,
+	type MetaBox,
+} from "@svta/cml-iso-bmff";
+
+function readMetaOfBothLayouts<V extends IsoInt64>(
+	cursor: IsoBoxReadCursor<V>,
+): MetaBox<V> | undefined {
+	const { view, pos, end } = cursor;
+
+	// The QuickTime layout: the hdlr box starts at the first byte of the body.
+	if (end - pos >= 8 && view.getUint32(pos + 4) === 0x68646c72) {
+		return { type: "meta", version: 0, flags: 0, boxes: readChildBoxes(cursor) };
+	}
+
+	return readMeta(cursor);
+}
+
+const boxes = readIsoBoxes(buffer, { readers: { meta: readMetaOfBothLayouts } });
+```
+
+`writeMeta` writes the ISO layout. So a write of the result of that reader is 4 bytes longer than the source box, and the written box has `version` and `flags`.
 
 ## Reading one box
 
