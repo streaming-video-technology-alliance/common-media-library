@@ -11,6 +11,8 @@ Version 3.0.0 also makes the `subs` and `emsg` box types unions on `version`. Ve
 
 Version 3.0.0 also uses the names of ISO/IEC 14496-12:2026. Version 2 uses the names of the 2015 edition. The compiler reports most of the changed names.
 
+Version 3.0.0 also finds a writer only as an own property of the `writers` map. The compiler does not report this change.
+
 The tables in this guide list each change and its replacement.
 
 The guide uses two terms:
@@ -214,3 +216,27 @@ const bytes = writeIsoBoxes(boxes, {
 A write of the result of the custom reader needs the custom writer. With no writer for `meco`, `writeIsoBoxes` throws an `Error` with the message "No writer found for box type: meco".
 
 The example reads with no `int64` option. With `readInt64AsBigInt`, call `createDefaultReaderConfig({ int64: readInt64AsBigInt })`. Also declare the `boxes` field of `MecoBox` as `ParsedIsoBox<bigint>[]` and the cursor of the reader as `IsoBoxReadCursor<bigint>`. See [Custom readers and the option](reading-boxes.md#custom-readers-and-the-option).
+
+## Inherited writers
+
+Version 3.0.0 finds a writer only as an own property of the `writers` map. Version 2 also finds a writer that the map inherits from a prototype.
+
+| `writers` map | Version 2 | Version 3.0.0 |
+|---|---|---|
+| An object literal, or a spread of another map | Finds the writer | Finds the writer |
+| `Object.create(map)` or a class instance, with the writer on the prototype | Finds the writer | Does not find the writer |
+
+A write of a box with no writer, no `bytes` field, and a type outside `CONTAINERS` throws an `Error`. The message starts with "No writer found for box type". The compiler does not report this change.
+
+To use the writers of another map, copy that map with a spread:
+
+```typescript
+import { createDefaultWriterConfig, readIsoBoxes, writeIsoBoxes } from "@svta/cml-iso-bmff";
+
+const config = createDefaultWriterConfig();
+
+// Version 2 also finds the writers of Object.create(config.writers).
+const writers = { ...config.writers };
+
+const bytes = writeIsoBoxes(readIsoBoxes(buffer), { writers });
+```

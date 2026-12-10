@@ -57,11 +57,11 @@ const boxes = readIsoBoxes(buffer, {
 
 ## Readers of the enclosing boxes
 
-With no reader, `readIsoBoxes` reads the child boxes of a box only for a type in `CONTAINERS`. The `stsd`, `dref`, and `meta` boxes and the sample entries have fields before their child boxes. `CONTAINERS` does not list those types. With no reader, such a box is a raw box, and the function reads none of its child boxes.
+With no reader, `readIsoBoxes` reads the child boxes of a box only for a type in `CONTAINERS`. The `stsd`, `dref`, `meta`, and `prsl` boxes and the sample entries have fields before their child boxes. `CONTAINERS` does not list those types. With no reader, such a box is a raw box, and the function reads none of its child boxes.
 
-So a reader for a box below `stsd`, `dref`, `meta`, or a sample entry runs only if the `readers` map has the reader of each enclosing box. The function reports no error for a reader that it never calls.
+To read a box inside one of those boxes, add a reader for each such enclosing box to the `readers` map. An enclosing box with a type in `CONTAINERS`, such as `moov` or `sinf`, needs no reader. The function reports no error for a reader that it never calls.
 
-The `schm` and `tenc` boxes of an encrypted track are below the `stsd` box and a sample entry, `encv` or `enca`. This example reads both boxes:
+The `schm` and `tenc` boxes of an encrypted track are inside the `stsd` box and a sample entry, `encv` or `enca`. This example reads both boxes:
 
 ```typescript
 import {
@@ -362,7 +362,9 @@ for (const cursor of seekIsoBoxes(initSegment, ["moov", "pssh"])) {
 }
 ```
 
-`box` is the complete `pssh` box with its header, and it shares memory with the input. For the `pssh` boxes of a media segment, use the path `["moof", "pssh"]`.
+`box` is the complete `pssh` box with its header, and it shares memory with the input. `parsePsshList` accepts `box`. `getPsshForKeySystem` takes an `ArrayBuffer`, so pass a copy of the box, `box.slice().buffer`. `box.buffer` is the whole input, and the function then returns `null`.
+
+For the `pssh` boxes of a media segment, use the path `["moof", "pssh"]`.
 
 ## Stepping over boxes
 

@@ -403,6 +403,8 @@ Version 3.0.0 also makes the `subs` and `emsg` box types unions on `version`. Ve
 
 Version 3.0.0 also uses the names of ISO/IEC 14496-12:2026. Version 2 uses the names of the 2015 edition. The compiler reports most of the changed names.
 
+Version 3.0.0 also finds a writer only as an own property of the `writers` map. The compiler does not report this change.
+
 The tables in this guide list each change and its replacement.
 
 The guide uses two terms:
@@ -607,6 +609,30 @@ A write of the result of the custom reader needs the custom writer. With no writ
 
 The example reads with no `int64` option. With `readInt64AsBigInt`, call `createDefaultReaderConfig({ int64: readInt64AsBigInt })`. Also declare the `boxes` field of `MecoBox` as `ParsedIsoBox<bigint>[]` and the cursor of the reader as `IsoBoxReadCursor<bigint>`. See [Custom readers and the option](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#custom-readers-and-the-option).
 
+## Inherited writers
+
+Version 3.0.0 finds a writer only as an own property of the `writers` map. Version 2 also finds a writer that the map inherits from a prototype.
+
+| `writers` map | Version 2 | Version 3.0.0 |
+|---|---|---|
+| An object literal, or a spread of another map | Finds the writer | Finds the writer |
+| `Object.create(map)` or a class instance, with the writer on the prototype | Finds the writer | Does not find the writer |
+
+A write of a box with no writer, no `bytes` field, and a type outside `CONTAINERS` throws an `Error`. The message starts with "No writer found for box type". The compiler does not report this change.
+
+To use the writers of another map, copy that map with a spread:
+
+```typescript
+import { createDefaultWriterConfig, readIsoBoxes, writeIsoBoxes } from "@svta/cml-iso-bmff";
+
+const config = createDefaultWriterConfig();
+
+// Version 2 also finds the writers of Object.create(config.writers).
+const writers = { ...config.writers };
+
+const bytes = writeIsoBoxes(readIsoBoxes(buffer), { writers });
+```
+
 <!-- libs/iso-bmff/docs/reading-boxes.md -->
 ---
 title: Reading Boxes
@@ -667,11 +693,11 @@ const boxes = readIsoBoxes(buffer, {
 
 ## Readers of the enclosing boxes
 
-With no reader, `readIsoBoxes` reads the child boxes of a box only for a type in `CONTAINERS`. The `stsd`, `dref`, and `meta` boxes and the sample entries have fields before their child boxes. `CONTAINERS` does not list those types. With no reader, such a box is a raw box, and the function reads none of its child boxes.
+With no reader, `readIsoBoxes` reads the child boxes of a box only for a type in `CONTAINERS`. The `stsd`, `dref`, `meta`, and `prsl` boxes and the sample entries have fields before their child boxes. `CONTAINERS` does not list those types. With no reader, such a box is a raw box, and the function reads none of its child boxes.
 
-So a reader for a box below `stsd`, `dref`, `meta`, or a sample entry runs only if the `readers` map has the reader of each enclosing box. The function reports no error for a reader that it never calls.
+To read a box inside one of those boxes, add a reader for each such enclosing box to the `readers` map. An enclosing box with a type in `CONTAINERS`, such as `moov` or `sinf`, needs no reader. The function reports no error for a reader that it never calls.
 
-The `schm` and `tenc` boxes of an encrypted track are below the `stsd` box and a sample entry, `encv` or `enca`. This example reads both boxes:
+The `schm` and `tenc` boxes of an encrypted track are inside the `stsd` box and a sample entry, `encv` or `enca`. This example reads both boxes:
 
 ```typescript
 import {
@@ -972,7 +998,9 @@ for (const cursor of seekIsoBoxes(initSegment, ["moov", "pssh"])) {
 }
 ```
 
-`box` is the complete `pssh` box with its header, and it shares memory with the input. For the `pssh` boxes of a media segment, use the path `["moof", "pssh"]`.
+`box` is the complete `pssh` box with its header, and it shares memory with the input. `parsePsshList` accepts `box`. `getPsshForKeySystem` takes an `ArrayBuffer`, so pass a copy of the box, `box.slice().buffer`. `box.buffer` is the whole input, and the function then returns `null`.
+
+For the `pssh` boxes of a media segment, use the path `["moof", "pssh"]`.
 
 ## Stepping over boxes
 

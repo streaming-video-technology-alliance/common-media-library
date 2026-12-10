@@ -17,6 +17,7 @@ import {
 	writeTfdt,
 	writeUint32,
 	type IsoBoxWriteCursor,
+	type IsoBoxWriterMap,
 	type IsoRawBox,
 	type MovieFragmentHeaderBox,
 	type MovieHeaderBox,
@@ -101,6 +102,17 @@ describe('writeChildBoxes', function () {
 			)
 		})
 	}
+
+	it('should not find a writer that the writers map inherits from a prototype', function () {
+		const cursor = createIsoBoxWriteCursor({
+			writers: Object.create({ mfhd: writeMfhd }) as IsoBoxWriterMap,
+		})
+
+		assert.throws(
+			() => writeChildBoxes(cursor, [MFHD]),
+			new Error('No writer found for box type: mfhd'),
+		)
+	})
 
 	it('should use the url key for a url box', function () {
 		const cursor = createIsoBoxWriteCursor({
