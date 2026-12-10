@@ -11,7 +11,7 @@ Documentation: [cml.svta.org/packages/iso-bmff](https://cml.svta.org/packages/is
 - Read the track timescale, the sample entry type (such as `avc1`), the duration and size of each sample, or the duration of a whole `trun` box from moov and moof: `readMdhd`, `readStsd`, `readTrex`, `readTfhd`, `readTrun`, `resolveTrunSamples`, `readTrunTotals`
 - Read the base media decode time, the segment index, or event messages, from one box or from every box at a path: `seekIsoBox`, `seekIsoBoxes`, `readTfdt`, `readSidx`, `readEmsg`
 - Read a 64-bit field, such as a tfdt time at a 10 MHz timescale, exactly or with an overflow report: `readInt64AsBigInt`, `createInt64OverflowReader`
-- Read pssh and encryption boxes: `readPssh`, `readTenc`, `readSchm`
+- Read the fields of a pssh box, or the scheme and the default key ID of an encrypted track: `readPssh`, `readStsd`, `readEncv`, `readEnca`, `readSchm`, `readTenc`
 - Write or patch boxes, such as inserting emsg or rewriting tfdt, to a byte array or a ReadableStream: `writeIsoBoxes`, `writeIsoBox`, `writeEmsg`, `writeTfdt`, `createIsoBoxReadableStream`
 - Read or write a container box, such as moov or moof, with an optional named function: `readMoov`, `writeMoov`
 - Read or write a box type that the package does not name: `createIsoBoxReadCursor`, `readUint32`, `readChildBoxes`, `beginIsoBox`, `writeUint32`, `writeChildBoxes`
@@ -664,6 +664,38 @@ const boxes = readIsoBoxes(buffer, {
 	},
 });
 ```
+
+## Readers of the enclosing boxes
+
+With no reader, `readIsoBoxes` reads the child boxes of a box only for a type in `CONTAINERS`. The `stsd`, `dref`, and `meta` boxes and the sample entries have fields before their child boxes. `CONTAINERS` does not list those types. With no reader, such a box is a raw box, and the function reads none of its child boxes.
+
+So a reader for a box below `stsd`, `dref`, `meta`, or a sample entry runs only if the `readers` map has the reader of each enclosing box. The function reports no error for a reader that it never calls.
+
+The `schm` and `tenc` boxes of an encrypted track are below the `stsd` box and a sample entry, `encv` or `enca`. This example reads both boxes:
+
+```typescript
+import {
+	findIsoBox,
+	isIsoBoxType,
+	readEnca,
+	readEncv,
+	readIsoBoxes,
+	readSchm,
+	readStsd,
+	readTenc,
+} from "@svta/cml-iso-bmff";
+
+const boxes = readIsoBoxes(initSegment, {
+	readers: { stsd: readStsd, encv: readEncv, enca: readEnca, schm: readSchm, tenc: readTenc },
+});
+
+const schm = findIsoBox(boxes, (box) => isIsoBoxType("schm", box));
+const tenc = findIsoBox(boxes, (box) => isIsoBoxType("tenc", box));
+
+console.log(schm?.schemeType, tenc?.defaultKid);
+```
+
+With only `readSchm` and `readTenc` in the map, both results are `null`.
 
 ## Optional fields
 

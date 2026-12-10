@@ -55,6 +55,38 @@ const boxes = readIsoBoxes(buffer, {
 });
 ```
 
+## Readers of the enclosing boxes
+
+With no reader, `readIsoBoxes` reads the child boxes of a box only for a type in `CONTAINERS`. The `stsd`, `dref`, and `meta` boxes and the sample entries have fields before their child boxes. `CONTAINERS` does not list those types. With no reader, such a box is a raw box, and the function reads none of its child boxes.
+
+So a reader for a box below `stsd`, `dref`, `meta`, or a sample entry runs only if the `readers` map has the reader of each enclosing box. The function reports no error for a reader that it never calls.
+
+The `schm` and `tenc` boxes of an encrypted track are below the `stsd` box and a sample entry, `encv` or `enca`. This example reads both boxes:
+
+```typescript
+import {
+	findIsoBox,
+	isIsoBoxType,
+	readEnca,
+	readEncv,
+	readIsoBoxes,
+	readSchm,
+	readStsd,
+	readTenc,
+} from "@svta/cml-iso-bmff";
+
+const boxes = readIsoBoxes(initSegment, {
+	readers: { stsd: readStsd, encv: readEncv, enca: readEnca, schm: readSchm, tenc: readTenc },
+});
+
+const schm = findIsoBox(boxes, (box) => isIsoBoxType("schm", box));
+const tenc = findIsoBox(boxes, (box) => isIsoBoxType("tenc", box));
+
+console.log(schm?.schemeType, tenc?.defaultKid);
+```
+
+With only `readSchm` and `readTenc` in the map, both results are `null`.
+
 ## Optional fields
 
 A box object from a built-in reader has every key of its type. A field that the flags, the version, or the size of the box excludes is `undefined`. To check for a field, test its value for `undefined`, or test the flags or the version. Do not test the key with `in` or `Object.keys`. The key is always present.
