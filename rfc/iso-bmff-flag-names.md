@@ -158,7 +158,7 @@ Size of a Rollup bundle with one import, in bytes. The bundle has no comments an
 - `encodeSampleFlags` shares its range check with the writers. Next to `writeTrun`, the function adds 196 bytes of gzip.
 - The rows for the constants show a bundle that exports the constants again. A minifier can replace a constant with its number at each use. This RFC has no measurement of a minified bundle.
 
-A prototype on the local branch `feat/iso-bmff-flag-names` has the code and 11 tests. The base of the prototype and of the table is `feat/iso-bmff-v3` at 735e250a8. The API report gets 20 new exports: 17 constants, 2 functions, and 1 type.
+A prototype on the branch `feat/iso-bmff-flag-names` has the code and 11 tests. The base of the prototype and of the table is `feat/iso-bmff-v3` at 735e250a8. The API report gets 20 new exports: 17 constants, 2 functions, and 1 type.
 
 ## Drawbacks
 
