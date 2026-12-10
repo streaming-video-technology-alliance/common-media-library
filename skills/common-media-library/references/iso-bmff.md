@@ -465,7 +465,7 @@ With no reader for `meco` in the configuration, a `meco` box is a raw box:
 | `findIsoBox`, `filterIsoBoxes`, or `traverseIsoBoxes` for a box inside the `meco` box | Finds the box | Does not find the box |
 | `seekIsoBox` or `seekIsoBoxes` with a path through `meco` | Finds the box | Finds the box |
 
-To read the child boxes, declare the box type and add a reader to the configuration. A write of the result of that reader also needs a writer for `meco`:
+To read the child boxes, declare the box type and add a reader to the configuration:
 
 ```typescript
 import {
@@ -514,7 +514,7 @@ const bytes = writeIsoBoxes(boxes, {
 });
 ```
 
-With no writer for `meco`, `writeIsoBoxes` throws an `Error` with the message "No writer found for box type: meco".
+A write of the result of the custom reader needs the custom writer. With no writer for `meco`, `writeIsoBoxes` throws an `Error` with the message "No writer found for box type: meco".
 
 The example reads with no `int64` option. With `readInt64AsBigInt`, call `createDefaultReaderConfig({ int64: readInt64AsBigInt })`. Also declare the `boxes` field of `MecoBox` as `ParsedIsoBox<bigint>[]` and the cursor of the reader as `IsoBoxReadCursor<bigint>`. See [Custom readers and the option](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#custom-readers-and-the-option).
 

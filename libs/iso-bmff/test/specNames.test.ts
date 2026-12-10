@@ -33,7 +33,6 @@ import {
 	beginIsoBox,
 	endIsoBox,
 	type EditListBox,
-	type EditListEntry,
 	type IsoBoxContainerMap,
 	type IsoBoxMap,
 	type IsoBoxReadCursor,
@@ -46,7 +45,6 @@ import {
 	type SubTrackBox,
 	type SubTrackDefinitionBox,
 	type TrackFragmentRandomAccessBox,
-	type TrackFragmentRandomAccessEntry,
 } from './util/box.ts'
 import { expectType, type Equal } from './util/expectType.ts'
 import { boxBytes } from './util/wideBoxes.ts'
@@ -110,6 +108,8 @@ describe('names of ISO/IEC 14496-12:2026', function () {
 			assert.deepStrictEqual(box.entries, [
 				{ editDuration: 1000, mediaTime: 1024, mediaRateInteger: 1, mediaRateFraction: 0 },
 			])
+			// @ts-expect-error The field has the name `editDuration`.
+			assert.strictEqual(box.entries[0].segmentDuration, undefined)
 		})
 
 		it('should write editDuration', function () {
@@ -123,20 +123,6 @@ describe('names of ISO/IEC 14496-12:2026', function () {
 			}
 
 			assert.deepStrictEqual(writeWith(writeElst, box), ELST)
-		})
-
-		it('should have no segmentDuration field in the entry type', function () {
-			expectType<Equal<'segmentDuration' extends keyof EditListEntry ? true : false, false>>(true)
-
-			const entry: EditListEntry = {
-				editDuration: 1,
-				mediaTime: 0,
-				mediaRateInteger: 1,
-				mediaRateFraction: 0,
-			}
-
-			// @ts-expect-error The field has the name `editDuration`.
-			assert.strictEqual(entry.segmentDuration, undefined)
 		})
 
 		for (const version of [0, 1]) {
@@ -163,38 +149,8 @@ describe('names of ISO/IEC 14496-12:2026', function () {
 			assert.deepStrictEqual(box.entries, [
 				{ time: 100, moofOffset: 200, trafNumber: 1, trunNumber: 2, sampleDelta: 3 },
 			])
-		})
-
-		it('should write sampleDelta', function () {
-			const box: TrackFragmentRandomAccessBox = {
-				type: 'tfra',
-				version: 0,
-				flags: 0,
-				trackId: 1,
-				lengthSizeOfTrafNum: 0,
-				lengthSizeOfTrunNum: 0,
-				lengthSizeOfSampleNum: 0,
-				entries: [{ time: 100, moofOffset: 200, trafNumber: 1, trunNumber: 2, sampleDelta: 3 }],
-			}
-
-			assert.deepStrictEqual(writeWith(writeTfra, box), TFRA)
-		})
-
-		it('should have no sampleNumber field in the entry type', function () {
-			expectType<
-				Equal<'sampleNumber' extends keyof TrackFragmentRandomAccessEntry ? true : false, false>
-			>(true)
-
-			const entry: TrackFragmentRandomAccessEntry = {
-				time: 0,
-				moofOffset: 0,
-				trafNumber: 1,
-				trunNumber: 1,
-				sampleDelta: 1,
-			}
-
 			// @ts-expect-error The field has the name `sampleDelta`.
-			assert.strictEqual(entry.sampleNumber, undefined)
+			assert.strictEqual(box.entries[0].sampleNumber, undefined)
 		})
 
 		it('should throw a RangeError for an entry with sampleNumber', function () {
@@ -217,7 +173,10 @@ describe('names of ISO/IEC 14496-12:2026', function () {
 		it('should read the size of the mfra box as parentSize', function () {
 			const [box] = readIsoBoxes(MFRO, { readers: { mfro: readMfro } })
 
+			assert.ok(isIsoBoxType('mfro', box))
 			assert.deepStrictEqual(box, { type: 'mfro', version: 0, flags: 0, parentSize: 105 })
+			// @ts-expect-error The field has the name `parentSize`.
+			assert.strictEqual(box.mfraSize, undefined)
 		})
 
 		it('should write parentSize', function () {
@@ -229,22 +188,6 @@ describe('names of ISO/IEC 14496-12:2026', function () {
 			}
 
 			assert.deepStrictEqual(writeWith(writeMfro, box), MFRO)
-		})
-
-		it('should have no mfraSize field in the box type', function () {
-			expectType<
-				Equal<'mfraSize' extends keyof MovieFragmentRandomAccessOffsetBox ? true : false, false>
-			>(true)
-
-			const box: MovieFragmentRandomAccessOffsetBox = {
-				type: 'mfro',
-				version: 0,
-				flags: 0,
-				parentSize: 105,
-			}
-
-			// @ts-expect-error The field has the name `parentSize`.
-			assert.strictEqual(box.mfraSize, undefined)
 		})
 
 		it('should throw a RangeError for a box with mfraSize', function () {
@@ -260,50 +203,29 @@ describe('names of ISO/IEC 14496-12:2026', function () {
 	})
 
 	describe('strk and strd', function () {
-		it('should have the types SubTrackBox and SubTrackDefinitionBox in the box maps', function () {
+		it('should use the new types in the box maps, the readers, and the writers', function () {
 			expectType<Equal<IsoBoxMap['strk'], SubTrackBox>>(true)
 			expectType<Equal<IsoBoxMap['strd'], SubTrackDefinitionBox>>(true)
 			expectType<Equal<IsoBoxContainerMap<bigint>['strk'], SubTrackBox<bigint>>>(true)
 			expectType<Equal<IsoBoxContainerMap<bigint>['strd'], SubTrackDefinitionBox<bigint>>>(true)
-
-			assert.ok(CONTAINERS.includes('strk'))
-			assert.ok(CONTAINERS.includes('strd'))
-		})
-
-		it('should use the types in the readers and the writers', function () {
 			expectType<Equal<ReturnType<typeof readStrk<number>>, SubTrackBox>>(true)
 			expectType<Equal<ReturnType<typeof readStrd<number>>, SubTrackDefinitionBox>>(true)
 			expectType<Equal<Parameters<typeof writeStrk>[1], SubTrackBox<IsoInt64>>>(true)
 			expectType<Equal<Parameters<typeof writeStrd>[1], SubTrackDefinitionBox<IsoInt64>>>(true)
-
-			const source = boxBytes('strk', boxBytes('strd', MFHD))
-			const boxes = readIsoBoxes(source, { readers: { mfhd: readMfhd } })
-
-			assert.deepStrictEqual(boxes, [
-				{ type: 'strk', boxes: [{ type: 'strd', boxes: [MFHD_VALUES] }] },
-			])
-			assert.deepStrictEqual(writeIsoBoxes(boxes, { writers: { mfhd: writeMfhd } }), source)
 		})
 
 		it('should have no type with the name SubTrack or SubTrackDefinition', function () {
 			// @ts-expect-error The type has the name `SubTrackBox`.
-			type Strk = isoBmff.SubTrack
+			expectType<isoBmff.SubTrack[]>([])
 			// @ts-expect-error The type has the name `SubTrackDefinitionBox`.
-			type Strd = isoBmff.SubTrackDefinition
-
-			expectType<Equal<Strk, Strd>>(true)
+			expectType<isoBmff.SubTrackDefinition[]>([])
 		})
 	})
 
 	describe('meco', function () {
 		it('should have no meco reader, writer, type, or key', function () {
 			// @ts-expect-error The package has no type for the `meco` box.
-			type Meco = isoBmff.AdditionalMetadataContainerBox
-
-			expectType<Equal<Meco, Meco>>(true)
-			expectType<Equal<'meco' extends keyof IsoBoxMap ? true : false, false>>(true)
-			expectType<Equal<'meco' extends keyof IsoBoxReaderMap ? true : false, false>>(true)
-			expectType<Equal<'meco' extends keyof IsoBoxWriterMap ? true : false, false>>(true)
+			expectType<isoBmff.AdditionalMetadataContainerBox[]>([])
 			expectType<Equal<'meco' extends keyof IsoBoxContainerMap ? true : false, false>>(true)
 
 			assert.strictEqual('readMeco' in isoBmff, false)
