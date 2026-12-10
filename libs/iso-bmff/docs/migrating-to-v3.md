@@ -7,6 +7,8 @@ description: Update code from version 2 to version 3.0.0
 
 Version 3.0.0 changes the result of a built-in reader for a box with an unknown version. It also changes the result of a reader of an audio sample entry for an entry with no ISO layout. The compiler reports each use of the result of a direct call as a box.
 
+Version 3.0.0 also makes the `subs` and `emsg` box types unions on `version`. Version 3.0.0 also reads and writes version 2 of the `subs` box. The compiler reports each use of the two box types that needs a change.
+
 Version 3.0.0 also uses the names of ISO/IEC 14496-12:2026. Version 2 uses the names of the 2015 edition. The compiler reports most of the changed names.
 
 The tables in this guide list each change and its replacement.
@@ -76,6 +78,27 @@ Test the result of a direct call before you read a field. In a list of boxes, na
 | A test of `entry.type` in `stsd.boxes`, then a read of `entry.channelCount` | `isIsoBoxType("mp4a", entry)`, which returns `false` for a raw box |
 | A sound description of a QuickTime file with an `entry_version` of 1 or 2 is an entry with wrong child boxes | The entry is a raw box. A custom reader returns its fields and its child boxes. See [Reading a field of the parent box](reading-boxes.md#reading-a-field-of-the-parent-box). |
 | An `AudioSampleEntryV1` in an `stsd` box of version 0 is an entry with its child boxes | The entry is a raw box. To read its child boxes, add a custom reader that reads them after the 28 bytes of fields. |
+
+## The `subs` and `emsg` box types
+
+In version 3.0.0 of the package, `SubSampleInformationBox` (`subs`) and `EventMessageBox` (`emsg`) are unions on `version`. The set of fields of the two boxes differs between the versions. Every other box type keeps `version: number`.
+
+Version 3.0.0 also reads and writes version 2 of the `subs` box. ISO/IEC 14496-12:2026, clause 8.7.7, defines that version. The unions change no result of `readEmsg`.
+
+Test `version` before you read a field that only one version has. [Fields that depend on the version](reading-boxes.md#fields-that-depend-on-the-version) in the reading guide has an example and the fields of version 2.
+
+In the table, the column headings name the version of the package. Each other version is the version of a box.
+
+| Package version 2 | Package version 3.0.0 |
+|---|---|
+| `subsamplePriority`, `discardable`, and `codecSpecificParameters` of a `subs` sub-sample are numbers | The three fields are `number \| undefined` before a test of `version`. After the test `box.version !== 2`, the three fields are numbers. `subsampleSize` and `sampleDelta` need no test. |
+| A read of `presentationTimeDelta` or `presentationTime` of an `emsg` box is `number \| undefined` | No change, so `box.presentationTimeDelta ?? box.presentationTime` still compiles. After a test of `version`, the time field of that version is a number. |
+| An `emsg` box object of version 0 with no `presentationTimeDelta`, or of version 1 with no `presentationTime`, compiles | The box object is an error. Add the time field of the version. |
+| A `subs` or `emsg` box object in a variable needs only a literal `type` at the write call, such as `{ type: "emsg" as const, version: 1, ... }` | The write call is an error, because `version` is a `number` in that variable. Give the variable the box type, or use `satisfies`. See [Type safety](writing-boxes.md#type-safety). |
+| A custom reader for `subs` or `emsg` returns the result of `readUint8` as `version` | The result is an error. Test the value with `!==`, such as `if (version !== 0) { return }`, or use a cast. A test with `>` does not narrow a `number`. |
+| `readSubs` reads a `subs` box of version 2 with the layout of version 0 | `readSubs` returns a box object with `isSize16Bits`, `isShortRef`, and sub-samples of the type `SubSampleInformationSubsampleV2` |
+| `writeSubs` writes a box object of version 2 with the layout of version 0, or throws a `RangeError` from `writeUint8` | `writeSubs` writes the layout of version 2. The writer throws a `RangeError` for a value that does not fit its field. |
+| `FullBox` and `SubSampleInformationEntry` have no type parameter | `FullBox` has a type parameter for `version`, and `SubSampleInformationEntry` has one for the sub-sample. Each parameter has a default, so a use with no type argument does not change. |
 
 ## Renamed fields
 

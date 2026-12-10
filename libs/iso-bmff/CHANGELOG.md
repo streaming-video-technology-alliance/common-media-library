@@ -11,6 +11,10 @@ and this project adheres to
 ### Added
 
 - The guide [Migrating to version 3](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/migrating-to-v3.md) lists each change of version 3.0.0 and its replacement ([#804](https://github.com/streaming-video-technology-alliance/common-media-library/pull/804), [#807](https://github.com/streaming-video-technology-alliance/common-media-library/pull/807)).
+- `readSubs` and `writeSubs` now read and write version 2 of the `subs` box. ISO/IEC 14496-12:2026, clause 8.7.7, defines that version. Before, `readSubs` and `writeSubs` used the layout of version 0 for that box ([#810](https://github.com/streaming-video-technology-alliance/common-media-library/pull/810)).
+- The types `SubSampleInformationSubsampleV2` and `SubSampleReferenceTableEntry` describe a sub-sample of a `subs` box of version 2 ([#810](https://github.com/streaming-video-technology-alliance/common-media-library/pull/810)).
+- `FullBox` has a type parameter for the type of `version`. The default is `number`, so a use with no type argument does not change ([#810](https://github.com/streaming-video-technology-alliance/common-media-library/pull/810)).
+- `SubSampleInformationEntry` has a type parameter for the type of a sub-sample. The default is `SubSampleInformationSubsample`, so a use with no type argument does not change ([#810](https://github.com/streaming-video-technology-alliance/common-media-library/pull/810)).
 
 ### Changed
 
@@ -34,6 +38,10 @@ and this project adheres to
 - The type of the `strk` box now has the name `SubTrackBox`, the class name of the 2026 edition. The old name is `SubTrack`. Replace each reference, because the package has no alias for the old name ([#804](https://github.com/streaming-video-technology-alliance/common-media-library/pull/804)).
 - The type of the `strd` box now has the name `SubTrackDefinitionBox`, the class name of the 2026 edition. The old name is `SubTrackDefinition`. Replace each reference, because the package has no alias for the old name ([#804](https://github.com/streaming-video-technology-alliance/common-media-library/pull/804)).
 - With no reader for `meco`, `readIsoBoxes` now returns a `meco` box as a raw box, because the 2026 edition no longer defines the box. `isContainer` returns `false` for that box, and `findIsoBox` does not find a box inside it. `writeIsoBoxes` writes the same bytes ([#804](https://github.com/streaming-video-technology-alliance/common-media-library/pull/804)).
+- `SubSampleInformationBox` is now a union on `version`, with a new form for version 2. `subsamplePriority`, `discardable`, and `codecSpecificParameters` of a sub-sample are `number | undefined` before a test of `version`. Test `box.version !== 2` first ([#810](https://github.com/streaming-video-technology-alliance/common-media-library/pull/810)).
+- `EventMessageBox` is now a union on `version`. A box object of version 0 needs `presentationTimeDelta`, and a box object of version 1 needs `presentationTime`. A test of `version` selects the time field ([#810](https://github.com/streaming-video-technology-alliance/common-media-library/pull/810)).
+- A literal `type` is no longer enough for a `subs` or `emsg` box object in a variable. The write call also needs a literal type for `version`. Give the variable the box type, or use `satisfies` ([#810](https://github.com/streaming-video-technology-alliance/common-media-library/pull/810)).
+- A custom reader for `subs` or `emsg` that returns the result of `readUint8` as `version` no longer compiles. Test the value with `!==`, or use a cast. A test with `>` does not narrow a `number` ([#810](https://github.com/streaming-video-technology-alliance/common-media-library/pull/810)).
 
 ### Removed
 

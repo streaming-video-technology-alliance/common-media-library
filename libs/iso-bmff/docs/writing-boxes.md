@@ -409,3 +409,30 @@ const box = {
 	compatibleBrands: ["isom"],
 } satisfies FileTypeBox;
 ```
+
+`SubSampleInformationBox` (`subs`) and `EventMessageBox` (`emsg`) are unions on `version`. For a box object of these two types in a variable, a literal `type` is not enough. TypeScript gives `version: 1` the type `number` in that variable, and the write call does not compile. Give the variable the box type, or use `satisfies`:
+
+```typescript
+import {
+	createDefaultWriterConfig,
+	writeIsoBoxes,
+	type EventMessageBox,
+} from "@svta/cml-iso-bmff";
+
+const emsg = {
+	type: "emsg",
+	version: 1,
+	flags: 0,
+	schemeIdUri: "urn:example:event",
+	value: "",
+	timescale: 1000,
+	presentationTime: 5000,
+	eventDuration: 0,
+	id: 1,
+	messageData: new Uint8Array(0),
+} satisfies EventMessageBox;
+
+const bytes = writeIsoBoxes([emsg], createDefaultWriterConfig());
+```
+
+A box object of version 0 needs `presentationTimeDelta`, and a box object of version 1 needs `presentationTime`.

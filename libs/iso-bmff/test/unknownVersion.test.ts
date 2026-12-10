@@ -77,7 +77,7 @@ const ROWS: [type: string, reader: Reader, size: number, last: number][] = [
 	['mvhd', readMvhd, 100, 1],
 	['prft', readPrft, 20, 1],
 	['sidx', readSidx, 24, 1],
-	['subs', readSubs, 8, 1],
+	['subs', readSubs, 8, 2],
 	['tfdt', readTfdt, 8, 1],
 	['tfra', readTfra, 16, 1],
 	['tkhd', readTkhd, 84, 1],

@@ -146,17 +146,21 @@ export type EditListEntry<V extends IsoInt64 = number> = {
 export function endIsoBox(cursor: IsoBoxWriteCursor, start: number): void;
 
 // @public
-export type EventMessageBox<V extends IsoInt64 = number> = FullBox & {
+export type EventMessageBox<V extends IsoInt64 = number> = {
     type: "emsg";
     schemeIdUri: string;
     value: string;
     timescale: number;
-    presentationTimeDelta?: number;
-    presentationTime?: V;
     eventDuration: number;
     id: number;
     messageData: Uint8Array;
-};
+} & ((FullBox<0> & {
+    presentationTimeDelta: number;
+    presentationTime?: undefined;
+}) | (FullBox<1> & {
+    presentationTimeDelta?: undefined;
+    presentationTime: V;
+}));
 
 // @public
 export type ExtendedLanguageBox = FullBox & {
@@ -186,8 +190,8 @@ export type FreeSpaceBox<T extends "free" | "skip" = "free"> = {
 };
 
 // @public
-export type FullBox = {
-    version: number;
+export type FullBox<Ver extends number = number> = {
+    version: Ver;
     flags: number;
 };
 
@@ -1119,15 +1123,20 @@ export type SoundMediaHeaderBox = FullBox & {
 };
 
 // @public
-export type SubSampleInformationBox = FullBox & {
+export type SubSampleInformationBox = (FullBox<0 | 1> & {
     type: "subs";
     entries: SubSampleInformationEntry[];
-};
+}) | (FullBox<2> & {
+    type: "subs";
+    isSize16Bits: number;
+    isShortRef: number;
+    entries: SubSampleInformationEntry<SubSampleInformationSubsampleV2>[];
+});
 
 // @public
-export type SubSampleInformationEntry = {
+export type SubSampleInformationEntry<S = SubSampleInformationSubsample> = {
     sampleDelta: number;
-    subsamples: SubSampleInformationSubsample[];
+    subsamples: S[];
 };
 
 // @public
@@ -1136,6 +1145,27 @@ export type SubSampleInformationSubsample = {
     subsamplePriority: number;
     discardable: number;
     codecSpecificParameters: number;
+};
+
+// @public
+export type SubSampleInformationSubsampleV2 = {
+    subsampleSize: number;
+    referenceIdx: number;
+    discardable?: undefined;
+    cspLengthMinus1?: undefined;
+    subsamplePriority?: undefined;
+    codecSpecificParameters?: undefined;
+} | ({
+    subsampleSize: number;
+    referenceIdx?: undefined;
+} & SubSampleReferenceTableEntry);
+
+// @public
+export type SubSampleReferenceTableEntry = {
+    discardable: number;
+    cspLengthMinus1: number;
+    subsamplePriority?: number;
+    codecSpecificParameters?: number;
 };
 
 // @public

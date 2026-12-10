@@ -16,7 +16,8 @@ import { endIsoBox } from '../endIsoBox.ts'
  * Each 64-bit integer field of the box is a `number` or a `bigint`.
  * The writer throws a `RangeError` for a `bigint` that does not fit the field.
  *
- * For a version other than 0 or 1, the writer writes the full box fields and `messageData` only.
+ * The box type accepts version 0 and version 1 only.
+ * For a box object of another version, the writer writes the full box fields and `messageData` only.
  *
  * @param cursor - The write cursor
  * @param box - The `EventMessageBox` fields to write
@@ -32,12 +33,12 @@ export function writeEmsg(cursor: IsoBoxWriteCursor, box: EventMessageBox<IsoInt
 		writeTerminatedUtf8(cursor, box.schemeIdUri)
 		writeTerminatedUtf8(cursor, box.value)
 		writeUint32(cursor, box.timescale)
-		writeUint32(cursor, box.presentationTimeDelta as number)
+		writeUint32(cursor, box.presentationTimeDelta)
 		writeUint32(cursor, box.eventDuration)
 		writeUint32(cursor, box.id)
 	} else if (box.version === 1) {
 		writeUint32(cursor, box.timescale)
-		writeWideUint(cursor, box.presentationTime as IsoInt64, 8)
+		writeWideUint(cursor, box.presentationTime, 8)
 		writeUint32(cursor, box.eventDuration)
 		writeUint32(cursor, box.id)
 		writeTerminatedUtf8(cursor, box.schemeIdUri)
