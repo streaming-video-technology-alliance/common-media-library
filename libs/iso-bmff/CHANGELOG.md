@@ -75,6 +75,7 @@ and this project adheres to
 - The TSDoc of `AudioSampleEntryType` and `VisualSampleEntryType` now states that the default configuration has a reader and a writer for each type. The earlier text stated that some types have no reader and no writer ([#809](https://github.com/streaming-video-technology-alliance/common-media-library/pull/809)).
 - `writeChildBoxes` now throws `No writer found for box type` for a box type such as `constructor` or `__proto__`. Before, a property name of `Object.prototype` gave empty bytes or a `TypeError`. The other write functions follow the same rule ([#817](https://github.com/streaming-video-technology-alliance/common-media-library/pull/817)).
 - The TSDoc of the `maxDepth` option now states that a negative value or `NaN` visits no box ([#817](https://github.com/streaming-video-technology-alliance/common-media-library/pull/817)).
+- The guide [Migrating to version 2](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/migrating-to-v2.md) no longer states that the compiler never reports a read of an old field name with a string key. The compiler reports that read with the `noImplicitAny` option.
 
 ## [2.2.0] - 2026-12-09
 

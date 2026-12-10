@@ -149,7 +149,7 @@ const elst = findIsoBox(boxes, (box) => isIsoBoxType("elst", box));
 console.log(elst?.entries[0]?.editDuration);
 ```
 
-The compiler reports an old field name on a typed box. The compiler does not report an old field name on a value of the type `any`. At run time, a read of an old field name returns `undefined`.
+The compiler reports an old field name on a typed box. With a string key, such as `entry["segmentDuration"]`, the compiler reports the name only with the `noImplicitAny` option. The `strict` option includes that option. The compiler does not report an old field name on a value of the type `any`. At run time, a read of an old field name returns `undefined`.
 
 `writeElst` and `writeTfra` throw a `RangeError` for an entry that has only the old field name. `writeMfro` throws a `RangeError` for a box that has only `mfraSize`.
 

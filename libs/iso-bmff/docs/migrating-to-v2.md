@@ -231,7 +231,7 @@ The names of the box types, entry types, and fields follow the names of the spec
 | `IsoBoxReadViewConfig`, `IsoBoxWriteViewConfig` | `IsoBoxReadConfig`, `IsoBoxWriteConfig` |
 | `defaultReaderConfig`, `defaultWriterConfig` | `createDefaultReaderConfig`, `createDefaultWriterConfig` |
 
-A field rename changes the keys of a reader result. The compiler does not report code that reads a field with a string key.
+A field rename changes the keys of a reader result. The compiler reports an old field name on a typed box. With a string key, such as `entry["channelcount"]`, the compiler reports the name only with the `noImplicitAny` option. The `strict` option includes that option. The compiler does not report an old field name on a value of the type `any`. At run time, a read of an old field name returns `undefined`.
 
 ### Removed exports
 
