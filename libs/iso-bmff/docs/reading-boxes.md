@@ -87,6 +87,50 @@ console.log(schm?.schemeType, tenc?.defaultKid);
 
 With only `readSchm` and `readTenc` in the map, both results are `null`.
 
+## Reading the tracks of an init segment
+
+A player often needs the track ID, the timescale, the handler type, and the sample entry type of each track. The `tkhd`, `mdhd`, `hdlr`, and `stsd` boxes of a `trak` box hold those values. The defaults of the samples are in the `trex` box, which is in the `mvex` box and not in the `trak` box. So the example finds the `trex` box with the track ID of the `tkhd` box:
+
+```typescript
+import {
+	filterIsoBoxes,
+	findIsoBox,
+	isIsoBoxType,
+	readHdlr,
+	readIsoBoxes,
+	readMdhd,
+	readStsd,
+	readTkhd,
+	readTrex,
+} from "@svta/cml-iso-bmff";
+
+const boxes = readIsoBoxes(initSegment, {
+	readers: { hdlr: readHdlr, mdhd: readMdhd, stsd: readStsd, tkhd: readTkhd, trex: readTrex },
+});
+
+const trexBoxes = filterIsoBoxes(boxes, (box) => isIsoBoxType("trex", box));
+
+const tracks = filterIsoBoxes(boxes, (box) => isIsoBoxType("trak", box)).map((trak) => {
+	const tkhd = findIsoBox(trak.boxes, (box) => isIsoBoxType("tkhd", box));
+	const mdhd = findIsoBox(trak.boxes, (box) => isIsoBoxType("mdhd", box));
+	const hdlr = findIsoBox(trak.boxes, (box) => isIsoBoxType("hdlr", box));
+	const stsd = findIsoBox(trak.boxes, (box) => isIsoBoxType("stsd", box));
+	const trex = trexBoxes.find((box) => box.trackId === tkhd?.trackId);
+
+	return {
+		trackId: tkhd?.trackId,
+		timescale: mdhd?.timescale,
+		handlerType: hdlr?.handlerType,
+		sampleEntryType: stsd?.boxes[0]?.type,
+		defaultSampleDuration: trex?.defaultSampleDuration,
+	};
+});
+
+console.log(tracks);
+```
+
+A value is `undefined` if its box is missing or has an unknown version. The map has no reader of a sample entry, so each entry of the `stsd` box is a raw box. A raw box has `type`, which is the sample entry type, such as `avc1`.
+
 ## Optional fields
 
 A box object from a built-in reader has every key of its type. A field that the flags, the version, or the size of the box excludes is `undefined`. To check for a field, test its value for `undefined`, or test the flags or the version. Do not test the key with `in` or `Object.keys`. The key is always present.
