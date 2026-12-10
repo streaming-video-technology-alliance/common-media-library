@@ -1,5 +1,5 @@
 ---
-status: draft
+status: accepted
 ---
 
 # RFC: Names for flag bits and functions for sample flags
@@ -153,16 +153,16 @@ Size of a Rollup bundle with one import, in bytes. The bundle has no comments an
 | `readTrun`, before and after | 2058 | 754 |
 | `writeTrun`, before and after | 3665 | 1221 |
 | `decodeSampleFlags` | 385 | 230 |
-| `encodeSampleFlags` | 1030 | 448 |
-| `writeTrun` and `encodeSampleFlags` | 4413 | 1416 |
+| `encodeSampleFlags` | 1022 | 441 |
+| `writeTrun` and `encodeSampleFlags` | 4405 | 1413 |
 | One flag constant | 101 | 93 |
 | All 17 flag constants | 1256 | 355 |
 
 - A bundle that imports none of the new exports does not change.
-- `encodeSampleFlags` shares its range check with other writers, such as `writeSidx`. Next to `writeTrun`, the function adds 195 bytes of gzip.
+- `encodeSampleFlags` shares its range check with other writers, such as `writeSidx`. Next to `writeTrun`, the function adds 192 bytes of gzip.
 - The rows for the constants show a bundle that exports the constants again. A minifier can replace a constant with its number at each use. This RFC has no measurement of a minified bundle.
 
-A prototype on the branch `feat/iso-bmff-flag-names` has the code and 11 tests. The base of the prototype and of the table is `feat/iso-bmff-v3` at f2a04b248. The API report gets 20 new exports:
+Pull request [#820](https://github.com/streaming-video-technology-alliance/common-media-library/pull/820) has the implementation and 14 tests. The table comes from the build of that pull request at 0443f6994. The API report gets 20 new exports:
 
 - 17 constants
 - 2 functions
@@ -213,9 +213,11 @@ A field can have a literal type, such as `0 | 1 | 2 | 3` for `sampleDependsOn`. 
 
 ## Unresolved questions
 
-1. **The flag of the `url ` box.** Issue #692 asks for a name for the flag 0x000001 of the `url ` box. Clause 8.7.2.3 defines that flag and gives no name for it. The issue also limits the names to the names of the specification. This RFC adds no constant for that flag. Should the package add a name of its own, such as `URL_SELF_CONTAINED`?
-2. **The release.** The additions break no code. Should the additions ship in 3.0.0 or in a later minor version?
-3. **One RFC for two issues.** Both additions name bits of the specification, so this RFC has both. Should the maintainer decide on each part separately?
+The maintainer decided each question on 2026-12-10.
+
+1. **The flag of the `url ` box.** Issue #692 asks for a name for the flag 0x000001 of the `url ` box. Clause 8.7.2.3 defines that flag and gives no name for it. The issue also limits the names to the names of the specification. This RFC adds no constant for that flag. Should the package add a name of its own, such as `URL_SELF_CONTAINED`? **Decision:** no constant. The package names only the flags that the specification names.
+2. **The release.** The additions break no code. Should the additions ship in 3.0.0 or in a later minor version? **Decision:** 3.0.0.
+3. **One RFC for two issues.** Both additions name bits of the specification, so this RFC has both. Should the maintainer decide on each part separately? **Decision:** no. The acceptance covers both parts.
 
 ## Future possibilities
 
@@ -224,4 +226,6 @@ A field can have a literal type, such as `0 | 1 | 2 | 3` for `sampleDependsOn`. 
 
 ## Final Decision
 
-Pending.
+Accepted on 2026-12-10. The maintainer decided the three [unresolved questions](#unresolved-questions) on the same day.
+
+The constants and the two functions name bits that ISO/IEC 14496-12:2026 defines. The additions break no code and are part of version 3.0.0.
