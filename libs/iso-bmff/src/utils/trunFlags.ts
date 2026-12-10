@@ -15,9 +15,6 @@ export const TRUN_DATA_OFFSET_PRESENT = 0x000001
  *
  * ISO/IEC 14496-12:2026 - 8.8.8.1
  *
- * @example
- * {@includeCode ../../test/flagNames.test.ts#example}
- *
  * @public
  */
 export const TRUN_FIRST_SAMPLE_FLAGS_PRESENT = 0x000004
@@ -51,9 +48,6 @@ export const TRUN_SAMPLE_SIZE_PRESENT = 0x000200
  *
  * ISO/IEC 14496-12:2026 - 8.8.8.1
  *
- * @example
- * {@includeCode ../../test/flagNames.test.ts#example}
- *
  * @public
  */
 export const TRUN_SAMPLE_FLAGS_PRESENT = 0x000400
@@ -62,9 +56,6 @@ export const TRUN_SAMPLE_FLAGS_PRESENT = 0x000400
  * The `sample-composition-time-offsets-present` flag (0x000800) of the `trun` box. Each sample has `sampleCompositionTimeOffset`.
  *
  * ISO/IEC 14496-12:2026 - 8.8.8.1
- *
- * @example
- * {@includeCode ../../test/flagNames.test.ts#example}
  *
  * @public
  */
