@@ -62,6 +62,7 @@ and this project adheres to
 - A literal `type` is no longer enough for a `subs` or `emsg` box object in a variable. The write call also needs a literal type for `version`. Give the variable the box type, or use `satisfies` ([#810](https://github.com/streaming-video-technology-alliance/common-media-library/pull/810)).
 - A custom reader for `subs` or `emsg` that returns the result of `readUint8` as `version` no longer compiles. Test the value with `!==`, or use a cast. A test with `>` does not narrow a `number` ([#810](https://github.com/streaming-video-technology-alliance/common-media-library/pull/810)).
 - The write functions no longer find a writer that the `writers` map inherits from a prototype. Add each writer to the map as an own property. The guide [Migrating to version 3](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/migrating-to-v3.md#inherited-writers) lists the maps that this change affects ([#817](https://github.com/streaming-video-technology-alliance/common-media-library/pull/817)).
+- For a `subs` box of version 0 or 1, `writeSubs` now names `subsamplePriority` in the `RangeError` for a wrong priority. A wrong priority is a value that is not an integer from 0 to 255. Version 2 of the package names `writeUint8: value` in that message ([#821](https://github.com/streaming-video-technology-alliance/common-media-library/pull/821)).
 
 ### Removed
 
@@ -75,6 +76,7 @@ and this project adheres to
 - The TSDoc of `AudioSampleEntryType` and `VisualSampleEntryType` now states that the default configuration has a reader and a writer for each type. The earlier text stated that some types have no reader and no writer ([#809](https://github.com/streaming-video-technology-alliance/common-media-library/pull/809)).
 - `writeChildBoxes` now throws `No writer found for box type` for a box type such as `constructor` or `__proto__`. Before, a property name of `Object.prototype` gave empty bytes or a `TypeError`. The other write functions follow the same rule ([#817](https://github.com/streaming-video-technology-alliance/common-media-library/pull/817)).
 - The TSDoc of the `maxDepth` option now states that a negative value or `NaN` visits no box ([#817](https://github.com/streaming-video-technology-alliance/common-media-library/pull/817)).
+- The guide [Migrating to version 2](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/migrating-to-v2.md) no longer states that the compiler never reports a read of an old field name with a string key. The compiler reports that read with the `noImplicitAny` option ([#821](https://github.com/streaming-video-technology-alliance/common-media-library/pull/821)).
 
 ## [2.2.0] - 2026-12-09
 

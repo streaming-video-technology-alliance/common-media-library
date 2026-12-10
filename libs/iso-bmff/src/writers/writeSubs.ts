@@ -99,7 +99,7 @@ export function writeSubs(cursor: IsoBoxWriteCursor, box: SubSampleInformationBo
 
 			for (const subsample of subsamples) {
 				writeSubsampleSize(cursor, subsample.subsampleSize)
-				writeUint8(cursor, subsample.subsamplePriority)
+				writeUint8(cursor, checkUint('subsamplePriority', subsample.subsamplePriority, 0xff))
 				writeUint8(cursor, subsample.discardable)
 				writeUint32(cursor, subsample.codecSpecificParameters)
 			}
