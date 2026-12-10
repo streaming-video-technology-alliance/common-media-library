@@ -1,8 +1,6 @@
 import type { IsoBoxMap } from './IsoBoxMap.ts'
-import type { IsoBoxReadCursor } from './IsoBoxReadCursor.ts'
 import type { IsoBoxReader } from './IsoBoxReader.ts'
 import type { IsoInt64 } from './IsoInt64.ts'
-import type { IsoUuidBox } from './IsoUuidBox.ts'
 
 /**
  * Map of each box type to the reader of that box.
@@ -17,9 +15,8 @@ import type { IsoUuidBox } from './IsoUuidBox.ts'
  * @public
  */
 export type IsoBoxReaderMap<V extends IsoInt64 = number> = {
-	[K in Exclude<keyof IsoBoxMap, 'uuid'>]?: IsoBoxReader<IsoBoxMap<V>[K], V>
+	[K in keyof IsoBoxMap]?: IsoBoxReader<IsoBoxMap<V>[K], V>
 } & {
 	url?: IsoBoxReader<IsoBoxMap<V>['url '], V>
 	urn?: IsoBoxReader<IsoBoxMap<V>['urn '], V>
-	uuid?: { r(cursor: IsoBoxReadCursor<V>, type: 'uuid'): IsoUuidBox | undefined }['r']
 }
