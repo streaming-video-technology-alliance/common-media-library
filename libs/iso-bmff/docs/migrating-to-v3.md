@@ -9,6 +9,8 @@ Version 3.0.0 changes the result of a built-in reader for a box with an unknown 
 
 Version 3.0.0 also makes the `subs` and `emsg` box types unions on `version`. Version 3.0.0 also reads and writes version 2 of the `subs` box. The compiler reports each use of the two box types that needs a change.
 
+Version 3.0.0 also reads and writes the `ssrt` box of ISO/IEC 14496-12:2026.
+
 Version 3.0.0 also uses the names of ISO/IEC 14496-12:2026. Version 2 uses the names of the 2015 edition. The compiler reports most of the changed names.
 
 The tables in this guide list each change and its replacement.
@@ -22,7 +24,7 @@ The guide uses two terms:
 
 ISO/IEC 14496-12:2026, clause 4.2.2, requires a reader to skip a full box if the reader does not know the version of the box. In version 2 of the package, every built-in reader returns a box object for every box version. A `tfdt` box with a `version` of 2 then gives a decode time from the layout of version 0.
 
-In version 3.0.0, 41 built-in readers return `undefined` for an unknown version. [Unknown box versions](reading-boxes.md#unknown-box-versions) in the reading guide defines that term and lists the 41 readers with their known versions. `readPssh`, `readTenc`, and the writers do not change.
+Version 3.0.0 changes 41 built-in readers. Each of the 41 readers now returns `undefined` for an unknown version. [Unknown box versions](reading-boxes.md#unknown-box-versions) in the reading guide defines that term and lists each reader with its known versions. That table also lists `readSsrt`, a new reader with the same rule. `readPssh`, `readTenc`, and the writers do not change.
 
 The change has three effects:
 
@@ -99,6 +101,17 @@ In the table, the column headings name the version of the package. Each other ve
 | `readSubs` reads a `subs` box of version 2 with the layout of version 0 | `readSubs` returns a box object with `isSize16Bits`, `isShortRef`, and sub-samples of the type `SubSampleInformationSubsampleV2` |
 | `writeSubs` writes a box object of version 2 with the layout of version 0, or throws a `RangeError` from `writeUint8` | `writeSubs` writes the layout of version 2. The writer throws a `RangeError` for a value that does not fit its field. |
 | `FullBox` and `SubSampleInformationEntry` have no type parameter | `FullBox` has a type parameter for `version`, and `SubSampleInformationEntry` has one for the sub-sample. Each parameter has a default, so a use with no type argument does not change. |
+
+## The `ssrt` box
+
+Version 3.0.0 has `readSsrt`, `writeSsrt`, and the type `SubSampleReferenceTableBox` for the Sub-Sample Reference Table Box (`ssrt`). ISO/IEC 14496-12:2026, clause 8.7.10, defines that box. `referenceIdx` of a `subs` sub-sample is the index of an entry in the `ssrt` table.
+
+`readSsrt` returns `undefined` for a box version other than 0, as [Unknown box versions](#unknown-box-versions) describes.
+
+| Package version 2 | Package version 3.0.0 |
+|---|---|
+| An `ssrt` box with the default readers is a raw box | The box is a box object with `isShortRef` and `entries`. `createDefaultWriterConfig` has `writeSsrt` for that box object. To get a raw box, pass a `readers` map with no `ssrt` key. See [Using specific readers](reading-boxes.md#using-specific-readers). |
+| A program declares `ssrt` in `IsoCustomBoxMap` | The declaration compiles. `IsoBoxMap["ssrt"]` then requires the fields of both types. The compiler reports your reader under the `ssrt` key. The compiler also reports a box object of your type. A read of one of your fields after `isIsoBoxType("ssrt", box)` compiles and returns `undefined`. Delete the declaration. See [Changes in a minor release](reading-boxes.md#changes-in-a-minor-release). |
 
 ## Renamed fields
 

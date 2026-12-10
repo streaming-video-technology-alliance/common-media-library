@@ -13,6 +13,12 @@ and this project adheres to
 - The guide [Migrating to version 3](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/migrating-to-v3.md) lists each change of version 3.0.0 and its replacement ([#804](https://github.com/streaming-video-technology-alliance/common-media-library/pull/804), [#807](https://github.com/streaming-video-technology-alliance/common-media-library/pull/807)).
 - `readSubs` and `writeSubs` now read and write version 2 of the `subs` box. ISO/IEC 14496-12:2026, clause 8.7.7, defines that version. Before, `readSubs` and `writeSubs` used the layout of version 0 for that box ([#810](https://github.com/streaming-video-technology-alliance/common-media-library/pull/810)).
 - The types `SubSampleInformationSubsampleV2` and `SubSampleReferenceTableEntry` describe a sub-sample of a `subs` box of version 2 ([#810](https://github.com/streaming-video-technology-alliance/common-media-library/pull/810)).
+- `readSsrt` and `writeSsrt` read and write the Sub-Sample Reference Table Box (`ssrt`). ISO/IEC 14496-12:2026, clause 8.7.10, defines that box. `referenceIdx` of a `subs` sub-sample is the index of an entry in the `ssrt` table ([#816](https://github.com/streaming-video-technology-alliance/common-media-library/pull/816)).
+- The type `SubSampleReferenceTableBox` describes the `ssrt` box. Each entry of the box has the type `SubSampleReferenceTableEntry` ([#816](https://github.com/streaming-video-technology-alliance/common-media-library/pull/816)).
+- `IsoBoxMap` now has the key `ssrt`. If your program declares `ssrt` in `IsoCustomBoxMap`, delete that declaration ([#816](https://github.com/streaming-video-technology-alliance/common-media-library/pull/816)).
+- `createDefaultReaderConfig` now has `readSsrt`. With the default readers, an `ssrt` box is now a box object, where earlier releases return a raw box ([#816](https://github.com/streaming-video-technology-alliance/common-media-library/pull/816)).
+- `createDefaultWriterConfig` now has `writeSsrt` ([#816](https://github.com/streaming-video-technology-alliance/common-media-library/pull/816)).
+- `writeSubs` names `subsamplePriority` in the `RangeError` for a priority outside 0 to 255 in a version 2 box. An example is `subsamplePriority must be an integer from 0 to 255, received 256` ([#816](https://github.com/streaming-video-technology-alliance/common-media-library/pull/816)).
 - `FullBox` has a type parameter for the type of `version`. The default is `number`, so a use with no type argument does not change ([#810](https://github.com/streaming-video-technology-alliance/common-media-library/pull/810)).
 - `SubSampleInformationEntry` has a type parameter for the type of a sub-sample. The default is `SubSampleInformationSubsample`, so a use with no type argument does not change ([#810](https://github.com/streaming-video-technology-alliance/common-media-library/pull/810)).
 
@@ -51,6 +57,7 @@ and this project adheres to
 
 ### Fixed
 
+- The guide [Reading boxes](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#changes-in-a-minor-release) now states what the compiler reports for a box type in both `IsoBoxMap` and `IsoCustomBoxMap`. The earlier text stated that the program no longer compiles ([#816](https://github.com/streaming-video-technology-alliance/common-media-library/pull/816)).
 - The TSDoc of `AudioSampleEntryType` and `VisualSampleEntryType` now states that the default configuration has a reader and a writer for each type. The earlier text stated that some types have no reader and no writer ([#809](https://github.com/streaming-video-technology-alliance/common-media-library/pull/809)).
 
 ## [2.2.0] - 2026-12-09

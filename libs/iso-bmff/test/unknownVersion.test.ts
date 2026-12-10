@@ -28,6 +28,7 @@ import {
 	readSidx,
 	readSmhd,
 	readSsix,
+	readSsrt,
 	readStco,
 	readSthd,
 	readStsc,
@@ -98,6 +99,7 @@ const ROWS: [type: string, reader: Reader, size: number, last: number][] = [
 	['sdtp', readSdtp, 4, 0],
 	['smhd', readSmhd, 8, 0],
 	['ssix', readSsix, 8, 0],
+	['ssrt', readSsrt, 6, 0],
 	['stco', readStco, 8, 0],
 	['sthd', readSthd, 4, 0],
 	['stsc', readStsc, 8, 0],
@@ -137,9 +139,9 @@ describe('unknown box version', function () {
 		assert.strictEqual(isIsoBoxType('tfdt', raw), false)
 	})
 
-	it('should have a line for each of the 41 readers', function () {
-		assert.strictEqual(new Set(ROWS.map(([type]) => type)).size, 41)
-		assert.strictEqual(new Set(ROWS.map(([, reader]) => reader)).size, 41)
+	it('should have a line for each of the 42 readers', function () {
+		assert.strictEqual(new Set(ROWS.map(([type]) => type)).size, 42)
+		assert.strictEqual(new Set(ROWS.map(([, reader]) => reader)).size, 42)
 	})
 
 	for (const [type, reader, size, last] of ROWS) {

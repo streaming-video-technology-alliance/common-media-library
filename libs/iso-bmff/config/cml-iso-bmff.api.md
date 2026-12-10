@@ -415,6 +415,7 @@ export type IsoBuiltInBoxMap<V extends IsoInt64 = number> = {
     skip: FreeSpaceBox<"skip">;
     smhd: SoundMediaHeaderBox;
     ssix: SubsegmentIndexBox;
+    ssrt: SubSampleReferenceTableBox;
     stbl: SampleTableBox<V>;
     stco: ChunkOffsetBox;
     sthd: SubtitleMediaHeaderBox;
@@ -852,6 +853,9 @@ export function readSmhd(cursor: IsoBoxReadCursor<IsoInt64>): SoundMediaHeaderBo
 export function readSsix(cursor: IsoBoxReadCursor<IsoInt64>): SubsegmentIndexBox | undefined;
 
 // @public
+export function readSsrt(cursor: IsoBoxReadCursor<IsoInt64>): SubSampleReferenceTableBox | undefined;
+
+// @public
 export function readStbl<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): SampleTableBox<V>;
 
 // @public
@@ -1159,6 +1163,13 @@ export type SubSampleInformationSubsampleV2 = {
     subsampleSize: number;
     referenceIdx?: undefined;
 } & SubSampleReferenceTableEntry);
+
+// @public
+export type SubSampleReferenceTableBox = FullBox & {
+    type: "ssrt";
+    isShortRef: number;
+    entries: SubSampleReferenceTableEntry[];
+};
 
 // @public
 export type SubSampleReferenceTableEntry = {
@@ -1626,6 +1637,9 @@ export function writeSmhd(cursor: IsoBoxWriteCursor, box: SoundMediaHeaderBox): 
 
 // @public
 export function writeSsix(cursor: IsoBoxWriteCursor, box: SubsegmentIndexBox): void;
+
+// @public
+export function writeSsrt(cursor: IsoBoxWriteCursor, box: SubSampleReferenceTableBox): void;
 
 // @public
 export function writeStbl(cursor: IsoBoxWriteCursor, box: SampleTableBox<IsoInt64>): void;

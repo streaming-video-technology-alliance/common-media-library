@@ -401,6 +401,8 @@ Version 3.0.0 changes the result of a built-in reader for a box with an unknown 
 
 Version 3.0.0 also makes the `subs` and `emsg` box types unions on `version`. Version 3.0.0 also reads and writes version 2 of the `subs` box. The compiler reports each use of the two box types that needs a change.
 
+Version 3.0.0 also reads and writes the `ssrt` box of ISO/IEC 14496-12:2026.
+
 Version 3.0.0 also uses the names of ISO/IEC 14496-12:2026. Version 2 uses the names of the 2015 edition. The compiler reports most of the changed names.
 
 The tables in this guide list each change and its replacement.
@@ -414,7 +416,7 @@ The guide uses two terms:
 
 ISO/IEC 14496-12:2026, clause 4.2.2, requires a reader to skip a full box if the reader does not know the version of the box. In version 2 of the package, every built-in reader returns a box object for every box version. A `tfdt` box with a `version` of 2 then gives a decode time from the layout of version 0.
 
-In version 3.0.0, 41 built-in readers return `undefined` for an unknown version. [Unknown box versions](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#unknown-box-versions) in the reading guide defines that term and lists the 41 readers with their known versions. `readPssh`, `readTenc`, and the writers do not change.
+Version 3.0.0 changes 41 built-in readers. Each of the 41 readers now returns `undefined` for an unknown version. [Unknown box versions](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#unknown-box-versions) in the reading guide defines that term and lists each reader with its known versions. That table also lists `readSsrt`, a new reader with the same rule. `readPssh`, `readTenc`, and the writers do not change.
 
 The change has three effects:
 
@@ -491,6 +493,17 @@ In the table, the column headings name the version of the package. Each other ve
 | `readSubs` reads a `subs` box of version 2 with the layout of version 0 | `readSubs` returns a box object with `isSize16Bits`, `isShortRef`, and sub-samples of the type `SubSampleInformationSubsampleV2` |
 | `writeSubs` writes a box object of version 2 with the layout of version 0, or throws a `RangeError` from `writeUint8` | `writeSubs` writes the layout of version 2. The writer throws a `RangeError` for a value that does not fit its field. |
 | `FullBox` and `SubSampleInformationEntry` have no type parameter | `FullBox` has a type parameter for `version`, and `SubSampleInformationEntry` has one for the sub-sample. Each parameter has a default, so a use with no type argument does not change. |
+
+## The `ssrt` box
+
+Version 3.0.0 has `readSsrt`, `writeSsrt`, and the type `SubSampleReferenceTableBox` for the Sub-Sample Reference Table Box (`ssrt`). ISO/IEC 14496-12:2026, clause 8.7.10, defines that box. `referenceIdx` of a `subs` sub-sample is the index of an entry in the `ssrt` table.
+
+`readSsrt` returns `undefined` for a box version other than 0, as [Unknown box versions](#unknown-box-versions) describes.
+
+| Package version 2 | Package version 3.0.0 |
+|---|---|
+| An `ssrt` box with the default readers is a raw box | The box is a box object with `isShortRef` and `entries`. `createDefaultWriterConfig` has `writeSsrt` for that box object. To get a raw box, pass a `readers` map with no `ssrt` key. See [Using specific readers](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#using-specific-readers). |
+| A program declares `ssrt` in `IsoCustomBoxMap` | The declaration compiles. `IsoBoxMap["ssrt"]` then requires the fields of both types. The compiler reports your reader under the `ssrt` key. The compiler also reports a box object of your type. A read of one of your fields after `isIsoBoxType("ssrt", box)` compiles and returns `undefined`. Delete the declaration. See [Changes in a minor release](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#changes-in-a-minor-release). |
 
 ## Renamed fields
 
@@ -677,7 +690,7 @@ ISO/IEC 14496-12:2026, clause 4.2.2, requires a reader to skip a full box if the
 |---|---|
 | `readCtts`, `readElst`, `readEmsg`, `readMdhd`, `readMehd`, `readMvhd`, `readPrft`, `readSidx`, `readStsd`, `readTfdt`, `readTfra`, `readTkhd`, `readTrun` | 0 and 1 |
 | `readSubs` | 0, 1, and 2 |
-| `readArdi`, `readCo64`, `readDref`, `readElng`, `readHdlr`, `readKind`, `readLabl`, `readMeta`, `readMfhd`, `readMfro`, `readPrsl`, `readSchm`, `readSdtp`, `readSmhd`, `readSsix`, `readStco`, `readSthd`, `readStsc`, `readStss`, `readStsz`, `readStts`, `readStz2`, `readTfhd`, `readTrex`, `readUrl`, `readUrn`, `readVmhd` | 0 |
+| `readArdi`, `readCo64`, `readDref`, `readElng`, `readHdlr`, `readKind`, `readLabl`, `readMeta`, `readMfhd`, `readMfro`, `readPrsl`, `readSchm`, `readSdtp`, `readSmhd`, `readSsix`, `readSsrt`, `readStco`, `readSthd`, `readStsc`, `readStss`, `readStsz`, `readStts`, `readStz2`, `readTfhd`, `readTrex`, `readUrl`, `readUrn`, `readVmhd` | 0 |
 | `readPssh`, `readTenc` | Every version. The syntax of these boxes defines a layout for each version. |
 
 A built-in reader of a box that is not a full box has no version to test. That reader returns a box object for every box, with two exceptions. A reader of an audio sample entry returns `undefined` for an entry with no ISO layout. See [Audio sample entries with no ISO layout](#audio-sample-entries-with-no-iso-layout). The reader of the `uuid` key returns `undefined` for a user type with no reader.
@@ -744,7 +757,7 @@ if (subs && subs.version !== 2) {
 
 ISO/IEC 14496-12:2026 defines version 2 of the `subs` box. A sub-sample of a version 2 box has one of two forms:
 
-- The first form has `referenceIdx`, the index of an entry in the table of an `ssrt` box. The package has no reader for the `ssrt` box, so that box is a raw box.
+- The first form has `referenceIdx`, the index of an entry in the table of an `ssrt` box. `readSsrt` reads that box. The `entries` field of the result is the table. A container box can have more than one `ssrt` box. The `subs` box uses the `ssrt` box with the same `flags` value.
 - The second form has `discardable` and `cspLengthMinus1`. `subsamplePriority` and `codecSpecificParameters` are `undefined` if the box does not have the two fields.
 
 Every other box type has `version: number`.
@@ -1631,7 +1644,7 @@ The built-in writers write a `bigint` field with the exact value. See [Writing 6
 A minor release of the package can make two changes that affect existing code:
 
 - **A new default reader or writer.** `createDefaultReaderConfig` can get a reader for a box type that had none. A box of that type was a raw box before, and it is a parsed box after. `createDefaultWriterConfig` gets the writer in the same release. If your code needs a fixed set of readers, pass a `readers` map of your own. See [Using specific readers](#using-specific-readers).
-- **A new box type in `IsoBoxMap`.** If your program declares that box type in `IsoCustomBoxMap`, the program no longer compiles. Delete your declaration. Your reader and your writer can remain under the key if they use the box type of the package.
+- **A new box type in `IsoBoxMap`.** If your program declares that box type in `IsoCustomBoxMap`, your declaration still compiles. The key of `IsoBoxMap` then requires the fields of both types. For a type that differs from the box type of the package, the compiler reports two uses. The first use is your reader under the key. The second use is a box object of your type. With the reader of the package, a read of one of your fields after `isIsoBoxType` compiles and returns `undefined`. Delete your declaration. Your reader and your writer can remain under the key if they use the box type of the package.
 
 The changelog of each release lists the new readers, writers, and box types.
 
@@ -1779,7 +1792,7 @@ A writer throws a `RangeError` for a value that its field cannot hold. A writer 
 - A byte field takes a `Uint8Array` or an array of integers from 0 to 255. `systemId` and each `kid` of `pssh`, and `defaultKid` of `tenc`, have 16 bytes.
 - Each part of a packed field fits its bits, such as `referencedSize` of a `sidx` reference with 31 bits.
 - `fieldSize` of `stz2` is 4, 8, or 16.
-- A list fits its count field. The limits are 65535 references in `sidx`, 65535 subsamples in one `subs` entry, and 255 bytes in `defaultConstantIv` of `tenc`.
+- A list fits its count field. The limits are 65535 references in `sidx`, 65535 subsamples in one `subs` entry, and 255 bytes in `defaultConstantIv` of `tenc`. With an `isShortRef` of 1, the limit of an `ssrt` box is 127 entries. With an `isShortRef` of 0, the limit is 32767 entries.
 
 A field with a default in the specification, such as `pre_defined`, is optional and writes that default. Two cases throw a `TypeError` of the JavaScript engine: a missing list field, such as `entries` of a `stts` box, and a `bigint` in a fixed-point field.
 
@@ -2607,6 +2620,7 @@ export type IsoBuiltInBoxMap<V extends IsoInt64 = number> = {
     skip: FreeSpaceBox<"skip">;
     smhd: SoundMediaHeaderBox;
     ssix: SubsegmentIndexBox;
+    ssrt: SubSampleReferenceTableBox;
     stbl: SampleTableBox<V>;
     stco: ChunkOffsetBox;
     sthd: SubtitleMediaHeaderBox;
@@ -3044,6 +3058,9 @@ export function readSmhd(cursor: IsoBoxReadCursor<IsoInt64>): SoundMediaHeaderBo
 export function readSsix(cursor: IsoBoxReadCursor<IsoInt64>): SubsegmentIndexBox | undefined;
 
 // @public
+export function readSsrt(cursor: IsoBoxReadCursor<IsoInt64>): SubSampleReferenceTableBox | undefined;
+
+// @public
 export function readStbl<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): SampleTableBox<V>;
 
 // @public
@@ -3351,6 +3368,13 @@ export type SubSampleInformationSubsampleV2 = {
     subsampleSize: number;
     referenceIdx?: undefined;
 } & SubSampleReferenceTableEntry);
+
+// @public
+export type SubSampleReferenceTableBox = FullBox & {
+    type: "ssrt";
+    isShortRef: number;
+    entries: SubSampleReferenceTableEntry[];
+};
 
 // @public
 export type SubSampleReferenceTableEntry = {
@@ -3818,6 +3842,9 @@ export function writeSmhd(cursor: IsoBoxWriteCursor, box: SoundMediaHeaderBox): 
 
 // @public
 export function writeSsix(cursor: IsoBoxWriteCursor, box: SubsegmentIndexBox): void;
+
+// @public
+export function writeSsrt(cursor: IsoBoxWriteCursor, box: SubSampleReferenceTableBox): void;
 
 // @public
 export function writeStbl(cursor: IsoBoxWriteCursor, box: SampleTableBox<IsoInt64>): void;

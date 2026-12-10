@@ -73,17 +73,18 @@ export function writeSubs(cursor: IsoBoxWriteCursor, box: SubSampleInformationBo
 				)
 
 				if (subsamplePriority !== undefined) {
-					writeUint8(cursor, subsamplePriority)
+					writeUint8(cursor, checkUint('subsamplePriority', subsamplePriority, 0xff))
 				}
 
 				if (codecSpecificParameters !== undefined) {
-					checkUint(
-						'codecSpecificParameters',
-						codecSpecificParameters,
-						0xffffffff >>> (24 - 8 * cspLengthMinus1),
+					fields[cspLengthMinus1](
+						cursor,
+						checkUint(
+							'codecSpecificParameters',
+							codecSpecificParameters,
+							0xffffffff >>> (24 - 8 * cspLengthMinus1),
+						),
 					)
-
-					fields[cspLengthMinus1](cursor, codecSpecificParameters)
 				}
 			}
 		}

@@ -224,6 +224,11 @@ describe('writeSubs', function () {
 			'cspLengthMinus1 must be an integer from 0 to 3, received 4',
 		],
 		[
+			'subsamplePriority above 255',
+			version2([{ subsampleSize: 6, discardable: 0, cspLengthMinus1: 0, subsamplePriority: 256 }]),
+			'subsamplePriority must be an integer from 0 to 255, received 256',
+		],
+		[
 			'codecSpecificParameters above the bytes of cspLengthMinus1',
 			version2([
 				{ subsampleSize: 6, discardable: 0, cspLengthMinus1: 1, codecSpecificParameters: 65536 },
