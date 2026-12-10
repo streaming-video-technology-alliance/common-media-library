@@ -45,7 +45,7 @@ describe('iterateChildBoxes', function () {
 			if (type === 'trun') {
 				const trun = readTrun(child)
 
-				samples = trun?.samples ? trun.samples.length : (trun?.sampleCount ?? 0)
+				samples = trun?.samples?.length ?? trun?.sampleCount ?? 0
 			}
 		}
 		// #endregion example

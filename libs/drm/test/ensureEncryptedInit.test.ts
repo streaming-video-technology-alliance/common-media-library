@@ -1,6 +1,7 @@
 import { ensureEncryptedInit } from '@svta/cml-drm'
+import { seekIsoBox } from '@svta/cml-iso-bmff'
 import { hexToArrayBuffer } from '@svta/cml-utils'
-import { equal, throws } from 'assert'
+import { equal, ok, throws } from 'assert'
 import { describe, it } from 'vite-plus/test'
 
 const original = new Uint8Array(
@@ -131,13 +132,11 @@ describe('ensureEncryptedInit', () => {
 
 	it('should return the input for an stsd box of version 2', () => {
 		const source = original.slice()
-		// The bytes of the box type 'stsd'. The version is the next byte.
-		const type = source.findIndex(
-			(byte, i) =>
-				byte === 0x73 && source[i + 1] === 0x74 && source[i + 2] === 0x73 && source[i + 3] === 0x64,
-		)
+		const stsd = seekIsoBox(source, ['moov', 'trak', 'mdia', 'minf', 'stbl', 'stsd'])
 
-		source[type + 4] = 2
+		ok(stsd)
+		// The version is the first byte after the box header.
+		source[stsd.pos] = 2
 
 		equal(ensureEncryptedInit(source), source)
 	})

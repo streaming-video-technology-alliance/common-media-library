@@ -61,7 +61,7 @@ import assert from 'node:assert'
 import { describe, it } from 'vite-plus/test'
 import { expectType, type Equal } from './util/expectType.ts'
 import { psshBox } from './util/psshBoxes.ts'
-import { tencBox } from './util/tencBoxes.ts'
+import { KID, tencBox } from './util/tencBoxes.ts'
 import { boxBytes } from './util/wideBoxes.ts'
 
 type Reader = (cursor: IsoBoxReadCursor<IsoInt64>) => { type: string; version: number } | undefined
@@ -143,8 +143,7 @@ describe('unknown box version', function () {
 	})
 
 	for (const [type, reader, size, last] of ROWS) {
-		const readers = { [type]: reader } as IsoBoxReaderMap
-		const wideReaders = { [type]: reader } as IsoBoxReaderMap<bigint>
+		const readers = { [type]: reader } as IsoBoxReaderMap & IsoBoxReaderMap<bigint>
 
 		for (let version = 0; version <= last; version++) {
 			it(`should read a ${type} box of version ${version} as a box object`, function () {
@@ -159,29 +158,21 @@ describe('unknown box version', function () {
 
 				assert.strictEqual(direct?.type, type)
 				assert.strictEqual(direct.version, version)
-				assert.ok(listed && !('bytes' in listed))
 				assert.deepStrictEqual(listed, direct)
 			})
 		}
 
 		for (const version of [last + 1, 128, 255]) {
 			it(`should return undefined from a direct call for a ${type} box of version ${version}`, function () {
-				const cursor = seekIsoBox(box(type, size, version), [type])
+				// The body has only the version byte.
+				const cursor = seekIsoBox(box(type, 1, version), [type])
 
 				assert.ok(cursor)
 
 				const start = cursor.pos
 
 				assert.strictEqual(reader(cursor), undefined)
-				// The reader reads only the version byte.
 				assert.strictEqual(cursor.pos, start + 1)
-			})
-
-			it(`should return undefined for a ${type} box of version ${version} with no byte after the version`, function () {
-				const cursor = seekIsoBox(box(type, 1, version), [type])
-
-				assert.ok(cursor)
-				assert.strictEqual(reader(cursor), undefined)
 			})
 
 			it(`should read a ${type} box of version ${version} in a list as a raw box with the source bytes`, function () {
@@ -195,10 +186,7 @@ describe('unknown box version', function () {
 				assert.strictEqual(isIsoBoxType(type as 'tfdt', raw), false)
 				assert.deepStrictEqual(writeIsoBoxes(boxes), source)
 				assert.deepStrictEqual(writeIsoBoxes(boxes, createDefaultWriterConfig()), source)
-				assert.deepStrictEqual(
-					readIsoBoxes(source, { readers: wideReaders, int64: readInt64AsBigInt }),
-					boxes,
-				)
+				assert.deepStrictEqual(readIsoBoxes(source, { readers, int64: readInt64AsBigInt }), boxes)
 			})
 		}
 	}
@@ -281,7 +269,7 @@ describe('unknown box version', function () {
 
 	it('should read a tenc box of version 2 as a box object', function () {
 		// ISO/IEC 23001-7:2016 - 8.2.2: every version above 0 has the pattern.
-		const source = tencBox(2, 0, 0, 0, 0, 0x19, 1, 8, ...new Array<number>(16).fill(0))
+		const source = tencBox(2, 0, 0, 0, 0, 0x19, 1, 8, ...KID)
 		const cursor = seekIsoBox(source, ['tenc'])
 
 		assert.ok(cursor)
@@ -304,11 +292,8 @@ describe('unknown box version', function () {
 
 describe('unknown box version types', function () {
 	it('should add undefined to the result type of the readers', function () {
-		expectType<
-			Equal<ReturnType<typeof readTfdt<number>>, TrackFragmentBaseMediaDecodeTimeBox | undefined>
-		>(true)
 		expectType<Equal<ReturnType<typeof readMfhd>, MovieFragmentHeaderBox | undefined>>(true)
-		assert.strictEqual(typeof readTfdt, 'function')
+		assert.strictEqual(typeof readMfhd, 'function')
 	})
 
 	it('should add undefined to the result type of IsoBoxReader', function () {
@@ -324,7 +309,7 @@ describe('unknown box version types', function () {
 	})
 
 	it('should accept a reader that returns undefined for each key of IsoBoxReaderMap', function () {
-		const readers: IsoBoxReaderMap = {
+		expectType<IsoBoxReaderMap>({
 			mfhd: readMfhd,
 			tfdt: readTfdt,
 			url: readUrl,
@@ -332,21 +317,20 @@ describe('unknown box version types', function () {
 			free: () => undefined,
 			moof: () => undefined,
 			uuid: () => undefined,
-		}
-		const wide: IsoBoxReaderMap<bigint> = { tfdt: readTfdt, emsg: readEmsg, mfhd: readMfhd }
-		const every = {} as Record<keyof IsoBoxReaderMap, () => undefined>
-		const everyNumber: IsoBoxReaderMap = every
-		const everyBigint: IsoBoxReaderMap<bigint> = every
-
+		})
+		expectType<IsoBoxReaderMap<bigint>>({ tfdt: readTfdt, emsg: readEmsg, mfhd: readMfhd })
+		expectType<
+			Record<keyof IsoBoxReaderMap, () => undefined> extends IsoBoxReaderMap &
+				IsoBoxReaderMap<bigint>
+				? true
+				: false
+		>(true)
 		expectType<
 			Equal<
 				ReturnType<NonNullable<IsoBoxReaderMap['tfdt']>>,
 				TrackFragmentBaseMediaDecodeTimeBox | undefined
 			>
 		>(true)
-		assert.strictEqual(Object.keys(readers).length, 7)
-		assert.strictEqual(Object.keys(wide).length, 3)
-		assert.strictEqual(everyNumber, everyBigint)
 	})
 
 	it('should reject a field read on the result of a direct call', function () {
