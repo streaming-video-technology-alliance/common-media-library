@@ -1,6 +1,7 @@
 import {
 	assert,
 	beginIsoFullBox,
+	createDefaultWriterConfig,
 	createIsoBoxWriteCursor,
 	describe,
 	endIsoBox,
@@ -16,6 +17,7 @@ import {
 	writeTfdt,
 	writeUint32,
 	type IsoBoxWriteCursor,
+	type IsoBoxWriterMap,
 	type IsoRawBox,
 	type MovieFragmentHeaderBox,
 	type MovieHeaderBox,
@@ -88,6 +90,28 @@ describe('writeChildBoxes', function () {
 		const boxes = readIsoBoxes(MFHD_BYTES, { readers: { mfhd: readMfhd } })
 
 		assert.throws(() => writeIsoBoxes(boxes), /No writer found for box type: mfhd/)
+	})
+
+	for (const type of ['constructor', 'toString', 'valueOf', '__proto__']) {
+		it(`should throw for the box type ${type}, a property name of Object.prototype`, function () {
+			const cursor = createIsoBoxWriteCursor(createDefaultWriterConfig())
+
+			assert.throws(
+				() => writeChildBoxes(cursor, [{ type } as never]),
+				new Error(`No writer found for box type: ${type}`),
+			)
+		})
+	}
+
+	it('should not find a writer that the writers map inherits from a prototype', function () {
+		const cursor = createIsoBoxWriteCursor({
+			writers: Object.create({ mfhd: writeMfhd }) as IsoBoxWriterMap,
+		})
+
+		assert.throws(
+			() => writeChildBoxes(cursor, [MFHD]),
+			new Error('No writer found for box type: mfhd'),
+		)
 	})
 
 	it('should use the url key for a url box', function () {

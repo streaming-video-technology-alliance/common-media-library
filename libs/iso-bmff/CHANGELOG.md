@@ -21,6 +21,11 @@ and this project adheres to
 - `writeSubs` names `subsamplePriority` in the `RangeError` for a priority outside 0 to 255 in a version 2 box. An example is `subsamplePriority must be an integer from 0 to 255, received 256` ([#816](https://github.com/streaming-video-technology-alliance/common-media-library/pull/816)).
 - `FullBox` has a type parameter for the type of `version`. The default is `number`, so a use with no type argument does not change ([#810](https://github.com/streaming-video-technology-alliance/common-media-library/pull/810)).
 - `SubSampleInformationEntry` has a type parameter for the type of a sub-sample. The default is `SubSampleInformationSubsample`, so a use with no type argument does not change ([#810](https://github.com/streaming-video-technology-alliance/common-media-library/pull/810)).
+- The guide [Reading boxes](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#readers-of-the-enclosing-boxes) has a new section on the readers of the enclosing boxes. A reader for a box inside `stsd`, `dref`, `meta`, `prsl`, or a sample entry needs a reader for each of those enclosing boxes. The section has an example for the `schm` and `tenc` boxes of an encrypted track ([#817](https://github.com/streaming-video-technology-alliance/common-media-library/pull/817)).
+- The guide [Reading boxes](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#reading-the-tracks-of-an-init-segment) has a new example for the tracks of an init segment. The example reads the track ID, the timescale, the handler type, and the sample entry type of each track ([#817](https://github.com/streaming-video-technology-alliance/common-media-library/pull/817)).
+- The guides [Reading boxes](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#reading-pssh-boxes) and [Writing boxes](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/writing-boxes.md#writing-a-pssh-box) have new examples for `readPssh` and `writePssh` ([#817](https://github.com/streaming-video-technology-alliance/common-media-library/pull/817)).
+- The `When to use` section of the README now names the readers of the boxes that enclose `schm` and `tenc`: `readStsd`, `readEncv`, and `readEnca` ([#817](https://github.com/streaming-video-technology-alliance/common-media-library/pull/817)).
+- The `When to use` section of the README now names `@svta/cml-drm` for the pssh box of a key system ([#817](https://github.com/streaming-video-technology-alliance/common-media-library/pull/817)).
 
 ### Changed
 
@@ -51,6 +56,7 @@ and this project adheres to
 - `EventMessageBox` is now a union on `version`. A box object of version 0 needs `presentationTimeDelta`, and a box object of version 1 needs `presentationTime`. A test of `version` selects the time field ([#810](https://github.com/streaming-video-technology-alliance/common-media-library/pull/810)).
 - A literal `type` is no longer enough for a `subs` or `emsg` box object in a variable. The write call also needs a literal type for `version`. Give the variable the box type, or use `satisfies` ([#810](https://github.com/streaming-video-technology-alliance/common-media-library/pull/810)).
 - A custom reader for `subs` or `emsg` that returns the result of `readUint8` as `version` no longer compiles. Test the value with `!==`, or use a cast. A test with `>` does not narrow a `number` ([#810](https://github.com/streaming-video-technology-alliance/common-media-library/pull/810)).
+- The write functions no longer find a writer that the `writers` map inherits from a prototype. Add each writer to the map as an own property. The guide [Migrating to version 3](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/migrating-to-v3.md#inherited-writers) lists the maps that this change affects ([#817](https://github.com/streaming-video-technology-alliance/common-media-library/pull/817)).
 
 ### Removed
 
@@ -62,6 +68,8 @@ and this project adheres to
 
 - The guide [Reading boxes](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#changes-in-a-minor-release) now states what the compiler reports for a box type in both `IsoBoxMap` and `IsoCustomBoxMap`. The earlier text stated that the program no longer compiles ([#816](https://github.com/streaming-video-technology-alliance/common-media-library/pull/816)).
 - The TSDoc of `AudioSampleEntryType` and `VisualSampleEntryType` now states that the default configuration has a reader and a writer for each type. The earlier text stated that some types have no reader and no writer ([#809](https://github.com/streaming-video-technology-alliance/common-media-library/pull/809)).
+- `writeChildBoxes` now throws `No writer found for box type` for a box type such as `constructor` or `__proto__`. Before, a property name of `Object.prototype` gave empty bytes or a `TypeError`. The other write functions follow the same rule ([#817](https://github.com/streaming-video-technology-alliance/common-media-library/pull/817)).
+- The TSDoc of the `maxDepth` option now states that a negative value or `NaN` visits no box ([#817](https://github.com/streaming-video-technology-alliance/common-media-library/pull/817)).
 
 ## [2.2.0] - 2026-12-09
 

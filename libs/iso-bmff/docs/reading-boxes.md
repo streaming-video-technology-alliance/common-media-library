@@ -55,6 +55,82 @@ const boxes = readIsoBoxes(buffer, {
 });
 ```
 
+## Readers of the enclosing boxes
+
+With no reader, `readIsoBoxes` reads the child boxes of a box only for a type in `CONTAINERS`. The `stsd`, `dref`, `meta`, and `prsl` boxes and the sample entries have fields before their child boxes. `CONTAINERS` does not list those types. With no reader, such a box is a raw box, and the function reads none of its child boxes.
+
+To read a box inside one of those boxes, add a reader for each such enclosing box to the `readers` map. An enclosing box with a type in `CONTAINERS`, such as `moov` or `sinf`, needs no reader. The function reports no error for a reader that it never calls.
+
+The `schm` and `tenc` boxes of an encrypted track are inside the `stsd` box and a sample entry, `encv` or `enca`. This example reads both boxes:
+
+```typescript
+import {
+	findIsoBox,
+	isIsoBoxType,
+	readEnca,
+	readEncv,
+	readIsoBoxes,
+	readSchm,
+	readStsd,
+	readTenc,
+} from "@svta/cml-iso-bmff";
+
+const boxes = readIsoBoxes(initSegment, {
+	readers: { stsd: readStsd, encv: readEncv, enca: readEnca, schm: readSchm, tenc: readTenc },
+});
+
+const schm = findIsoBox(boxes, (box) => isIsoBoxType("schm", box));
+const tenc = findIsoBox(boxes, (box) => isIsoBoxType("tenc", box));
+
+console.log(schm?.schemeType, tenc?.defaultKid);
+```
+
+With only `readSchm` and `readTenc` in the map, both results are `null`.
+
+## Reading the tracks of an init segment
+
+A player often needs the track ID, the timescale, the handler type, and the sample entry type of each track. The `tkhd`, `mdhd`, `hdlr`, and `stsd` boxes of a `trak` box hold those values. The defaults of the samples are in the `trex` box, which is in the `mvex` box and not in the `trak` box. So the example finds the `trex` box with the track ID of the `tkhd` box:
+
+```typescript
+import {
+	filterIsoBoxes,
+	findIsoBox,
+	isIsoBoxType,
+	readHdlr,
+	readIsoBoxes,
+	readMdhd,
+	readStsd,
+	readTkhd,
+	readTrex,
+} from "@svta/cml-iso-bmff";
+
+const boxes = readIsoBoxes(initSegment, {
+	readers: { hdlr: readHdlr, mdhd: readMdhd, stsd: readStsd, tkhd: readTkhd, trex: readTrex },
+});
+
+const trexBoxes = filterIsoBoxes(boxes, (box) => isIsoBoxType("trex", box));
+
+const tracks = filterIsoBoxes(boxes, (box) => isIsoBoxType("trak", box)).map((trak) => {
+	const tkhd = findIsoBox(trak.boxes, (box) => isIsoBoxType("tkhd", box));
+	const mdhd = findIsoBox(trak.boxes, (box) => isIsoBoxType("mdhd", box));
+	const hdlr = findIsoBox(trak.boxes, (box) => isIsoBoxType("hdlr", box));
+	const stsd = findIsoBox(trak.boxes, (box) => isIsoBoxType("stsd", box));
+	const trex = trexBoxes.find((box) => box.trackId === tkhd?.trackId);
+
+	return {
+		trackId: tkhd?.trackId,
+		timescale: mdhd?.timescale,
+		handlerType: hdlr?.handlerType,
+		sampleEntryType: stsd?.boxes[0]?.type,
+		defaultSampleDuration: trex?.defaultSampleDuration,
+	};
+});
+
+console.log(tracks);
+```
+
+A value is `undefined` if its box is missing or has an unknown version. The map has no reader of a sample entry, so each entry of the `stsd` box is a raw box. A raw box has `type`, which is the sample entry type, such as `avc1`.
+
 ## Optional fields
 
 A box object from a built-in reader has every key of its type. A field that the flags, the version, or the size of the box excludes is `undefined`. To check for a field, test its value for `undefined`, or test the flags or the version. Do not test the key with `in` or `Object.keys`. The key is always present.
@@ -322,6 +398,28 @@ The result is an empty array if the data has no box at the path. `seekIsoBoxes` 
 The search of a list of boxes stops before a truncated box. If that list is the body of a box, the search continues after that box. By default, a truncated box gives a shorter array and no error. If your code reads partial data, a missing cursor means that the box can be in the next bytes. To detect a truncated box, pass `truncated: 'throw'`. See [Throwing for an incomplete box](#throwing-for-an-incomplete-box).
 
 `seekIsoBoxes` creates no object for a box that is not at the path. To read boxes of more than one type from one list, use `iterateChildBoxes`.
+
+## Reading `pssh` boxes
+
+`readPssh` returns the fields of one `pssh` box: the system ID, the key IDs, and the data. EME needs the complete `pssh` box of a key system. To find that box in a list of `pssh` boxes, use `parsePsshList` and `getPsshForKeySystem` of `@svta/cml-drm`.
+
+Those functions read a list of boxes and do not search inside a `moov` or `moof` box. `seekIsoBoxes` finds each `pssh` box inside such a box. The cursor of a box gives the position of the complete box:
+
+```typescript
+import { readPssh, seekIsoBoxes } from "@svta/cml-iso-bmff";
+
+for (const cursor of seekIsoBoxes(initSegment, ["moov", "pssh"])) {
+	const { view, start, end } = cursor;
+	const box = new Uint8Array(view.buffer, view.byteOffset + start, end - start);
+	const pssh = readPssh(cursor);
+
+	console.log(pssh.systemId, pssh.kid.length, box.length);
+}
+```
+
+`box` is the complete `pssh` box with its header, and it shares memory with the input. `parsePsshList` accepts `box`. `getPsshForKeySystem` takes an `ArrayBuffer`, so pass a copy of the box, `box.slice().buffer`. `box.buffer` is the whole input, and the function then returns `null`.
+
+For the `pssh` boxes of a media segment, use the path `["moof", "pssh"]`.
 
 ## Stepping over boxes
 
