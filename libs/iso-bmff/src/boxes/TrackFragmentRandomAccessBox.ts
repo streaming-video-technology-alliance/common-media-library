@@ -5,7 +5,7 @@ import type { TrackFragmentRandomAccessEntry } from './TrackFragmentRandomAccess
 /**
  * Track Fragment Random Access Box (`tfra`).
  *
- * ISO/IEC 14496-12:2015 - 8.8.10
+ * ISO/IEC 14496-12:2026 - 8.8.10
  *
  * @public
  */
@@ -16,7 +16,7 @@ export type TrackFragmentRandomAccessBox<V extends IsoInt64 = number> = FullBox 
 	lengthSizeOfTrafNum: number
 	/** The byte length of the `trunNumber` field of each entry, minus one. */
 	lengthSizeOfTrunNum: number
-	/** The byte length of the `sampleNumber` field of each entry, minus one. */
+	/** The byte length of the `sampleDelta` field of each entry, minus one. */
 	lengthSizeOfSampleNum: number
 	entries: TrackFragmentRandomAccessEntry<V>[]
 }

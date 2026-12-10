@@ -113,7 +113,7 @@ const ROWS: [type: string, body: Uint8Array, keys: string[]][] = [
 	['mehd', new Uint8Array(8), [...FULL, 'fragmentDuration']],
 	['meta', new Uint8Array(4), [...FULL, 'boxes']],
 	['mfhd', new Uint8Array(8), [...FULL, 'sequenceNumber']],
-	['mfro', new Uint8Array(8), [...FULL, 'mfraSize']],
+	['mfro', new Uint8Array(8), [...FULL, 'parentSize']],
 	['mp4a', new Uint8Array(28), AUDIO],
 	[
 		'mvhd',

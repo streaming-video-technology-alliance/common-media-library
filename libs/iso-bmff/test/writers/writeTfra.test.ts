@@ -21,7 +21,7 @@ describe('writeTfra', function () {
 			lengthSizeOfTrafNum: 0,
 			lengthSizeOfTrunNum: 1,
 			lengthSizeOfSampleNum: 3,
-			entries: [{ time: 100, moofOffset: 200, trafNumber: 1, trunNumber: 2, sampleNumber: 3 }],
+			entries: [{ time: 100, moofOffset: 200, trafNumber: 1, trunNumber: 2, sampleDelta: 3 }],
 		}
 		const bytes = writeWith(writeTfra, box)
 		const [read] = readIsoBoxes(bytes, { readers: { tfra: readTfra } })
@@ -61,7 +61,7 @@ describe('writeTfra', function () {
 					moofOffset: 200,
 					trafNumber: 0x010203,
 					trunNumber: 0x040506,
-					sampleNumber: 0x070809,
+					sampleDelta: 0x070809,
 				},
 			],
 		})
@@ -107,7 +107,7 @@ describe('writeTfra', function () {
 				moofOffset: 200,
 				trafNumber: 0x010203,
 				trunNumber: 0x040506,
-				sampleNumber: 0x070809,
+				sampleDelta: 0x070809,
 			},
 		])
 	})
@@ -121,7 +121,7 @@ describe('writeTfra', function () {
 			lengthSizeOfTrafNum: 3,
 			lengthSizeOfTrunNum: 3,
 			lengthSizeOfSampleNum: 3,
-			entries: [{ time: 100, moofOffset: 200, trafNumber: 1, trunNumber: 2, sampleNumber: 3 }],
+			entries: [{ time: 100, moofOffset: 200, trafNumber: 1, trunNumber: 2, sampleDelta: 3 }],
 		})
 
 		assert.deepStrictEqual(
@@ -178,7 +178,7 @@ describe('writeTfra', function () {
 					lengthSizeOfTrafNum: 0,
 					lengthSizeOfTrunNum: 0,
 					lengthSizeOfSampleNum: 0,
-					entries: [{ time: 0, moofOffset: 0, trafNumber: 256, trunNumber: 1, sampleNumber: 1 }],
+					entries: [{ time: 0, moofOffset: 0, trafNumber: 256, trunNumber: 1, sampleDelta: 1 }],
 				}),
 			/^RangeError: .*writeUint8.* received 256$/,
 		)

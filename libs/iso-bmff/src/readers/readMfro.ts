@@ -25,6 +25,6 @@ export function readMfro(
 		type: 'mfro',
 		version: 0,
 		flags: readUint24(cursor),
-		mfraSize: readUint32(cursor),
+		parentSize: readUint32(cursor),
 	}
 }

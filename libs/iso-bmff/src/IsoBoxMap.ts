@@ -1,4 +1,3 @@
-import type { AdditionalMetadataContainerBox } from './boxes/AdditionalMetadataContainerBox.ts'
 import type { AudioRenderingIndicationBox } from './boxes/AudioRenderingIndicationBox.ts'
 import type { AudioSampleEntry } from './boxes/AudioSampleEntry.ts'
 import type { ChunkLargeOffsetBox } from './boxes/ChunkLargeOffsetBox.ts'
@@ -11,7 +10,7 @@ import type { DataInformationBox } from './boxes/DataInformationBox.ts'
 import type { DataReferenceBox } from './boxes/DataReferenceBox.ts'
 import type { LoudnessBox } from './boxes/LoudnessBox.ts'
 import type { RestrictedSchemeInfoBox } from './boxes/RestrictedSchemeInfoBox.ts'
-import type { SubTrackDefinition } from './boxes/SubTrackDefinition.ts'
+import type { SubTrackDefinitionBox } from './boxes/SubTrackDefinitionBox.ts'
 import type { TimeToSampleBox } from './boxes/TimeToSampleBox.ts'
 import type { EditBox } from './boxes/EditBox.ts'
 import type { EditListBox } from './boxes/EditListBox.ts'
@@ -54,7 +53,7 @@ import type { SoundMediaHeaderBox } from './boxes/SoundMediaHeaderBox.ts'
 import type { SubSampleInformationBox } from './boxes/SubSampleInformationBox.ts'
 import type { SubsegmentIndexBox } from './boxes/SubsegmentIndexBox.ts'
 import type { SubtitleMediaHeaderBox } from './boxes/SubtitleMediaHeaderBox.ts'
-import type { SubTrack } from './boxes/SubTrack.ts'
+import type { SubTrackBox } from './boxes/SubTrackBox.ts'
 import type { SyncSampleBox } from './boxes/SyncSampleBox.ts'
 import type { TrackBox } from './boxes/TrackBox.ts'
 import type { TrackEncryptionBox } from './boxes/TrackEncryptionBox.ts'
@@ -138,7 +137,6 @@ export type IsoBuiltInBoxMap<V extends IsoInt64 = number> = {
 	mdat: MediaDataBox
 	mdhd: MediaHeaderBox<V>
 	mdia: MediaBox<V>
-	meco: AdditionalMetadataContainerBox<V>
 	mehd: MovieExtendsHeaderBox<V>
 	meta: MetaBox<V>
 	mfhd: MovieFragmentHeaderBox
@@ -167,8 +165,8 @@ export type IsoBuiltInBoxMap<V extends IsoInt64 = number> = {
 	stbl: SampleTableBox<V>
 	stco: ChunkOffsetBox
 	sthd: SubtitleMediaHeaderBox
-	strd: SubTrackDefinition<V>
-	strk: SubTrack<V>
+	strd: SubTrackDefinitionBox<V>
+	strk: SubTrackBox<V>
 	stsc: SampleToChunkBox
 	stsd: SampleDescriptionBox<V>
 	stss: SyncSampleBox
