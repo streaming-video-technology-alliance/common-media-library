@@ -397,7 +397,7 @@ description: Update code from version 2 to version 3.0.0
 
 # Migrating to Version 3
 
-Version 3.0.0 changes the result of a built-in reader for a box with an unknown version. The compiler reports each use of the result of a direct call as a box.
+Version 3.0.0 changes the result of a built-in reader for a box with an unknown version. It also changes the result of a reader of an audio sample entry for an entry with no ISO layout. The compiler reports each use of the result of a direct call as a box.
 
 The guide uses two terms:
 
@@ -440,6 +440,31 @@ A custom reader of any box type can also return `undefined`. `readIsoBoxes` then
 
 To write a box with an unknown version, pass a raw box. The write functions copy its bytes. A read and then a write of such a box return the source bytes.
 
+## Audio sample entries with no ISO layout
+
+In version 2 of the package, `readAudioSampleEntry` reads the child boxes after 28 bytes for every entry. For a sound description of a QuickTime file with an `entry_version` of 1 or 2, the child boxes are then wrong. A write of that result drops bytes.
+
+In version 3.0.0, `readAudioSampleEntry`, `readMp4a`, and `readEnca` return `undefined` for an entry with no ISO layout. [Audio sample entries with no ISO layout](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#audio-sample-entries-with-no-iso-layout) in the reading guide defines that term and has the rules. The rules apply to each audio key of `createDefaultReaderConfig`. `AudioSampleEntry`, `readVisualSampleEntry`, and the writers do not change.
+
+The change has three effects:
+
+- **A use of the result as a box does not compile.** The result type of the three readers includes `undefined`. A field read on the result is an error.
+- **A direct call returns `undefined` for an entry with no ISO layout.** JavaScript code that reads a field of the result with no test throws a `TypeError`.
+- **A list of boxes has a raw box for an entry with no ISO layout.** The raw box has every byte of the entry box, and a write returns the source bytes.
+
+The last two effects apply only to an entry with no ISO layout.
+
+Test the result of a direct call before you read a field. In a list of boxes, narrow each entry with `isIsoBoxType`. The section of the reading guide has an example of each case. The table shows each pattern and its replacement:
+
+| Package version 2 | Package version 3.0.0 |
+|---|---|
+| `readMp4a(cursor).channelCount` | `readMp4a(cursor)?.channelCount`, or a test of the result for `undefined` |
+| `const entry: AudioSampleEntry<"mp4a"> = readMp4a(cursor)` | `const entry = readMp4a(cursor)`, then a test of `entry` |
+| A custom reader that spreads a built-in result: `{ ...readMp4a(cursor), codec }` | Return `undefined` if the built-in reader returns `undefined` |
+| A test of `entry.type` in `stsd.boxes`, then a read of `entry.channelCount` | `isIsoBoxType("mp4a", entry)`, which returns `false` for a raw box |
+| A sound description of a QuickTime file with an `entry_version` of 1 or 2 is an entry with wrong child boxes | The entry is a raw box. A custom reader returns its fields and its child boxes. See [Reading a field of the parent box](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#reading-a-field-of-the-parent-box). |
+| An `AudioSampleEntryV1` in an `stsd` box of version 0 is an entry with its child boxes | The entry is a raw box. To read its child boxes, add a custom reader that reads them after the 28 bytes of fields. |
+
 <!-- libs/iso-bmff/docs/reading-boxes.md -->
 ---
 title: Reading Boxes
@@ -453,7 +478,7 @@ The `readIsoBoxes` function reads boxes from a buffer and returns an array of bo
 - A **box object** has a `type` field and the fields of the box. A reader returns a box object.
 - A **raw box** is a box with no reader: `{ type, bytes, headerSize }`. `type` is the four-character code of the box. `bytes` is the complete box, with its header. The body of the box is `box.bytes.subarray(box.headerSize)`. A raw `uuid` box also has `userType`, the 16 bytes of the `usertype` field. No other raw box has that field.
 
-The bytes of a raw box share memory with the input. A box is also a raw box if its reader returns `undefined`. See [Unknown box versions](#unknown-box-versions).
+The bytes of a raw box share memory with the input. A box is also a raw box if its reader returns `undefined`. See [Unknown box versions](#unknown-box-versions) and [Audio sample entries with no ISO layout](#audio-sample-entries-with-no-iso-layout).
 
 Every box has its four-character code in `type`. A test such as `box.type === "tfdt"` matches a box object and a raw box, so the test does not narrow the box. Narrow a box with `isIsoBoxType`, which returns `false` for a raw box. A box with no reader is a raw box, so add the reader of a box type before you narrow to that type. The test `"bytes" in box` narrows a box to a raw box.
 
@@ -512,7 +537,7 @@ ISO/IEC 14496-12:2026, clause 4.2.2, requires a reader to skip a full box if the
 | `readArdi`, `readCo64`, `readDref`, `readElng`, `readHdlr`, `readKind`, `readLabl`, `readMeta`, `readMfhd`, `readMfro`, `readPrsl`, `readSchm`, `readSdtp`, `readSmhd`, `readSsix`, `readStco`, `readSthd`, `readStsc`, `readStss`, `readStsz`, `readStts`, `readStz2`, `readTfhd`, `readTrex`, `readUrl`, `readUrn`, `readVmhd` | 0 |
 | `readPssh`, `readTenc` | Every version. The syntax of these boxes defines a layout for each version. |
 
-A built-in reader of a box that is not a full box has no version to test. That reader returns a box object for every box. The reader of the `uuid` key returns `undefined` for a user type with no reader.
+A built-in reader of a box that is not a full box has no version to test. That reader returns a box object for every box, with two exceptions. A reader of an audio sample entry returns `undefined` for an entry with no ISO layout. See [Audio sample entries with no ISO layout](#audio-sample-entries-with-no-iso-layout). The reader of the `uuid` key returns `undefined` for a user type with no reader.
 
 In a list of boxes, a box with an unknown version is a raw box. `isIsoBoxType` returns `false` for a raw box, so code that narrows with `isIsoBoxType` skips the box. A write of the list returns the source bytes of the box:
 
@@ -540,6 +565,67 @@ if (tfdt) {
 	console.log(tfdt.baseMediaDecodeTime);
 }
 ```
+
+## Audio sample entries with no ISO layout
+
+ISO/IEC 14496-12, clause 12.2.3, defines two layouts of an audio sample entry. Both layouts have 28 bytes of fields, then child boxes. `AudioSampleEntry` has an `entry_version` of 0. `AudioSampleEntryV1` has an `entry_version` of 1, and the clause requires an `stsd` box of version 1 for that entry.
+
+Some files have another layout. The sound description of a QuickTime file with an `entry_version` of 1 or 2 has 16 or 36 more bytes before its child boxes. The package reads no vendor format. An **entry with no ISO layout** is an audio sample entry with a layout that ISO/IEC 14496-12 does not define. `readAudioSampleEntry`, `readMp4a`, and `readEnca` return `undefined` for that entry:
+
+| `entry_version` | Version of the parent box | Result |
+|---|---|---|
+| 0 | Any | The entry, with its child boxes |
+| 1 | 0 | `undefined` |
+| 1 | Not 0, or no `cursor.parent` | The entry, with its child boxes |
+| 2 or above | Any | `undefined` |
+
+The rules apply to each audio key of the default configuration: `ac-3`, `ac-4`, `ec-3`, `enca`, `fLaC`, `mp4a`, and `Opus`.
+
+In a list of boxes, an entry with no ISO layout is a raw box with every byte of the entry box. `isIsoBoxType` returns `false` for the raw box. A write of the list returns the source bytes of the entry:
+
+```typescript
+import {
+	createDefaultReaderConfig,
+	findIsoBox,
+	isIsoBoxType,
+	readIsoBoxes,
+} from "@svta/cml-iso-bmff";
+
+const boxes = readIsoBoxes(initSegment, createDefaultReaderConfig());
+const mp4a = findIsoBox(boxes, (box) => isIsoBoxType("mp4a", box));
+
+if (mp4a) {
+	// The entry has a layout of ISO/IEC 14496-12, and `mp4a.boxes` has its child boxes.
+	console.log(mp4a.channelCount);
+}
+```
+
+The result type of a direct call of the three readers includes `undefined`. Test the result before you read a field:
+
+```typescript
+import { readMp4a, seekIsoBox } from "@svta/cml-iso-bmff";
+
+const stsd = seekIsoBox(initSegment, ["moov", "trak", "mdia", "minf", "stbl", "stsd"]);
+
+if (stsd) {
+	stsd.pos += 8; // version, flags, and entry_count
+
+	const cursor = seekIsoBox(stsd, ["mp4a"]);
+	const mp4a = cursor ? readMp4a(cursor) : undefined;
+
+	if (mp4a) {
+		console.log(mp4a.sampleRate);
+	}
+}
+```
+
+The readers follow these rules:
+
+- The reader reads the version of the parent box at `cursor.parent`. A cursor with no `parent` has no version to test. The reader then reads every entry with an `entry_version` of 1. [Reading a field of the parent box](#reading-a-field-of-the-parent-box) lists the cursors that have the field.
+- The reader does not check the type of the parent box. ISO/IEC 14496-12 allows a sample entry only in an `stsd` box.
+- For a result of `undefined`, the reader reads only the first 10 bytes of the entry body. An entry body with fewer than 10 bytes throws a `RangeError`.
+- An `AudioSampleEntryV1` in an `stsd` box of version 0 is a raw box. [Reading a field of the parent box](#reading-a-field-of-the-parent-box) names the clause that lets a writer create that entry.
+- To read the fields or the child boxes of an entry with no ISO layout, add a custom reader for the entry type. [Reading a field of the parent box](#reading-a-field-of-the-parent-box) has a reader for the sound description of a QuickTime file.
 
 ## Reading one box
 
@@ -807,9 +893,9 @@ The layout of some boxes depends on a field of their parent box. `cursor.parent`
 
 A sound description of a QuickTime file is one such box. With an `entry_version` of 1 or 2, the box has 16 or 36 more bytes before its child boxes. ISO/IEC 14496-12:2015 allows an `entry_version` of 1 only in an `stsd` box of version 1. So the reader returns the bytes in `quickTime` only if the `stsd` box has version 0.
 
-The 2026 edition states in clause 8.5.2.3 that the version of an `stsd` box is 0. A writer that follows that clause writes an `AudioSampleEntryV1` in an `stsd` box of version 0. For that entry, the reader returns the first 16 bytes of the child boxes in `quickTime`.
+The 2026 edition states in clause 8.5.2.3 that the version of an `stsd` box is 0. A writer that follows that clause writes an `AudioSampleEntryV1` in an `stsd` box of version 0. For that entry, the custom reader returns the first 16 bytes of the child boxes in `quickTime`.
 
-`readAudioSampleEntry` reads the child boxes of such an entry at the wrong position. A custom reader returns the correct child boxes:
+`readAudioSampleEntry` returns `undefined` for such an entry, so `readIsoBoxes` returns a raw box. [Audio sample entries with no ISO layout](#audio-sample-entries-with-no-iso-layout) has the rules. A custom reader returns the fields and the child boxes:
 
 ```typescript
 import {
@@ -2563,7 +2649,7 @@ export type ProtectionSystemSpecificHeaderBox = FullBox & {
 export function readArdi(cursor: IsoBoxReadCursor<IsoInt64>): AudioRenderingIndicationBox | undefined;
 
 // @public
-export function readAudioSampleEntry<T extends IsoBoxType, V extends IsoInt64>(cursor: IsoBoxReadCursor<V>, type: T): AudioSampleEntry<T, V>;
+export function readAudioSampleEntry<T extends IsoBoxType, V extends IsoInt64>(cursor: IsoBoxReadCursor<V>, type: T): AudioSampleEntry<T, V> | undefined;
 
 // @public
 export function readAvc1<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): VisualSampleEntry<"avc1", V>;
@@ -2608,7 +2694,7 @@ export function readElst<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): EditL
 export function readEmsg<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): EventMessageBox<V> | undefined;
 
 // @public
-export function readEnca<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): AudioSampleEntry<"enca", V>;
+export function readEnca<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): AudioSampleEntry<"enca", V> | undefined;
 
 // @public
 export function readEncv<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): VisualSampleEntry<"encv", V>;
@@ -2707,7 +2793,7 @@ export function readMoof<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): Movie
 export function readMoov<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): MovieBox<V>;
 
 // @public
-export function readMp4a<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): AudioSampleEntry<"mp4a", V>;
+export function readMp4a<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): AudioSampleEntry<"mp4a", V> | undefined;
 
 // @public
 export function readMvex<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): MovieExtendsBox<V>;

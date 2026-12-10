@@ -11,6 +11,8 @@ and this project adheres to
 ### Changed
 
 - `ensureEncryptedInit` now returns the input for an init segment with an `stsd` box of version 2 or above. `readStsd` of `@svta/cml-iso-bmff` 3.0.0 returns `undefined` for that version. Earlier releases add the `enca` or `encv` entry ([#807](https://github.com/streaming-video-technology-alliance/common-media-library/pull/807)).
+- `ensureEncryptedInit` now adds no `enca` entry for an audio sample entry with a layout that ISO/IEC 14496-12 does not define. `@svta/cml-iso-bmff` 3.0.0 returns that entry as a raw box, and the function skips a raw box. For a sound description of a QuickTime file, earlier releases write the entry and its `enca` entry with wrong child boxes ([#809](https://github.com/streaming-video-technology-alliance/common-media-library/pull/809)).
+- `ensureEncryptedInit` now adds no `enca` entry for an `AudioSampleEntryV1` in an `stsd` box of version 0. `@svta/cml-iso-bmff` 3.0.0 returns that entry as a raw box. Earlier releases add the `enca` entry ([#809](https://github.com/streaming-video-technology-alliance/common-media-library/pull/809)).
 
 ### Fixed
 
