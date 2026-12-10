@@ -116,7 +116,9 @@ Each constant is a number. The name is the box type, then the flag name of the s
 
 The readers and the writers keep their number literals. They do not import the constants.
 
-The TSDoc of `TrackFragmentHeaderBox`, `TrackRunBox`, and `TrackHeaderBox` names the constants. The guide `docs/writing-boxes.md` gets one example.
+The TSDoc of `TrackFragmentHeaderBox`, `TrackRunBox`, and `TrackHeaderBox` names the constants. The TSDoc of each sample flags field names `decodeSampleFlags`.
+
+The guide `docs/writing-boxes.md` gets one example for the constants and `encodeSampleFlags`. The guide `docs/reading-boxes.md` gets one example for `decodeSampleFlags`. The `When to use` section of the README names both functions.
 
 ### Sample flags
 
@@ -162,7 +164,7 @@ Size of a Rollup bundle with one import, in bytes. The bundle has no comments an
 - `encodeSampleFlags` shares its range check with other writers, such as `writeSidx`. Next to `writeTrun`, the function adds 192 bytes of gzip.
 - The rows for the constants show a bundle that exports the constants again. A minifier can replace a constant with its number at each use. This RFC has no measurement of a minified bundle.
 
-Pull request [#820](https://github.com/streaming-video-technology-alliance/common-media-library/pull/820) has the implementation and 14 tests. The table comes from the build of that pull request at 0443f6994. The API report gets 20 new exports:
+Pull request [#820](https://github.com/streaming-video-technology-alliance/common-media-library/pull/820) has the implementation and 12 tests. The table comes from the build of the merged commit 15d44ace0. The API report gets 20 new exports:
 
 - 17 constants
 - 2 functions
