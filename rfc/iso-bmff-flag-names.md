@@ -146,20 +146,20 @@ The field names are the names of clause 8.8.3.1 in camel case. The rules:
 
 ## Costs
 
-Size of a Rollup bundle with one import, in bytes. The bundle has no comments and is not minified, and `@svta/cml-utils` is external.
+Size of a Rollup bundle with one import, in bytes. The bundle has no comments and is not minified, and `@svta/cml-utils` is external. Each bundle keeps one import line for `@svta/cml-utils`.
 
 | Import | Raw | gzip |
 |---|---|---|
-| `readTrun`, before and after | 2302 | 764 |
-| `writeTrun`, before and after | 4066 | 1240 |
-| `decodeSampleFlags` | 431 | 234 |
-| `encodeSampleFlags` | 1051 | 450 |
-| `writeTrun` and `encodeSampleFlags` | 4831 | 1436 |
-| One flag constant | 99 | 92 |
-| All 17 flag constants | 1254 | 358 |
+| `readTrun`, before and after | 2058 | 754 |
+| `writeTrun`, before and after | 3665 | 1221 |
+| `decodeSampleFlags` | 385 | 230 |
+| `encodeSampleFlags` | 1030 | 448 |
+| `writeTrun` and `encodeSampleFlags` | 4413 | 1416 |
+| One flag constant | 101 | 93 |
+| All 17 flag constants | 1256 | 355 |
 
 - A bundle that imports none of the new exports does not change.
-- `encodeSampleFlags` shares its range check with other writers, such as `writeSidx`. Next to `writeTrun`, the function adds 196 bytes of gzip.
+- `encodeSampleFlags` shares its range check with other writers, such as `writeSidx`. Next to `writeTrun`, the function adds 195 bytes of gzip.
 - The rows for the constants show a bundle that exports the constants again. A minifier can replace a constant with its number at each use. This RFC has no measurement of a minified bundle.
 
 A prototype on the branch `feat/iso-bmff-flag-names` has the code and 11 tests. The base of the prototype and of the table is `feat/iso-bmff-v3` at f2a04b248. The API report gets 20 new exports:
