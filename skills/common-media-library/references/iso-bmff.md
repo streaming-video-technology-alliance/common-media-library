@@ -618,20 +618,11 @@ Version 3.0.0 finds a writer only as an own property of the `writers` map. Versi
 | An object literal, or a spread of another map | Finds the writer | Finds the writer |
 | `Object.create(map)` or a class instance, with the writer on the prototype | Finds the writer | Does not find the writer |
 
-A write of a box with no writer, no `bytes` field, and a type outside `CONTAINERS` throws an `Error`. The message starts with "No writer found for box type". The compiler does not report this change.
+A write of a box with no writer, no `bytes` field, and a type outside `CONTAINERS` throws an `Error`. The message starts with "No writer found for box type".
 
-To use the writers of another map, copy that map with a spread:
+To use the writers of another map, copy that map with a spread, such as `{ ...map }`. The example in [The `meco` box](#the-meco-box) copies the default writers in that way.
 
-```typescript
-import { createDefaultWriterConfig, readIsoBoxes, writeIsoBoxes } from "@svta/cml-iso-bmff";
-
-const config = createDefaultWriterConfig();
-
-// Version 2 also finds the writers of Object.create(config.writers).
-const writers = { ...config.writers };
-
-const bytes = writeIsoBoxes(readIsoBoxes(buffer), { writers });
-```
+The `readers` map has no change. A read still finds a reader that the `readers` map inherits from a prototype.
 
 <!-- libs/iso-bmff/docs/reading-boxes.md -->
 ---
@@ -1989,12 +1980,10 @@ sourceBuffer.appendBuffer(bytes);
 
 ```typescript
 import { writeIsoBox, writePssh } from "@svta/cml-iso-bmff";
+import { uuidToArrayBuffer } from "@svta/cml-utils";
 
-// The system ID 1077efec-c0b2-4d02-ace3-3c1e52e2fb4b of the W3C Clear Key system.
-const systemId = new Uint8Array([
-	0x10, 0x77, 0xef, 0xec, 0xc0, 0xb2, 0x4d, 0x02, 0xac, 0xe3, 0x3c, 0x1e,
-	0x52, 0xe2, 0xfb, 0x4b,
-]);
+// The system ID of the W3C Clear Key system.
+const systemId = new Uint8Array(uuidToArrayBuffer("1077efec-c0b2-4d02-ace3-3c1e52e2fb4b"));
 const keyId = new Uint8Array(16).fill(1);
 
 const pssh = writeIsoBox(

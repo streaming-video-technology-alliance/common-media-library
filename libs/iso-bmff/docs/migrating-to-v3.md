@@ -226,17 +226,8 @@ Version 3.0.0 finds a writer only as an own property of the `writers` map. Versi
 | An object literal, or a spread of another map | Finds the writer | Finds the writer |
 | `Object.create(map)` or a class instance, with the writer on the prototype | Finds the writer | Does not find the writer |
 
-A write of a box with no writer, no `bytes` field, and a type outside `CONTAINERS` throws an `Error`. The message starts with "No writer found for box type". The compiler does not report this change.
+A write of a box with no writer, no `bytes` field, and a type outside `CONTAINERS` throws an `Error`. The message starts with "No writer found for box type".
 
-To use the writers of another map, copy that map with a spread:
+To use the writers of another map, copy that map with a spread, such as `{ ...map }`. The example in [The `meco` box](#the-meco-box) copies the default writers in that way.
 
-```typescript
-import { createDefaultWriterConfig, readIsoBoxes, writeIsoBoxes } from "@svta/cml-iso-bmff";
-
-const config = createDefaultWriterConfig();
-
-// Version 2 also finds the writers of Object.create(config.writers).
-const writers = { ...config.writers };
-
-const bytes = writeIsoBoxes(readIsoBoxes(buffer), { writers });
-```
+The `readers` map has no change. A read still finds a reader that the `readers` map inherits from a prototype.

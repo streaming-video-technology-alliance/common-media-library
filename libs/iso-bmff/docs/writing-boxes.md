@@ -113,12 +113,10 @@ sourceBuffer.appendBuffer(bytes);
 
 ```typescript
 import { writeIsoBox, writePssh } from "@svta/cml-iso-bmff";
+import { uuidToArrayBuffer } from "@svta/cml-utils";
 
-// The system ID 1077efec-c0b2-4d02-ace3-3c1e52e2fb4b of the W3C Clear Key system.
-const systemId = new Uint8Array([
-	0x10, 0x77, 0xef, 0xec, 0xc0, 0xb2, 0x4d, 0x02, 0xac, 0xe3, 0x3c, 0x1e,
-	0x52, 0xe2, 0xfb, 0x4b,
-]);
+// The system ID of the W3C Clear Key system.
+const systemId = new Uint8Array(uuidToArrayBuffer("1077efec-c0b2-4d02-ace3-3c1e52e2fb4b"));
 const keyId = new Uint8Array(16).fill(1);
 
 const pssh = writeIsoBox(
