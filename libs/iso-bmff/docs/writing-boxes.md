@@ -107,6 +107,30 @@ const bytes = writeIsoBoxes(boxes, {
 sourceBuffer.appendBuffer(bytes);
 ```
 
+## Writing a `pssh` box
+
+`writePssh` writes the `pssh` box of one key system. `systemId` and each item of `kid` have 16 bytes. The writer writes `kid` only for a box of version 1 or above. For a box of version 0, pass an empty array:
+
+```typescript
+import { writeIsoBox, writePssh } from "@svta/cml-iso-bmff";
+
+// The system ID 1077efec-c0b2-4d02-ace3-3c1e52e2fb4b of the W3C Clear Key system.
+const systemId = new Uint8Array([
+	0x10, 0x77, 0xef, 0xec, 0xc0, 0xb2, 0x4d, 0x02, 0xac, 0xe3, 0x3c, 0x1e,
+	0x52, 0xe2, 0xfb, 0x4b,
+]);
+const keyId = new Uint8Array(16).fill(1);
+
+const pssh = writeIsoBox(
+	{ type: "pssh", version: 1, flags: 0, systemId, kid: [keyId], data: new Uint8Array(0) },
+	{ writers: { pssh: writePssh } },
+);
+
+console.log(pssh.length); // 52
+```
+
+To find the `pssh` box of a key system in init data, use `@svta/cml-drm`.
+
 ## Streaming boxes
 
 The `createIsoBoxReadableStream` function writes boxes to a readable stream. It supports both the default config and specific writers. The stream writes one box for each read and writes no box before the first read. An error of a box rejects the read. The function needs `ReadableStream`. On a runtime without `ReadableStream`, the function throws an error.

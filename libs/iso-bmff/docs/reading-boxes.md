@@ -300,6 +300,26 @@ The search of a list of boxes stops before a truncated box. If that list is the 
 
 `seekIsoBoxes` creates no object for a box that is not at the path. To read boxes of more than one type from one list, use `iterateChildBoxes`.
 
+## Reading `pssh` boxes
+
+`readPssh` returns the fields of one `pssh` box: the system ID, the key IDs, and the data. EME needs the complete `pssh` box of a key system. To find that box in a list of `pssh` boxes, use `parsePsshList` and `getPsshForKeySystem` of `@svta/cml-drm`.
+
+Those functions read a list of boxes and do not search inside a `moov` or `moof` box. `seekIsoBoxes` finds each `pssh` box inside such a box. The cursor of a box gives the position of the complete box:
+
+```typescript
+import { readPssh, seekIsoBoxes } from "@svta/cml-iso-bmff";
+
+for (const cursor of seekIsoBoxes(initSegment, ["moov", "pssh"])) {
+	const { view, start, end } = cursor;
+	const box = new Uint8Array(view.buffer, view.byteOffset + start, end - start);
+	const pssh = readPssh(cursor);
+
+	console.log(pssh.systemId, pssh.kid.length, box.length);
+}
+```
+
+`box` is the complete `pssh` box with its header, and it shares memory with the input. For the `pssh` boxes of a media segment, use the path `["moof", "pssh"]`.
+
 ## Stepping over boxes
 
 `nextIsoBox` returns the type of the box at the position of a cursor and moves the position past that box. The function reads no field of the box. The bytes from the old position to the new position are the complete box:

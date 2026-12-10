@@ -16,6 +16,7 @@ and this project adheres to
 - `FullBox` has a type parameter for the type of `version`. The default is `number`, so a use with no type argument does not change ([#810](https://github.com/streaming-video-technology-alliance/common-media-library/pull/810)).
 - `SubSampleInformationEntry` has a type parameter for the type of a sub-sample. The default is `SubSampleInformationSubsample`, so a use with no type argument does not change ([#810](https://github.com/streaming-video-technology-alliance/common-media-library/pull/810)).
 - The guide [Reading boxes](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#readers-of-the-enclosing-boxes) has a new section on the readers of the enclosing boxes. A reader for a box inside `stsd`, `dref`, `meta`, or a sample entry needs a reader for each enclosing box. The section has an example for the `schm` and `tenc` boxes of an encrypted track ([#744](https://github.com/streaming-video-technology-alliance/common-media-library/issues/744)).
+- The guides have new examples for `readPssh` and `writePssh`. The README now names `@svta/cml-drm` for the pssh box of a key system ([#695](https://github.com/streaming-video-technology-alliance/common-media-library/issues/695)).
 
 ### Changed
 
