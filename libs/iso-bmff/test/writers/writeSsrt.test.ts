@@ -177,6 +177,16 @@ describe('writeSsrt', function () {
 	})
 
 	for (const [name, box, message] of [
+		[
+			'version above 255',
+			{ ...table([]), version: 256 },
+			'writeUint8: value must be an integer from 0 to 255, received 256',
+		],
+		[
+			'flags above 16777215',
+			{ ...table([]), flags: 0x1000000 },
+			'writeUint24: value must be an integer from 0 to 16777215, received 16777216',
+		],
 		['isShortRef above 1', table([], 2), 'isShortRef must be an integer from 0 to 1, received 2'],
 		[
 			'128 entries and an isShortRef of 1',
@@ -207,7 +217,12 @@ describe('writeSsrt', function () {
 		[
 			'subsamplePriority above 255',
 			table([{ discardable: 0, cspLengthMinus1: 0, subsamplePriority: 256 }]),
-			'writeUint8: value must be an integer from 0 to 255, received 256',
+			'subsamplePriority must be an integer from 0 to 255, received 256',
+		],
+		[
+			'a negative subsamplePriority',
+			table([{ discardable: 0, cspLengthMinus1: 0, subsamplePriority: -1 }]),
+			'subsamplePriority must be an integer from 0 to 255, received -1',
 		],
 		[
 			'codecSpecificParameters above 1 byte',
@@ -249,6 +264,9 @@ describe('writeSsrt', function () {
 				message: 'cspLengthMinus1 must be an integer from 0 to 3, received undefined',
 			},
 		)
+	})
+
+	it('should throw a RangeError for an entry with no discardable', function () {
 		assert.throws(
 			// @ts-expect-error An entry needs `discardable`.
 			() => writeWith(writeSsrt, table([{ cspLengthMinus1: 0 }])),

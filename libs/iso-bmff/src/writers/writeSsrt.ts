@@ -13,7 +13,8 @@ import { endIsoBox } from '../endIsoBox.ts'
  *
  * ISO/IEC 14496-12:2026 - 8.7.10
  *
- * The writer writes the length of `entries` as the entry count, in 7 bits if `isShortRef` is 1 and in 15 bits if `isShortRef` is 0.
+ * The writer writes the length of `entries` as the entry count.
+ * The entry count has 7 bits if `isShortRef` is 1. The entry count has 15 bits if `isShortRef` is 0.
  * The writer writes `subsamplePriority` and `codecSpecificParameters` of an entry only if the field is not `undefined`.
  * The writer writes 0 in the reserved bits.
  *
@@ -21,7 +22,8 @@ import { endIsoBox } from '../endIsoBox.ts'
  * @param box - The `SubSampleReferenceTableBox` fields to write
  *
  * @throws RangeError if a value of the box does not fit its field.
- * @throws RangeError if the box has more than 127 entries with an `isShortRef` of 1, or more than 32767 entries.
+ * @throws RangeError if the box has more than 127 entries with an `isShortRef` of 1.
+ * @throws RangeError if the box has more than 32767 entries.
  *
  * @example
  * {@includeCode ../../test/writers/writeSsrt.test.ts#example}
@@ -52,7 +54,7 @@ export function writeSsrt(cursor: IsoBoxWriteCursor, box: SubSampleReferenceTabl
 		)
 
 		if (subsamplePriority !== undefined) {
-			writeUint8(cursor, subsamplePriority)
+			writeUint8(cursor, checkUint('subsamplePriority', subsamplePriority, 0xff))
 		}
 
 		if (codecSpecificParameters !== undefined) {

@@ -73,7 +73,7 @@ export function writeSubs(cursor: IsoBoxWriteCursor, box: SubSampleInformationBo
 				)
 
 				if (subsamplePriority !== undefined) {
-					writeUint8(cursor, subsamplePriority)
+					writeUint8(cursor, checkUint('subsamplePriority', subsamplePriority, 0xff))
 				}
 
 				if (codecSpecificParameters !== undefined) {

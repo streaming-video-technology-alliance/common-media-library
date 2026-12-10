@@ -134,7 +134,7 @@ if (subs && subs.version !== 2) {
 
 ISO/IEC 14496-12:2026 defines version 2 of the `subs` box. A sub-sample of a version 2 box has one of two forms:
 
-- The first form has `referenceIdx`, the index of an entry in the table of an `ssrt` box. `readSsrt` reads that box, and `entries` of its result is the table. The `ssrt` box has the same `flags` value as the `subs` box.
+- The first form has `referenceIdx`, the index of an entry in the table of an `ssrt` box. `readSsrt` reads that box. The `entries` field of the result is the table. A container box can have more than one `ssrt` box. The `subs` box uses the `ssrt` box with the same `flags` value.
 - The second form has `discardable` and `cspLengthMinus1`. `subsamplePriority` and `codecSpecificParameters` are `undefined` if the box does not have the two fields.
 
 Every other box type has `version: number`.

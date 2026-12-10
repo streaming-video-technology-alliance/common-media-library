@@ -101,7 +101,7 @@ describe('readSsrt', function () {
 		[300, 0],
 		[32767, 0],
 	] as const) {
-		it(`should read ${count} entries with an is_short_ref of ${isShortRef}`, function () {
+		it(`should read ${count} entries with an isShortRef of ${isShortRef}`, function () {
 			const [box] = readIsoBoxes(emptyEntryTable(count, isShortRef), {
 				readers: { ssrt: readSsrt },
 			})
@@ -274,9 +274,6 @@ describe('readSsrt', function () {
 		expectType<Equal<Box['flags'], number>>(true)
 		expectType<Equal<Box['isShortRef'], number>>(true)
 		expectType<Equal<Box['entries'], SubSampleReferenceTableEntry[]>>(true)
-
-		const box: Box = { type: 'ssrt', version: 0, flags: 0, isShortRef: 1, entries: [] }
-
-		assert.deepStrictEqual(Object.keys(box), ['type', 'version', 'flags', 'isShortRef', 'entries'])
+		expectType<Equal<Parameters<typeof writeSsrt>[1], Box>>(true)
 	})
 })
