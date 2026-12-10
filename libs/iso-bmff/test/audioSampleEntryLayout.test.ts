@@ -13,40 +13,20 @@ import {
 	type AudioSampleEntry,
 	type IsoBoxReadCursor,
 	type IsoBoxType,
-	type IsoRawBox,
 } from '@svta/cml-iso-bmff'
 import assert from 'node:assert'
 import { describe, it } from 'vite-plus/test'
 import { expectType, type Equal } from './util/expectType.ts'
+import {
+	audioFields,
+	ESDS,
+	largeStsd,
+	parentBytes,
+	QUICKTIME_1,
+	QUICKTIME_2,
+	SRAT,
+} from './util/sampleEntryBytes.ts'
 import { boxBytes, type BoxField } from './util/wideBoxes.ts'
-
-// The 28 bytes of the fields of an audio sample entry, with the given `entry_version`.
-function audioFields(entryVersion: number): BoxField[] {
-	return [
-		new Uint8Array(6),
-		[1, 2],
-		[entryVersion, 2],
-		new Uint8Array(6),
-		[2, 2],
-		[16, 2],
-		[0, 4],
-		[48000 * 65536, 4],
-	]
-}
-
-const ESDS = boxBytes('esds', [0, 4], new Uint8Array([3, 1, 0]))
-const SRAT = boxBytes('srat', [0, 4], [96000, 4])
-// The 16 bytes that a sound description of version 1 has after the 28 bytes.
-const EXTRA_1: BoxField[] = [
-	[1024, 4],
-	[0, 4],
-	[0, 4],
-	[2, 4],
-]
-// The 36 bytes that a sound description of version 2 has after the 28 bytes.
-const EXTRA_2: BoxField[] = [...EXTRA_1, ...EXTRA_1, [0, 4]]
-
-type Reader = (cursor: IsoBoxReadCursor, type: IsoBoxType) => { type: string } | undefined
 
 const AUDIO_TYPES = ['ac-3', 'ac-4', 'ec-3', 'enca', 'fLaC', 'mp4a', 'Opus'] as const
 
@@ -57,25 +37,6 @@ function entryBytes(
 	type: string = 'mp4a',
 ): Uint8Array<ArrayBuffer> {
 	return boxBytes(type, ...audioFields(entryVersion), ...extra, child)
-}
-
-// A full box with an `entry_count` of 1 and one entry.
-function parentBytes(version: number, entry: Uint8Array, type = 'stsd'): Uint8Array<ArrayBuffer> {
-	return boxBytes(type, [version, 1], [0, 3], [1, 4], entry)
-}
-
-// An `stsd` box with a 64-bit size, so its header has 16 bytes.
-function largeStsd(version: number, entry: Uint8Array): Uint8Array<ArrayBuffer> {
-	const bytes = boxBytes('stsd', [entry.length + 24, 8], [version, 1], [0, 3], [1, 4], entry)
-
-	new DataView(bytes.buffer).setUint32(0, 1)
-
-	return bytes
-}
-
-// An `stsd` box with the given entries.
-function stsdBytes(version: number, entries: Uint8Array[], flags = 0): Uint8Array<ArrayBuffer> {
-	return boxBytes('stsd', [version, 1], [flags, 3], [entries.length, 4], ...entries)
 }
 
 // A `moov` box with a `free` box, then the `stsd` box at `trak/mdia/minf/stbl`. The `stsd` box is at byte 52.
@@ -99,19 +60,15 @@ function entriesOf(data: Uint8Array, written: Uint8Array = data): unknown[] {
 	return stsd.boxes
 }
 
-// The cursor of the entry, with the box at the start of `data` as its parent box.
-function entryCursor(
-	data: Uint8Array,
-	type: IsoBoxType = 'mp4a',
-	parentType: IsoBoxType = 'stsd',
-): IsoBoxReadCursor {
+// The cursor of the `mp4a` entry, with the box at the start of `data` as its parent box.
+function entryCursor(data: Uint8Array, parentType: IsoBoxType = 'stsd'): IsoBoxReadCursor {
 	const parent = seekIsoBox(data, [parentType])
 
 	assert.ok(parent)
 	// The version, the flags, and `entry_count`.
 	parent.pos += 8
 
-	const cursor = seekIsoBox(parent, [type])
+	const cursor = seekIsoBox(parent, ['mp4a'])
 
 	assert.ok(cursor)
 	assert.strictEqual(cursor.parent, 0)
@@ -119,15 +76,21 @@ function entryCursor(
 	return cursor
 }
 
-function fieldsOf(entryVersion: number, child: Uint8Array): Omit<AudioSampleEntry<'mp4a'>, 'type'> {
+function rawOf(bytes: Uint8Array, type: string = 'mp4a'): object {
+	return { type, bytes, headerSize: 8 }
+}
+
+// The box object of an entry from `entryBytes`.
+function entryOf(entryVersion: number, child: Uint8Array, type: string = 'mp4a'): object {
 	return {
+		type,
 		dataReferenceIndex: 1,
 		entryVersion,
 		channelCount: 2,
 		sampleSize: 16,
 		preDefined: 0,
 		sampleRate: 48000,
-		boxes: [{ type: child === ESDS ? 'esds' : 'srat', bytes: child, headerSize: 8 }],
+		boxes: [rawOf(child, child === ESDS ? 'esds' : 'srat')],
 	}
 }
 
@@ -142,8 +105,8 @@ const LAYOUTS: [
 	iso: boolean,
 ][] = [
 	['an ISO AudioSampleEntry', 0, 0, [], ESDS, true],
-	['a QuickTime sound description of version 1', 0, 1, EXTRA_1, ESDS, false],
-	['a QuickTime sound description of version 2', 0, 2, EXTRA_2, ESDS, false],
+	['a QuickTime sound description of version 1', 0, 1, QUICKTIME_1, ESDS, false],
+	['a QuickTime sound description of version 2', 0, 2, QUICKTIME_2, ESDS, false],
 	['an ISO AudioSampleEntryV1', 1, 1, [], SRAT, true],
 ]
 
@@ -159,7 +122,7 @@ describe('audio sample entry layout', function () {
 
 	for (const [name, stsdVersion, entryVersion, extra, child, iso] of LAYOUTS) {
 		const entry = entryBytes(entryVersion, extra, child)
-		const source = parentBytes(stsdVersion, entry)
+		const source = parentBytes(stsdVersion, [entry])
 		const result = iso ? 'the entry with its child boxes' : 'undefined'
 		const listed = iso ? 'a box object' : 'a raw box with every byte'
 
@@ -169,7 +132,7 @@ describe('audio sample entry layout', function () {
 			const direct = readMp4a(cursor)
 
 			if (iso) {
-				assert.deepStrictEqual(direct, { type: 'mp4a', ...fieldsOf(entryVersion, child) })
+				assert.deepStrictEqual(direct, entryOf(entryVersion, child))
 				assert.strictEqual(cursor.pos, cursor.end)
 			} else {
 				assert.strictEqual(direct, undefined)
@@ -190,23 +153,18 @@ describe('audio sample entry layout', function () {
 
 			if (iso) {
 				assert.ok(isIsoBoxType('mp4a', box))
-				assert.deepStrictEqual(box, { type: 'mp4a', ...fieldsOf(entryVersion, child) })
+				assert.deepStrictEqual(box, entryOf(entryVersion, child))
 			} else {
 				assert.strictEqual(isIsoBoxType('mp4a', box), false)
-				assert.deepStrictEqual(box, { type: 'mp4a', bytes: entry, headerSize: 8 })
-				assert.strictEqual((box as IsoRawBox).bytes.buffer, source.buffer)
+				assert.deepStrictEqual(box, rawOf(entry))
+				assert.ok('bytes' in box)
+				assert.strictEqual(box.bytes.buffer, source.buffer)
 			}
-		})
-
-		it(`should write the source bytes after a read of ${name}`, function () {
-			const boxes = readIsoBoxes(source, createDefaultReaderConfig())
-
-			assert.deepStrictEqual(writeIsoBoxes(boxes, createDefaultWriterConfig()), source)
 		})
 	}
 
 	it('should have the result type of an entry or undefined for a direct call', function () {
-		const source = parentBytes(0, entryBytes(0))
+		const source = parentBytes(0, [entryBytes(0)])
 		const entry = readAudioSampleEntry(entryCursor(source), 'mp4a')
 		const mp4a = readMp4a(entryCursor(source))
 		const enca = readEnca(entryCursor(source))
@@ -222,7 +180,7 @@ describe('audio sample entry layout', function () {
 
 	it('should read an entry with an entry_version of 0 in a parent box of any version', function () {
 		for (const version of [0, 1, 2, 255]) {
-			const entry = readMp4a(entryCursor(parentBytes(version, entryBytes(0))))
+			const entry = readMp4a(entryCursor(parentBytes(version, [entryBytes(0)])))
 
 			assert.strictEqual(entry?.entryVersion, 0, `version ${version}`)
 			assert.strictEqual(entry.boxes[0].type, 'esds')
@@ -232,7 +190,7 @@ describe('audio sample entry layout', function () {
 	it('should return undefined for an entry_version of 2 or above in a parent box of any version', function () {
 		for (const entryVersion of [2, 3, 0xffff]) {
 			for (const version of [0, 1, 2, 255]) {
-				const cursor = entryCursor(parentBytes(version, entryBytes(entryVersion)))
+				const cursor = entryCursor(parentBytes(version, [entryBytes(entryVersion)]))
 
 				assert.strictEqual(readMp4a(cursor), undefined, `${entryVersion} in ${version}`)
 			}
@@ -240,15 +198,13 @@ describe('audio sample entry layout', function () {
 	})
 
 	it('should return undefined for an entry_version of 2 or above with no parent box', function () {
-		const source = entryBytes(2, EXTRA_2)
+		const source = entryBytes(2, QUICKTIME_2)
 		const cursor = seekIsoBox(source, ['mp4a'])
 
 		assert.ok(cursor)
 		assert.strictEqual(cursor.parent, undefined)
 		assert.strictEqual(readMp4a(cursor), undefined)
-		assert.deepStrictEqual(readIsoBoxes(source, { readers: { mp4a: readMp4a } }), [
-			{ type: 'mp4a', bytes: source, headerSize: 8 },
-		])
+		assert.deepStrictEqual(readIsoBoxes(source, { readers: { mp4a: readMp4a } }), [rawOf(source)])
 	})
 
 	it('should read an entry with an entry_version of 1 with no parent box', function () {
@@ -257,17 +213,17 @@ describe('audio sample entry layout', function () {
 
 		assert.ok(cursor)
 		assert.strictEqual(cursor.parent, undefined)
-		assert.deepStrictEqual(readMp4a(cursor), { type: 'mp4a', ...fieldsOf(1, SRAT) })
+		assert.deepStrictEqual(readMp4a(cursor), entryOf(1, SRAT))
 		assert.deepStrictEqual(readIsoBoxes(source, { readers: { mp4a: readMp4a } }), [
-			{ type: 'mp4a', ...fieldsOf(1, SRAT) },
+			entryOf(1, SRAT),
 		])
 	})
 
 	it('should read an entry with an entry_version of 1 in a parent box of a version that is not 0', function () {
 		for (const version of [1, 2, 255]) {
-			const entry = readMp4a(entryCursor(parentBytes(version, entryBytes(1, [], SRAT))))
+			const entry = readMp4a(entryCursor(parentBytes(version, [entryBytes(1, [], SRAT)])))
 
-			assert.deepStrictEqual(entry, { type: 'mp4a', ...fieldsOf(1, SRAT) }, `version ${version}`)
+			assert.deepStrictEqual(entry, entryOf(1, SRAT), `version ${version}`)
 		}
 	})
 
@@ -275,34 +231,22 @@ describe('audio sample entry layout', function () {
 		const entry = entryBytes(1, [], SRAT)
 
 		assert.strictEqual(readMp4a(entryCursor(largeStsd(0, entry))), undefined)
-		assert.deepStrictEqual(readMp4a(entryCursor(largeStsd(1, entry))), {
-			type: 'mp4a',
-			...fieldsOf(1, SRAT),
-		})
-
-		const [stsd] = readIsoBoxes(largeStsd(0, entry), {
-			readers: { stsd: readStsd, mp4a: readMp4a },
-		})
-
-		assert.ok(isIsoBoxType('stsd', stsd))
-		assert.deepStrictEqual(stsd.boxes, [{ type: 'mp4a', bytes: entry, headerSize: 8 }])
+		assert.deepStrictEqual(readMp4a(entryCursor(largeStsd(1, entry))), entryOf(1, SRAT))
+		assert.deepStrictEqual(entriesOf(largeStsd(0, entry), parentBytes(0, [entry])), [rawOf(entry)])
 	})
 
 	it('should not check the type of the parent box', function () {
 		const entry = entryBytes(1, [], SRAT)
 
-		assert.strictEqual(
-			readMp4a(entryCursor(parentBytes(0, entry, 'dref'), 'mp4a', 'dref')),
-			undefined,
+		assert.strictEqual(readMp4a(entryCursor(parentBytes(0, [entry], 0, 'dref'), 'dref')), undefined)
+		assert.deepStrictEqual(
+			readMp4a(entryCursor(parentBytes(1, [entry], 0, 'dref'), 'dref')),
+			entryOf(1, SRAT),
 		)
-		assert.deepStrictEqual(readMp4a(entryCursor(parentBytes(1, entry, 'dref'), 'mp4a', 'dref')), {
-			type: 'mp4a',
-			...fieldsOf(1, SRAT),
-		})
 	})
 
 	it('should throw a RangeError for an entry with fewer than 10 bytes', function () {
-		const source = parentBytes(0, boxBytes('mp4a', new Uint8Array(9)))
+		const source = parentBytes(0, [boxBytes('mp4a', new Uint8Array(9))])
 
 		assert.throws(() => readMp4a(entryCursor(source)), RangeError)
 		assert.throws(
@@ -314,109 +258,85 @@ describe('audio sample entry layout', function () {
 	it('should return undefined for an entry with no ISO layout and fewer than 28 bytes', function () {
 		for (const entryVersion of [1, 2]) {
 			const entry = boxBytes('mp4a', new Uint8Array(6), [1, 2], [entryVersion, 2])
-			const source = parentBytes(0, entry)
-			const [stsd] = readIsoBoxes(source, { readers: { stsd: readStsd, mp4a: readMp4a } })
+			const source = parentBytes(0, [entry])
 
 			assert.strictEqual(readMp4a(entryCursor(source)), undefined)
-			assert.ok(isIsoBoxType('stsd', stsd))
-			assert.deepStrictEqual(stsd.boxes, [{ type: 'mp4a', bytes: entry, headerSize: 8 }])
+			assert.deepStrictEqual(entriesOf(source), [rawOf(entry)])
 		}
 	})
 
 	it('should throw a RangeError for an entry with an ISO layout and fewer than 28 bytes', function () {
-		const source = parentBytes(0, boxBytes('mp4a', new Uint8Array(6), [1, 2], [0, 2]))
+		const source = parentBytes(0, [boxBytes('mp4a', new Uint8Array(6), [1, 2], [0, 2])])
 
 		assert.throws(() => readMp4a(entryCursor(source)), RangeError)
 	})
 
 	it('should not throw with the truncated option throw for an entry with no ISO layout', function () {
 		for (const [entryVersion, extra] of [
-			[1, EXTRA_1],
-			[2, EXTRA_2],
+			[1, QUICKTIME_1],
+			[2, QUICKTIME_2],
 		] as const) {
 			const entry = entryBytes(entryVersion, extra)
-			const [stsd] = readIsoBoxes(parentBytes(0, entry), {
+			const [stsd] = readIsoBoxes(parentBytes(0, [entry]), {
 				...createDefaultReaderConfig(),
 				truncated: 'throw',
 			})
 
 			assert.ok(isIsoBoxType('stsd', stsd))
-			assert.deepStrictEqual(stsd.boxes, [{ type: 'mp4a', bytes: entry, headerSize: 8 }])
+			assert.deepStrictEqual(stsd.boxes, [rawOf(entry)])
 		}
 	})
 
 	for (const type of AUDIO_TYPES) {
 		it(`should apply the rules to the ${type} reader of the default configuration`, function () {
-			const config = createDefaultReaderConfig()
-			const reader = config.readers?.[type] as Reader | undefined
-
-			assert.ok(reader)
-
 			for (const [, stsdVersion, entryVersion, extra, child, iso] of LAYOUTS) {
 				const entry = entryBytes(entryVersion, extra, child, type)
-				const source = parentBytes(stsdVersion, entry)
-				const direct = reader(entryCursor(source, type), type)
-				const boxes = readIsoBoxes(source, config)
-				const [stsd] = boxes
 
-				assert.ok(isIsoBoxType('stsd', stsd))
-
-				if (iso) {
-					assert.deepStrictEqual(direct, { type, ...fieldsOf(entryVersion, child) })
-					assert.deepStrictEqual(stsd.boxes, [direct])
-				} else {
-					assert.strictEqual(direct, undefined)
-					assert.deepStrictEqual(stsd.boxes, [{ type, bytes: entry, headerSize: 8 }])
-				}
-
-				assert.deepStrictEqual(writeIsoBoxes(boxes, createDefaultWriterConfig()), source)
+				assert.deepStrictEqual(entriesOf(parentBytes(stsdVersion, [entry])), [
+					iso ? entryOf(entryVersion, child, type) : rawOf(entry, type),
+				])
 			}
 		})
 	}
+
 	it('should read the version of a parent box at a position that is not 0', function () {
 		const iso = entryBytes(1, [], SRAT)
-		const quickTime = entryBytes(1, EXTRA_1)
+		const quickTime = entryBytes(1, QUICKTIME_1)
 
-		assert.deepStrictEqual(entriesOf(nested(parentBytes(1, iso))), [
-			{ type: 'mp4a', ...fieldsOf(1, SRAT) },
-		])
-		assert.deepStrictEqual(entriesOf(nested(parentBytes(0, quickTime))), [
-			{ type: 'mp4a', bytes: quickTime, headerSize: 8 },
-		])
-		assert.deepStrictEqual(entriesOf(nested(parentBytes(0, iso))), [
-			{ type: 'mp4a', bytes: iso, headerSize: 8 },
-		])
+		assert.deepStrictEqual(entriesOf(nested(parentBytes(1, [iso]))), [entryOf(1, SRAT)])
+		assert.deepStrictEqual(entriesOf(nested(parentBytes(0, [quickTime]))), [rawOf(quickTime)])
+		assert.deepStrictEqual(entriesOf(nested(parentBytes(0, [iso]))), [rawOf(iso)])
 	})
 
 	it('should read the version of a parent box with a header of 16 bytes at a position that is not 0', function () {
 		const iso = entryBytes(1, [], SRAT)
 
-		assert.deepStrictEqual(entriesOf(nested(largeStsd(1, iso)), nested(parentBytes(1, iso))), [
-			{ type: 'mp4a', ...fieldsOf(1, SRAT) },
+		assert.deepStrictEqual(entriesOf(nested(largeStsd(1, iso)), nested(parentBytes(1, [iso]))), [
+			entryOf(1, SRAT),
 		])
-		assert.deepStrictEqual(entriesOf(nested(largeStsd(0, iso)), nested(parentBytes(0, iso))), [
-			{ type: 'mp4a', bytes: iso, headerSize: 8 },
+		assert.deepStrictEqual(entriesOf(nested(largeStsd(0, iso)), nested(parentBytes(0, [iso]))), [
+			rawOf(iso),
 		])
 	})
 
 	it('should apply the rules to each entry of an stsd box with two entries', function () {
 		const iso = entryBytes(0, [], ESDS, 'ec-3')
-		const quickTime = entryBytes(1, EXTRA_1)
-		const parsed = { type: 'ec-3', ...fieldsOf(0, ESDS) }
-		const raw = { type: 'mp4a', bytes: quickTime, headerSize: 8 }
+		const quickTime = entryBytes(1, QUICKTIME_1)
+		const parsed = entryOf(0, ESDS, 'ec-3')
+		const raw = rawOf(quickTime)
 
-		assert.deepStrictEqual(entriesOf(nested(stsdBytes(0, [iso, quickTime]))), [parsed, raw])
-		assert.deepStrictEqual(entriesOf(nested(stsdBytes(0, [quickTime, iso]))), [raw, parsed])
+		assert.deepStrictEqual(entriesOf(nested(parentBytes(0, [iso, quickTime]))), [parsed, raw])
+		assert.deepStrictEqual(entriesOf(nested(parentBytes(0, [quickTime, iso]))), [raw, parsed])
 	})
 
 	it('should read the version of the parent box in data with a byte offset', function () {
 		const iso = entryBytes(1, [], SRAT)
-		const quickTime = entryBytes(1, EXTRA_1)
+		const quickTime = entryBytes(1, QUICKTIME_1)
 
 		for (const [source, expected] of [
-			[parentBytes(1, iso), { type: 'mp4a', ...fieldsOf(1, SRAT) }],
-			[parentBytes(0, quickTime), { type: 'mp4a', bytes: quickTime, headerSize: 8 }],
-			[nested(parentBytes(1, iso)), { type: 'mp4a', ...fieldsOf(1, SRAT) }],
+			[parentBytes(1, [iso]), entryOf(1, SRAT)],
+			[parentBytes(0, [quickTime]), rawOf(quickTime)],
+			[nested(parentBytes(1, [iso])), entryOf(1, SRAT)],
 		] as const) {
 			const buffer = new Uint8Array(source.length + 9).fill(0xff)
 
@@ -427,13 +347,11 @@ describe('audio sample entry layout', function () {
 	})
 
 	it('should read only the version byte of the parent box, not its flags', function () {
-		const quickTime = entryBytes(1, EXTRA_1)
+		const quickTime = entryBytes(1, QUICKTIME_1)
 
-		assert.deepStrictEqual(entriesOf(stsdBytes(0, [quickTime], 1)), [
-			{ type: 'mp4a', bytes: quickTime, headerSize: 8 },
-		])
-		assert.deepStrictEqual(entriesOf(nested(stsdBytes(0, [quickTime], 0xffffff))), [
-			{ type: 'mp4a', bytes: quickTime, headerSize: 8 },
+		assert.deepStrictEqual(entriesOf(parentBytes(0, [quickTime], 1)), [rawOf(quickTime)])
+		assert.deepStrictEqual(entriesOf(nested(parentBytes(0, [quickTime], 0xffffff))), [
+			rawOf(quickTime),
 		])
 	})
 })

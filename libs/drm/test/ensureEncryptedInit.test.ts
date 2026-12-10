@@ -1,7 +1,13 @@
 import { ensureEncryptedInit } from '@svta/cml-drm'
-import { seekIsoBox } from '@svta/cml-iso-bmff'
+import {
+	createDefaultReaderConfig,
+	findIsoBox,
+	isIsoBoxType,
+	readIsoBoxes,
+	seekIsoBox,
+} from '@svta/cml-iso-bmff'
 import { hexToArrayBuffer } from '@svta/cml-utils'
-import { equal, ok, throws } from 'assert'
+import { deepEqual, equal, ok, throws } from 'assert'
 import { describe, it } from 'vite-plus/test'
 
 const original = new Uint8Array(
@@ -201,22 +207,20 @@ describe('ensureEncryptedInit', () => {
 	})
 
 	it('should add no enca entry for an audio sample entry with no ISO layout', () => {
-		// An mp4a entry with an entry_version of 1 and 16 more bytes before its esds box, in an stsd box of version 0.
-		const entry =
-			'000000436d703461' +
-			'000000000000000100010000000000000002001000000000bb800000' +
-			'00000400000000000000000000000002' +
-			'0000000f6573647300000000030100'
-		const stsd = `00000053737473640000000000000001${entry}`
-		const init = new Uint8Array(
-			hexToArrayBuffer(
-				`0000007b6d6f6f76000000737472616b0000006b6d646961000000636d696e660000005b7374626c${stsd}`,
-			),
-		)
+		const source = original.slice()
+		const stsd = seekIsoBox(source, ['moov', 'trak', 'mdia', 'minf', 'stbl', 'stsd'])
 
-		const result = ensureEncryptedInit(init)
+		ok(stsd)
+		// The version, the flags, and `entry_count`.
+		stsd.pos += 8
 
-		equal(result === init, true)
+		const mp4a = seekIsoBox(stsd, ['mp4a'])
+
+		ok(mp4a)
+		// An `entry_version` of 1 in an `stsd` box of version 0.
+		source[mp4a.pos + 9] = 1
+
+		equal(ensureEncryptedInit(source), source)
 	})
 
 	it('should add an enca entry only for the entry with an ISO layout', () => {
@@ -227,20 +231,30 @@ describe('ensureEncryptedInit', () => {
 			'00000400000000000000000000000002' +
 			'0000000f6573647300000000030100'
 		const iso = '0000002465632d33' + '000000000000000100000000000000000002001000000000bb800000'
-		const stsd = `00000077737473640000000000000002${quickTime}${iso}`
+		const stsdHex = `00000077737473640000000000000002${quickTime}${iso}`
 		const init = new Uint8Array(
 			hexToArrayBuffer(
-				`0000009f6d6f6f76000000977472616b0000008f6d646961000000876d696e660000007f7374626c${stsd}`,
+				`0000009f6d6f6f76000000977472616b0000008f6d646961000000876d696e660000007f7374626c${stsdHex}`,
 			),
 		)
 
-		const result = ensureEncryptedInit(init, { includeOriginal: false })
-		const text = Buffer.from(result).toString('latin1')
-		const types = ['enca', 'mp4a', 'ec-3', 'frma', 'esds'].map(type => text.split(type).length - 1)
+		const boxes = readIsoBoxes(
+			ensureEncryptedInit(init, { includeOriginal: false }),
+			createDefaultReaderConfig(),
+		)
+		const stsd = findIsoBox(boxes, box => isIsoBoxType('stsd', box))
+		const frma = findIsoBox(boxes, box => isIsoBoxType('frma', box))
 
-		// One enca entry with frma ec-3, the mp4a entry with its esds box, and the ec-3 entry.
-		equal(types.join(), '1,1,2,1,1')
-		equal(text.indexOf('enca') < text.indexOf('mp4a'), true)
-		equal(text.includes(Buffer.from(quickTime, 'hex').toString('latin1')), true)
+		ok(stsd)
+		deepEqual(
+			stsd.boxes.map(box => box.type),
+			['enca', 'mp4a', 'ec-3'],
+		)
+
+		const [, mp4a] = stsd.boxes
+
+		ok('bytes' in mp4a)
+		equal(Buffer.compare(mp4a.bytes, Buffer.from(quickTime, 'hex')), 0)
+		equal(frma?.dataFormat, 'ec-3')
 	})
 })
