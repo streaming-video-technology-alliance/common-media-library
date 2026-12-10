@@ -1,6 +1,7 @@
 import {
 	assert,
 	beginIsoFullBox,
+	createDefaultWriterConfig,
 	createIsoBoxWriteCursor,
 	describe,
 	endIsoBox,
@@ -89,6 +90,17 @@ describe('writeChildBoxes', function () {
 
 		assert.throws(() => writeIsoBoxes(boxes), /No writer found for box type: mfhd/)
 	})
+
+	for (const type of ['constructor', 'toString', 'valueOf', '__proto__']) {
+		it(`should throw for the box type ${type}, a property name of Object.prototype`, function () {
+			const cursor = createIsoBoxWriteCursor(createDefaultWriterConfig())
+
+			assert.throws(
+				() => writeChildBoxes(cursor, [{ type } as never]),
+				new Error(`No writer found for box type: ${type}`),
+			)
+		})
+	}
 
 	it('should use the url key for a url box', function () {
 		const cursor = createIsoBoxWriteCursor({
