@@ -67,6 +67,8 @@ Combine the constants of a box with `|`. Test a flag with `&`:
 ```ts
 import { readTfhd, seekIsoBox, TFHD_DEFAULT_BASE_IS_MOOF } from '@svta/cml-iso-bmff'
 
+declare const segment: Uint8Array
+
 const cursor = seekIsoBox(segment, ['moof', 'traf', 'tfhd'])
 const tfhd = cursor ? readTfhd(cursor) : undefined
 const baseIsMoof = tfhd ? (tfhd.flags & TFHD_DEFAULT_BASE_IS_MOOF) !== 0 : false
@@ -114,7 +116,7 @@ Each constant is a number. The name is the box type, then the flag name of the s
 
 The readers and the writers keep their number literals. They do not import the constants.
 
-The TSDoc of `TrackFragmentHeaderBox`, `TrackRunBox`, and `TrackHeaderBox` names the constants. The writing guide gets one example.
+The TSDoc of `TrackFragmentHeaderBox`, `TrackRunBox`, and `TrackHeaderBox` names the constants. The guide `docs/writing-boxes.md` gets one example.
 
 ### Sample flags
 
@@ -136,7 +138,9 @@ function encodeSampleFlags(flags: Partial<SampleFlags>): number
 The field names are the names of clause 8.8.3.1 in camel case. The rules:
 
 - `decodeSampleFlags` returns every field. The function does not return the 4 reserved bits.
-- `encodeSampleFlags` writes 0 for a missing field and for the 4 reserved bits. The result is an unsigned 32-bit number.
+- `decodeSampleFlags` does not check its input. The function reads the low 32 bits of the number, as the `>>>` operator does.
+- `encodeSampleFlags` writes 0 for a missing field and for the 4 reserved bits. A field with the value `undefined` is a missing field. The result is an unsigned 32-bit number.
+- A decode and then an encode return the number with the 4 reserved bits at 0.
 - `encodeSampleFlags` throws a `RangeError` for a field that is not an integer of its range. The message is the message of the writers, such as `isLeading must be an integer from 0 to 3, received 4`.
 - Neither function reads or changes a box.
 
@@ -155,22 +159,28 @@ Size of a Rollup bundle with one import, in bytes. The bundle has no comments an
 | All 17 flag constants | 1254 | 358 |
 
 - A bundle that imports none of the new exports does not change.
-- `encodeSampleFlags` shares its range check with the writers. Next to `writeTrun`, the function adds 196 bytes of gzip.
+- `encodeSampleFlags` shares its range check with other writers, such as `writeSidx`. Next to `writeTrun`, the function adds 196 bytes of gzip.
 - The rows for the constants show a bundle that exports the constants again. A minifier can replace a constant with its number at each use. This RFC has no measurement of a minified bundle.
 
-A prototype on the branch `feat/iso-bmff-flag-names` has the code and 11 tests. The base of the prototype and of the table is `feat/iso-bmff-v3` at 735e250a8. The API report gets 20 new exports: 17 constants, 2 functions, and 1 type.
+A prototype on the branch `feat/iso-bmff-flag-names` has the code and 11 tests. The base of the prototype and of the table is `feat/iso-bmff-v3` at f2a04b248. The API report gets 20 new exports:
+
+- 17 constants
+- 2 functions
+- 1 type
 
 ## Drawbacks
 
 - 20 new exports increase the API of the package. Each one needs a major version for a removal or a rename.
 - A constant name is long. `TRUN_SAMPLE_COMPOSITION_TIME_OFFSETS_PRESENT` has 44 characters.
-- The constants do not make a wrong flag value a compile error. `flags` stays a `number`.
+- The constants do not make a wrong flag value a compile error. `flags` stays a `number`. A constant of another box, such as a `tfhd` constant in a `trun` box, also compiles.
 
 ## Rationale and alternatives
 
 ### One object for each box
 
-The const enum pattern of the other packages is one object for each box, such as `TrackRunFlags.DATA_OFFSET_PRESENT`. That pattern is for a field with one value from a list. The flags of a box are bits that a caller combines. An import of one object also includes every flag of the box in the bundle, unless a minifier removes the object.
+The const enum pattern of the other packages has three parts. The parts are individual constants, one object with the constants, and a `ValueOf` type. This RFC has the individual constants only.
+
+The pattern has one object for each box, such as `TrackRunFlags.DATA_OFFSET_PRESENT`. An import of the object includes every flag of the box in the bundle, unless a minifier removes the object. A `ValueOf` type is for a field with one value from a list. The flags of a box are bits that a caller combines.
 
 ### Names from the readers and the writers
 
@@ -178,15 +188,19 @@ The readers and the writers can import the constants. The source then has one pl
 
 ### `readIsoSampleFlags` and `writeIsoSampleFlags`
 
-Issue #688 proposes these names as an example. In this package, a `read` function takes a read cursor and a `write` function takes a write cursor. The two new functions take a number and an object. `decode` and `encode` are the names of the other packages for that conversion.
+Issue #688 proposes these names as an example. In this package, a `read` function reads bytes and a `write` function writes bytes. The two new functions take a number and an object. `decode` and `encode` are the names of the other packages for that conversion.
 
 ### Short field names
 
-hls.js and shaka-player build sample flags from the names `isLeading`, `dependsOn`, `isDependedOn`, `hasRedundancy`, and `isNonSync`. The package uses the field names of the specification for every other box field, so the type uses those names too.
+hls.js and shaka-player build sample flags from the names `isLeading`, `dependsOn`, `isDependedOn`, `hasRedundancy`, and `isNonSync`. The box types use the field names of the specification. The [2026 names RFC](iso-bmff-2026-names.md) lists the exceptions. The `SampleFlags` type uses the names of the specification too.
 
 ### A boolean for `sampleIsNonSyncSample`
 
-The field is 1 bit. The package returns a 1-bit field as a number, such as `defaultIsProtected` of `tenc`. A boolean `isSync` also has the opposite meaning of the field of the specification.
+The field is 1 bit. The package returns a 1-bit field as a number, such as `startsWithSap` of `sidx`. A boolean `isSync` also has the opposite meaning of the field of the specification.
+
+### Literal types for the fields
+
+A field can have a literal type, such as `0 | 1 | 2 | 3` for `sampleDependsOn`. A wrong literal value is then a compile error. A computed value then needs a cast. An expression such as `(flags >>> 24) & 3` has the type `number`. The 1-bit field `startsWithSap` of `sidx` also has the type `number`. `encodeSampleFlags` checks the range at run time with both types.
 
 ### A mask in place of a `RangeError`
 
@@ -200,8 +214,8 @@ The field is 1 bit. The package returns a 1-bit field as a number, such as `defa
 ## Unresolved questions
 
 1. **The flag of the `url ` box.** Issue #692 asks for a name for the flag 0x000001 of the `url ` box. Clause 8.7.2.3 defines that flag and gives no name for it. The issue also limits the names to the names of the specification. This RFC adds no constant for that flag. Should the package add a name of its own, such as `URL_SELF_CONTAINED`?
-2. **The release.** The additions break no code. They can ship in 3.0.0 or in a later minor version.
-3. **One RFC for two issues.** Both additions name bits of the specification, so this RFC has both. The maintainer can accept one part and reject the other part.
+2. **The release.** The additions break no code. Should the additions ship in 3.0.0 or in a later minor version?
+3. **One RFC for two issues.** Both additions name bits of the specification, so this RFC has both. Should the maintainer decide on each part separately?
 
 ## Future possibilities
 
