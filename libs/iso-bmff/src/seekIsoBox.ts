@@ -59,6 +59,7 @@ function seekFirstIsoBox(
  *
  * The function knows no box type. A box such as `meta` or `stsd` has fields before its child boxes.
  * For such a box, move `pos` past the fields, then call the function again with that cursor.
+ * A `meta` box with the QuickTime layout has no fields before its child boxes.
  *
  * The search ends at the first box at the path, so the function does not read the boxes after that box.
  * With the `truncated` option `'throw'`, a truncated box after the result gives no error. To check every box of each list in the path, use `seekIsoBoxes`.

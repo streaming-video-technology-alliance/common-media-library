@@ -53,6 +53,7 @@ function collectIsoBoxes(
  *
  * The function knows no box type. A box such as `meta` or `stsd` has fields before its child boxes.
  * For such a box, move `pos` past the fields, then call the function again with that cursor.
+ * A `meta` box with the QuickTime layout has no fields before its child boxes.
  *
  * @param data - The data, or a read cursor. The search starts at the position of a cursor, and the function does not move that cursor. Each cursor of the result keeps the readers map, the `int64` option, and the `truncated` option of the input cursor.
  * @param path - The type of each box, from the outer box to the boxes to find. With an empty path, the result has one cursor at the position of the input. Each character of a type is one byte, so it must be U+00FF or below. The function does not check that rule, and the result is not defined for other characters.

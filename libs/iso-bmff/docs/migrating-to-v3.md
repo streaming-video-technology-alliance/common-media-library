@@ -5,13 +5,15 @@ description: Update code from version 2 to version 3.0.0
 
 # Migrating to Version 3
 
-Version 3.0.0 changes the result of a built-in reader for a box with an unknown version. It also changes the result of a reader of an audio sample entry for an entry with no ISO layout. The compiler reports each use of the result of a direct call as a box.
+Version 3.0.0 changes the result of a built-in reader for a box with an unknown version. It also changes the result of a reader of an audio sample entry for an entry with no ISO layout. It also changes the result of `readMeta` for a `meta` box with the QuickTime layout. The compiler reports each use of the result of a direct call as a box.
 
 Version 3.0.0 also makes the `subs` and `emsg` box types unions on `version`. Version 3.0.0 also reads and writes version 2 of the `subs` box. The compiler reports each use of the two box types that needs a change.
 
 Version 3.0.0 also reads and writes the `ssrt` box of ISO/IEC 14496-12:2026.
 
 Version 3.0.0 also uses the names of ISO/IEC 14496-12:2026. Version 2 uses the names of the 2015 edition. The compiler reports most of the changed names.
+
+Version 3.0.0 also finds a writer only as an own property of the `writers` map. The compiler does not report this change.
 
 The tables in this guide list each change and its replacement.
 
@@ -80,6 +82,18 @@ Test the result of a direct call before you read a field. In a list of boxes, na
 | A test of `entry.type` in `stsd.boxes`, then a read of `entry.channelCount` | `isIsoBoxType("mp4a", entry)`, which returns `false` for a raw box |
 | A sound description of a QuickTime file with an `entry_version` of 1 or 2 is an entry with wrong child boxes | The entry is a raw box. A custom reader returns its fields and its child boxes. See [Reading a field of the parent box](reading-boxes.md#reading-a-field-of-the-parent-box). |
 | An `AudioSampleEntryV1` in an `stsd` box of version 0 is an entry with its child boxes | The entry is a raw box. To read its child boxes, add a custom reader that reads them after the 28 bytes of fields. |
+
+## `meta` boxes with the QuickTime layout
+
+The QuickTime file format defines a `meta` box with no `version` and `flags`. In version 2 of the package, `readMeta` reads `version` and `flags` from every `meta` box. A write of the result for a box with the QuickTime layout drops the child boxes.
+
+In version 3.0.0, `readMeta` returns `undefined` for a `meta` box with the QuickTime layout. [`meta` boxes with the QuickTime layout](reading-boxes.md#meta-boxes-with-the-quicktime-layout) in the reading guide has the test for the layout and its limits. The result type of `readMeta` includes `undefined` for an unknown box version. The QuickTime layout adds no other compiler error. `MetaBox` and `writeMeta` do not change.
+
+| Package version 2 | Package version 3.0.0 |
+|---|---|
+| A `meta` box with the QuickTime layout is a box object with wrong `flags` and no child boxes | The box is a raw box, and a write returns the source bytes. A custom reader returns the child boxes. See [`meta` boxes with the QuickTime layout](reading-boxes.md#meta-boxes-with-the-quicktime-layout). |
+| A direct call of `readMeta` for that box returns the same box object | The call returns `undefined` |
+| With the `truncated` option `'throw'`, a read of that box throws a `RangeError` | The read throws no error |
 
 ## The `subs` and `emsg` box types
 
@@ -227,3 +241,18 @@ const bytes = writeIsoBoxes(boxes, {
 A write of the result of the custom reader needs the custom writer. With no writer for `meco`, `writeIsoBoxes` throws an `Error` with the message "No writer found for box type: meco".
 
 The example reads with no `int64` option. With `readInt64AsBigInt`, call `createDefaultReaderConfig({ int64: readInt64AsBigInt })`. Also declare the `boxes` field of `MecoBox` as `ParsedIsoBox<bigint>[]` and the cursor of the reader as `IsoBoxReadCursor<bigint>`. See [Custom readers and the option](reading-boxes.md#custom-readers-and-the-option).
+
+## Inherited writers
+
+Version 3.0.0 finds a writer only as an own property of the `writers` map. Version 2 also finds a writer that the map inherits from a prototype.
+
+| `writers` map | Version 2 | Version 3.0.0 |
+|---|---|---|
+| An object literal, or a spread of another map | Finds the writer | Finds the writer |
+| `Object.create(map)` or a class instance, with the writer on the prototype | Finds the writer | Does not find the writer |
+
+A write of a box with no writer, no `bytes` field, and a type outside `CONTAINERS` throws an `Error`. The message starts with "No writer found for box type".
+
+To use the writers of another map, copy that map with a spread, such as `{ ...map }`. The example in [The `meco` box](#the-meco-box) copies the default writers in that way.
+
+The `readers` map has no change. A read still finds a reader that the `readers` map inherits from a prototype.

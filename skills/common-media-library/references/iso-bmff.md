@@ -11,12 +11,12 @@ Documentation: [cml.svta.org/packages/iso-bmff](https://cml.svta.org/packages/is
 - Read the track timescale, the sample entry type (such as `avc1`), the duration and size of each sample, or the duration of a whole `trun` box from moov and moof: `readMdhd`, `readStsd`, `readTrex`, `readTfhd`, `readTrun`, `resolveTrunSamples`, `readTrunTotals`
 - Read the base media decode time, the segment index, or event messages, from one box or from every box at a path: `seekIsoBox`, `seekIsoBoxes`, `readTfdt`, `readSidx`, `readEmsg`
 - Read a 64-bit field, such as a tfdt time at a 10 MHz timescale, exactly or with an overflow report: `readInt64AsBigInt`, `createInt64OverflowReader`
-- Read pssh and encryption boxes: `readPssh`, `readTenc`, `readSchm`
+- Read the fields of a pssh box, or the scheme and the default key ID of an encrypted track: `readPssh`, `readStsd`, `readEncv`, `readEnca`, `readSchm`, `readTenc`
 - Write or patch boxes, such as inserting emsg or rewriting tfdt, to a byte array or a ReadableStream: `writeIsoBoxes`, `writeIsoBox`, `writeEmsg`, `writeTfdt`, `createIsoBoxReadableStream`
 - Read or write a container box, such as moov or moof, with an optional named function: `readMoov`, `writeMoov`
 - Read or write a box type that the package does not name: `createIsoBoxReadCursor`, `readUint32`, `readChildBoxes`, `beginIsoBox`, `writeUint32`, `writeChildBoxes`
 
-Do not write your own box parser, box walker, or box writer. Open an issue for a box that is missing.
+Do not write your own box parser, box walker, or box writer. Open an issue for a box that is missing. To find the pssh box of a key system, use `@svta/cml-drm`.
 
 ## Installation
 
@@ -397,13 +397,15 @@ description: Update code from version 2 to version 3.0.0
 
 # Migrating to Version 3
 
-Version 3.0.0 changes the result of a built-in reader for a box with an unknown version. It also changes the result of a reader of an audio sample entry for an entry with no ISO layout. The compiler reports each use of the result of a direct call as a box.
+Version 3.0.0 changes the result of a built-in reader for a box with an unknown version. It also changes the result of a reader of an audio sample entry for an entry with no ISO layout. It also changes the result of `readMeta` for a `meta` box with the QuickTime layout. The compiler reports each use of the result of a direct call as a box.
 
 Version 3.0.0 also makes the `subs` and `emsg` box types unions on `version`. Version 3.0.0 also reads and writes version 2 of the `subs` box. The compiler reports each use of the two box types that needs a change.
 
 Version 3.0.0 also reads and writes the `ssrt` box of ISO/IEC 14496-12:2026.
 
 Version 3.0.0 also uses the names of ISO/IEC 14496-12:2026. Version 2 uses the names of the 2015 edition. The compiler reports most of the changed names.
+
+Version 3.0.0 also finds a writer only as an own property of the `writers` map. The compiler does not report this change.
 
 The tables in this guide list each change and its replacement.
 
@@ -472,6 +474,18 @@ Test the result of a direct call before you read a field. In a list of boxes, na
 | A test of `entry.type` in `stsd.boxes`, then a read of `entry.channelCount` | `isIsoBoxType("mp4a", entry)`, which returns `false` for a raw box |
 | A sound description of a QuickTime file with an `entry_version` of 1 or 2 is an entry with wrong child boxes | The entry is a raw box. A custom reader returns its fields and its child boxes. See [Reading a field of the parent box](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#reading-a-field-of-the-parent-box). |
 | An `AudioSampleEntryV1` in an `stsd` box of version 0 is an entry with its child boxes | The entry is a raw box. To read its child boxes, add a custom reader that reads them after the 28 bytes of fields. |
+
+## `meta` boxes with the QuickTime layout
+
+The QuickTime file format defines a `meta` box with no `version` and `flags`. In version 2 of the package, `readMeta` reads `version` and `flags` from every `meta` box. A write of the result for a box with the QuickTime layout drops the child boxes.
+
+In version 3.0.0, `readMeta` returns `undefined` for a `meta` box with the QuickTime layout. [`meta` boxes with the QuickTime layout](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#meta-boxes-with-the-quicktime-layout) in the reading guide has the test for the layout and its limits. The result type of `readMeta` includes `undefined` for an unknown box version. The QuickTime layout adds no other compiler error. `MetaBox` and `writeMeta` do not change.
+
+| Package version 2 | Package version 3.0.0 |
+|---|---|
+| A `meta` box with the QuickTime layout is a box object with wrong `flags` and no child boxes | The box is a raw box, and a write returns the source bytes. A custom reader returns the child boxes. See [`meta` boxes with the QuickTime layout](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#meta-boxes-with-the-quicktime-layout). |
+| A direct call of `readMeta` for that box returns the same box object | The call returns `undefined` |
+| With the `truncated` option `'throw'`, a read of that box throws a `RangeError` | The read throws no error |
 
 ## The `subs` and `emsg` box types
 
@@ -620,6 +634,21 @@ A write of the result of the custom reader needs the custom writer. With no writ
 
 The example reads with no `int64` option. With `readInt64AsBigInt`, call `createDefaultReaderConfig({ int64: readInt64AsBigInt })`. Also declare the `boxes` field of `MecoBox` as `ParsedIsoBox<bigint>[]` and the cursor of the reader as `IsoBoxReadCursor<bigint>`. See [Custom readers and the option](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#custom-readers-and-the-option).
 
+## Inherited writers
+
+Version 3.0.0 finds a writer only as an own property of the `writers` map. Version 2 also finds a writer that the map inherits from a prototype.
+
+| `writers` map | Version 2 | Version 3.0.0 |
+|---|---|---|
+| An object literal, or a spread of another map | Finds the writer | Finds the writer |
+| `Object.create(map)` or a class instance, with the writer on the prototype | Finds the writer | Does not find the writer |
+
+A write of a box with no writer, no `bytes` field, and a type outside `CONTAINERS` throws an `Error`. The message starts with "No writer found for box type".
+
+To use the writers of another map, copy that map with a spread, such as `{ ...map }`. The example in [The `meco` box](#the-meco-box) copies the default writers in that way.
+
+The `readers` map has no change. A read still finds a reader that the `readers` map inherits from a prototype.
+
 <!-- libs/iso-bmff/docs/reading-boxes.md -->
 ---
 title: Reading Boxes
@@ -633,7 +662,7 @@ The `readIsoBoxes` function reads boxes from a buffer and returns an array of bo
 - A **box object** has a `type` field and the fields of the box. A reader returns a box object.
 - A **raw box** is a box with no reader: `{ type, bytes, headerSize }`. `type` is the four-character code of the box. `bytes` is the complete box, with its header. The body of the box is `box.bytes.subarray(box.headerSize)`. A raw `uuid` box also has `userType`, the 16 bytes of the `usertype` field. No other raw box has that field.
 
-The bytes of a raw box share memory with the input. A box is also a raw box if its reader returns `undefined`. See [Unknown box versions](#unknown-box-versions) and [Audio sample entries with no ISO layout](#audio-sample-entries-with-no-iso-layout).
+The bytes of a raw box share memory with the input. A box is also a raw box if its reader returns `undefined`. See [Unknown box versions](#unknown-box-versions), [Audio sample entries with no ISO layout](#audio-sample-entries-with-no-iso-layout), and [`meta` boxes with the QuickTime layout](#meta-boxes-with-the-quicktime-layout).
 
 Every box has its four-character code in `type`. A test such as `box.type === "tfdt"` matches a box object and a raw box, so the test does not narrow the box. Narrow a box with `isIsoBoxType`, which returns `false` for a raw box. A box with no reader is a raw box, so add the reader of a box type before you narrow to that type. The test `"bytes" in box` narrows a box to a raw box.
 
@@ -678,6 +707,82 @@ const boxes = readIsoBoxes(buffer, {
 });
 ```
 
+## Readers of the enclosing boxes
+
+With no reader, `readIsoBoxes` reads the child boxes of a box only for a type in `CONTAINERS`. The `stsd`, `dref`, `meta`, and `prsl` boxes and the sample entries have fields before their child boxes. `CONTAINERS` does not list those types. With no reader, such a box is a raw box, and the function reads none of its child boxes.
+
+To read a box inside one of those boxes, add a reader for each such enclosing box to the `readers` map. An enclosing box with a type in `CONTAINERS`, such as `moov` or `sinf`, needs no reader. The function reports no error for a reader that it never calls.
+
+The `schm` and `tenc` boxes of an encrypted track are inside the `stsd` box and a sample entry, `encv` or `enca`. This example reads both boxes:
+
+```typescript
+import {
+	findIsoBox,
+	isIsoBoxType,
+	readEnca,
+	readEncv,
+	readIsoBoxes,
+	readSchm,
+	readStsd,
+	readTenc,
+} from "@svta/cml-iso-bmff";
+
+const boxes = readIsoBoxes(initSegment, {
+	readers: { stsd: readStsd, encv: readEncv, enca: readEnca, schm: readSchm, tenc: readTenc },
+});
+
+const schm = findIsoBox(boxes, (box) => isIsoBoxType("schm", box));
+const tenc = findIsoBox(boxes, (box) => isIsoBoxType("tenc", box));
+
+console.log(schm?.schemeType, tenc?.defaultKid);
+```
+
+With only `readSchm` and `readTenc` in the map, both results are `null`.
+
+## Reading the tracks of an init segment
+
+A player often needs the track ID, the timescale, the handler type, and the sample entry type of each track. The `tkhd`, `mdhd`, `hdlr`, and `stsd` boxes of a `trak` box hold those values. The defaults of the samples are in the `trex` box, which is in the `mvex` box and not in the `trak` box. So the example finds the `trex` box with the track ID of the `tkhd` box:
+
+```typescript
+import {
+	filterIsoBoxes,
+	findIsoBox,
+	isIsoBoxType,
+	readHdlr,
+	readIsoBoxes,
+	readMdhd,
+	readStsd,
+	readTkhd,
+	readTrex,
+} from "@svta/cml-iso-bmff";
+
+const boxes = readIsoBoxes(initSegment, {
+	readers: { hdlr: readHdlr, mdhd: readMdhd, stsd: readStsd, tkhd: readTkhd, trex: readTrex },
+});
+
+const trexBoxes = filterIsoBoxes(boxes, (box) => isIsoBoxType("trex", box));
+
+const tracks = filterIsoBoxes(boxes, (box) => isIsoBoxType("trak", box)).map((trak) => {
+	const tkhd = findIsoBox(trak.boxes, (box) => isIsoBoxType("tkhd", box));
+	const mdhd = findIsoBox(trak.boxes, (box) => isIsoBoxType("mdhd", box));
+	const hdlr = findIsoBox(trak.boxes, (box) => isIsoBoxType("hdlr", box));
+	const stsd = findIsoBox(trak.boxes, (box) => isIsoBoxType("stsd", box));
+	const trex = trexBoxes.find((box) => box.trackId === tkhd?.trackId);
+
+	return {
+		trackId: tkhd?.trackId,
+		timescale: mdhd?.timescale,
+		handlerType: hdlr?.handlerType,
+		sampleEntryType: stsd?.boxes[0]?.type,
+		defaultSampleDuration: trex?.defaultSampleDuration,
+	};
+});
+
+console.log(tracks);
+```
+
+A value is `undefined` if its box is missing or has an unknown version. The map has no reader of a sample entry, so each entry of the `stsd` box is a raw box. A raw box has `type`, which is the sample entry type, such as `avc1`.
+
 ## Optional fields
 
 A box object from a built-in reader has every key of its type. A field that the flags, the version, or the size of the box excludes is `undefined`. To check for a field, test its value for `undefined`, or test the flags or the version. Do not test the key with `in` or `Object.keys`. The key is always present.
@@ -694,6 +799,8 @@ ISO/IEC 14496-12:2026, clause 4.2.2, requires a reader to skip a full box if the
 | `readPssh`, `readTenc` | Every version. The syntax of these boxes defines a layout for each version. |
 
 A built-in reader of a box that is not a full box has no version to test. That reader returns a box object for every box, with two exceptions. A reader of an audio sample entry returns `undefined` for an entry with no ISO layout. See [Audio sample entries with no ISO layout](#audio-sample-entries-with-no-iso-layout). The reader of the `uuid` key returns `undefined` for a user type with no reader.
+
+`readMeta` has a second cause for a result of `undefined`, a `meta` box with the QuickTime layout. See [`meta` boxes with the QuickTime layout](#meta-boxes-with-the-quicktime-layout).
 
 In a list of boxes, a box with an unknown version is a raw box. `isIsoBoxType` returns `false` for a raw box, so code that narrows with `isIsoBoxType` skips the box. A write of the list returns the source bytes of the box:
 
@@ -823,6 +930,57 @@ The readers follow these rules:
 - An `AudioSampleEntryV1` in an `stsd` box of version 0 is a raw box. [Reading a field of the parent box](#reading-a-field-of-the-parent-box) names the clause that lets a writer create that entry.
 - To read the fields or the child boxes of an entry with no ISO layout, add a custom reader for the entry type. [Reading a field of the parent box](#reading-a-field-of-the-parent-box) has a reader for the sound description of a QuickTime file.
 
+## `meta` boxes with the QuickTime layout
+
+ISO/IEC 14496-12 defines the `meta` box as a full box. The body starts with `version` and `flags`, and the child boxes follow. The QuickTime file format defines a `meta` box with no `version` and `flags`. In that box, the child boxes start at the first byte of the body.
+
+`readMeta` returns `undefined` for a `meta` box with the QuickTime layout. The reader finds that layout in a body with 8 bytes or more, with two conditions:
+
+- The first 4 bytes of the body are not 0. In the ISO layout, those bytes are `version` and `flags`, and ISO/IEC 14496-12 defines the value 0 for both.
+- The next 4 bytes are not the size of a child box that fits in the body. In the QuickTime layout, those bytes are the type of the first child box.
+
+In a list of boxes, a `meta` box with the QuickTime layout is a raw box with every byte of the box. `isIsoBoxType` returns `false` for the raw box. A write of the list returns the source bytes of the box. With the `truncated` option `'throw'`, the read of that box throws no error.
+
+The test has two limits. `readMeta` reads these two boxes as a `meta` box with the ISO layout. The child boxes of that box object are wrong, and a write of that box object drops bytes:
+
+- A box with the QuickTime layout whose first child box has a size field of 0.
+- A box with the QuickTime layout and a body of 500 MB or more. The type of the first child box can then be the size of a box that fits in the body.
+
+A direct call of `readMeta` does not move the cursor for a box with the QuickTime layout. For an unknown version, the reader moves the cursor by 1 byte.
+
+To read the child boxes of a `meta` box with the QuickTime layout, add a custom reader for the `meta` key:
+
+```typescript
+import {
+	readChildBoxes,
+	readIsoBoxes,
+	readMeta,
+	type IsoBoxReadCursor,
+	type IsoInt64,
+	type MetaBox,
+} from "@svta/cml-iso-bmff";
+
+function readMetaOfBothLayouts<V extends IsoInt64>(
+	cursor: IsoBoxReadCursor<V>,
+): MetaBox<V> | undefined {
+	const { pos } = cursor;
+	const box = readMeta(cursor);
+
+	// For the QuickTime layout, readMeta returns undefined and does not move the cursor.
+	if (box || cursor.pos !== pos) {
+		return box;
+	}
+
+	return { type: "meta", version: 0, flags: 0, boxes: readChildBoxes(cursor) };
+}
+
+const boxes = readIsoBoxes(buffer, { readers: { meta: readMetaOfBothLayouts } });
+```
+
+`writeMeta` writes the ISO layout, with `version` and `flags`. So the written box is 4 bytes longer than a source box with the QuickTime layout.
+
+A path of `seekIsoBox` or `seekIsoBoxes` through a `meta` box with the QuickTime layout needs no change of the cursor. So `seekIsoBox(buffer, ["moov", "meta", "keys"])` finds the `keys` box. For the ISO layout, see [Reading one box](#reading-one-box).
+
 ## Reading one box
 
 `seekIsoBox` finds a box by its path and returns a read cursor for that box. The function reads no other box. Pass the cursor to the reader of the box:
@@ -853,6 +1011,8 @@ if (stsd) {
 	console.log(avc1 && avc1.end - avc1.start);
 }
 ```
+
+A `meta` box with the QuickTime layout has no fields before its child boxes. See [`meta` boxes with the QuickTime layout](#meta-boxes-with-the-quicktime-layout).
 
 ## Reading every box at a path
 
@@ -890,6 +1050,28 @@ The result is an empty array if the data has no box at the path. `seekIsoBoxes` 
 The search of a list of boxes stops before a truncated box. If that list is the body of a box, the search continues after that box. By default, a truncated box gives a shorter array and no error. If your code reads partial data, a missing cursor means that the box can be in the next bytes. To detect a truncated box, pass `truncated: 'throw'`. See [Throwing for an incomplete box](#throwing-for-an-incomplete-box).
 
 `seekIsoBoxes` creates no object for a box that is not at the path. To read boxes of more than one type from one list, use `iterateChildBoxes`.
+
+## Reading `pssh` boxes
+
+`readPssh` returns the fields of one `pssh` box: the system ID, the key IDs, and the data. EME needs the complete `pssh` box of a key system. To find that box in a list of `pssh` boxes, use `parsePsshList` and `getPsshForKeySystem` of `@svta/cml-drm`.
+
+Those functions read a list of boxes and do not search inside a `moov` or `moof` box. `seekIsoBoxes` finds each `pssh` box inside such a box. The cursor of a box gives the position of the complete box:
+
+```typescript
+import { readPssh, seekIsoBoxes } from "@svta/cml-iso-bmff";
+
+for (const cursor of seekIsoBoxes(initSegment, ["moov", "pssh"])) {
+	const { view, start, end } = cursor;
+	const box = new Uint8Array(view.buffer, view.byteOffset + start, end - start);
+	const pssh = readPssh(cursor);
+
+	console.log(pssh.systemId, pssh.kid.length, box.length);
+}
+```
+
+`box` is the complete `pssh` box with its header, and it shares memory with the input. `parsePsshList` accepts `box`. `getPsshForKeySystem` takes an `ArrayBuffer`, so pass a copy of the box, `box.slice().buffer`. `box.buffer` is the whole input, and the function then returns `null`.
+
+For the `pssh` boxes of a media segment, use the path `["moof", "pssh"]`.
 
 ## Stepping over boxes
 
@@ -1660,7 +1842,7 @@ In the examples, `buffer` holds the bytes of a segment.
 
 ## Traversing boxes
 
-The `traverseIsoBoxes` function traverses box iterators and returns a generator of boxes. It takes an iterable of boxes and one optional configuration with two options. `depthFirst` selects a depth-first or a breadth-first traversal, and the default is `true`. `maxDepth` is the maximum depth, and the default is `Infinity`. A maximum depth of 0 traverses only the root boxes.
+The `traverseIsoBoxes` function traverses box iterators and returns a generator of boxes. It takes an iterable of boxes and one optional configuration with two options. `depthFirst` selects a depth-first or a breadth-first traversal, and the default is `true`. `maxDepth` is the maximum depth, and the default is `Infinity`. A maximum depth of 0 traverses only the root boxes. A negative value or `NaN` visits no box.
 
 The read in these examples has no reader, so each box outside `CONTAINERS` is a raw box. Every box has its four-character code in `type`.
 
@@ -1871,6 +2053,28 @@ const bytes = writeIsoBoxes(boxes, {
 
 sourceBuffer.appendBuffer(bytes);
 ```
+
+## Writing a `pssh` box
+
+`writePssh` writes the `pssh` box of one key system. `systemId` and each item of `kid` have 16 bytes. The writer writes `kid` only for a box of version 1 or above. For a box of version 0, pass an empty array:
+
+```typescript
+import { writeIsoBox, writePssh } from "@svta/cml-iso-bmff";
+import { uuidToArrayBuffer } from "@svta/cml-utils";
+
+// The system ID of the W3C Clear Key system.
+const systemId = new Uint8Array(uuidToArrayBuffer("1077efec-c0b2-4d02-ace3-3c1e52e2fb4b"));
+const keyId = new Uint8Array(16).fill(1);
+
+const pssh = writeIsoBox(
+	{ type: "pssh", version: 1, flags: 0, systemId, kid: [keyId], data: new Uint8Array(0) },
+	{ writers: { pssh: writePssh } },
+);
+
+console.log(pssh.length); // 52
+```
+
+To find the `pssh` box of a key system in init data, use `@svta/cml-drm`.
 
 ## Streaming boxes
 
