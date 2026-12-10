@@ -25,6 +25,10 @@ and this project adheres to
 - `readIsoBoxes`, `readChildBoxes`, and `readStsd` now return a raw box for an audio sample entry with a layout that ISO/IEC 14496-12 does not define. For a sound description of a QuickTime file, earlier releases return an entry with wrong child boxes, and a write drops bytes. Narrow each entry with `isIsoBoxType`, or add the custom reader of the guide [Reading boxes](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#reading-a-field-of-the-parent-box) ([#809](https://github.com/streaming-video-technology-alliance/common-media-library/pull/809)).
 - `readIsoBoxes` now returns a raw box for an `AudioSampleEntryV1` in an `stsd` box of version 0, where earlier releases return its child boxes. ISO/IEC 14496-12, clause 12.2.3.2, requires an `stsd` box of version 1 for that entry. To read its child boxes, add a custom reader for the entry type ([#809](https://github.com/streaming-video-technology-alliance/common-media-library/pull/809)).
 
+### Fixed
+
+- The TSDoc of `AudioSampleEntryType` and `VisualSampleEntryType` now states that the default configuration has a reader and a writer for each type. The earlier text stated that some types have no reader and no writer ([#809](https://github.com/streaming-video-technology-alliance/common-media-library/pull/809)).
+
 ## [2.2.0] - 2026-12-09
 
 ### Added
