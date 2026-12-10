@@ -12,6 +12,8 @@ and this project adheres to
 
 ### Added
 
+- `fetchRequester` sends an `HttpRequest` with `fetch` and resolves with an `HttpResponse`. The response has the response text as `data` and every response header in `headers`
+- `HttpRequester`, the type of a function that sends an `HttpRequest` and resolves with an `HttpResponse`
 - `decodeUtf8` accepts `DecodeUtf8Options` with `ignoreBom` and `fatal`. The options work like `ignoreBOM` and `fatal` of `TextDecoder`.
 
 ### Changed
