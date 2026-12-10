@@ -235,8 +235,9 @@ At compile time:
 - **A box object in a variable.** A `subs` or `emsg` box object in a variable with no type is an error at the write call. Add the type, or use `satisfies`.
 - **A custom reader.** A custom reader for `subs` or `emsg` that returns the result of `readUint8` as `version` is an error. Test the value with `!==`, or use a cast. A test with `>` does not narrow a `number`.
 - **Type parameters.** `FullBox` and `SubSampleInformationEntry` each get a type parameter with a default. A use with no argument does not change.
+- **A declaration of `ssrt`.** `IsoBoxMap` now has the key `ssrt`. For a program that declares `ssrt` in `IsoCustomBoxMap`, the compiler reports the reader under that key and a box object of that type. Delete the declaration.
 
-At run time, `readSubs` and `writeSubs` change for version 2 only. [Readers](#readers) and [Writers](#writers) have the rules. In 2.1.0, both functions use the layout of version 0 for version 2.
+At run time, `readSubs` and `writeSubs` change for version 2 only. [Readers](#readers) and [Writers](#writers) have the rules. In 2.1.0, both functions use the layout of version 0 for version 2. With the default readers, an `ssrt` box is now a box object, where version 2 of the package returns a raw box. See [The `ssrt` box](#the-ssrt-box).
 
 For a box object with a version above 2, `writeSubs` writes the layout of version 0, as in 2.1.0. The type of `version` rejects that box object at compile time.
 
@@ -372,7 +373,7 @@ The box list of the MPEG suite (`boxes.json`) has versions 0 and 1 of the `subs`
 
 ## Unresolved questions
 
-The maintainer decided each question on 2026-12-07 and 2026-12-08. On 2026-12-09, the maintainer changed the decisions of questions 1 and 5.
+The maintainer decided each question on 2026-12-07 and 2026-12-08. On 2026-12-09, the maintainer changed the decisions of questions 1 and 5. With pull request 816, the maintainer changed the decision of question 1 a second time.
 
 1. **Release.** Should 3.0.0 have the readers and the writers for version 2? **Decision:** no. Version 3.0.0 changes the types only. A minor release adds the functions. **Changed on 2026-12-09:** yes for `readSubs` and `writeSubs`. Version 3.0.0 has the version 2 layout in both functions. A minor release adds the `ssrt` functions. **Changed again with [#816](https://github.com/streaming-video-technology-alliance/common-media-library/pull/816):** version 3.0.0 also has the `ssrt` functions.
 2. **Absent fields.** Should an absent priority and absent codec parameters be `undefined`? The alternative is the value 0. **Decision:** `undefined`.
@@ -390,6 +391,6 @@ Accepted on 2026-12-09. The maintainer decided the five [unresolved questions](#
 
 The union shows at compile time which fields a `subs` box or an `emsg` box has for its version. The first decision was that version 3.0.0 changes the types only. In that decision, a later minor release adds the version 2 layout of the `subs` box and the functions for the `ssrt` box.
 
-Amended on 2026-12-09, with the implementation in [#810](https://github.com/streaming-video-technology-alliance/common-media-library/pull/810). The maintainer changed the decisions of questions 1 and 5 on that date. Version 3.0.0 now has the version 2 layout in `readSubs` and `writeSubs`, and `writeSubs` has no error for version 2. The functions for the `ssrt` box stay in the minor release. [Cost](#cost) now has the measured size of the implementation. The types and the decisions of questions 2, 3, and 4 have no change.
+Amended on 2026-12-09, with the implementation in [#810](https://github.com/streaming-video-technology-alliance/common-media-library/pull/810). The maintainer changed the decisions of questions 1 and 5 on that date. Version 3.0.0 now has the version 2 layout in `readSubs` and `writeSubs`, and `writeSubs` has no error for version 2. At that date, the functions for the `ssrt` box stayed in a later minor release. [Cost](#cost) now has the measured size of the implementation. The types and the decisions of questions 2, 3, and 4 have no change.
 
 Amended on 2026-12-10, with the implementation in [#816](https://github.com/streaming-video-technology-alliance/common-media-library/pull/816). The maintainer moved `readSsrt`, `writeSsrt`, and `SubSampleReferenceTableBox` into 3.0.0. So this RFC has no item for a later minor release. [The `ssrt` box](#the-ssrt-box) now has the measured size of that implementation.
