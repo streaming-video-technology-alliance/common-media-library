@@ -10,7 +10,7 @@ The `readIsoBoxes` function reads boxes from a buffer and returns an array of bo
 - A **box object** has a `type` field and the fields of the box. A reader returns a box object.
 - A **raw box** is a box with no reader: `{ type, bytes, headerSize }`. `type` is the four-character code of the box. `bytes` is the complete box, with its header. The body of the box is `box.bytes.subarray(box.headerSize)`. A raw `uuid` box also has `userType`, the 16 bytes of the `usertype` field. No other raw box has that field.
 
-The bytes of a raw box share memory with the input.
+The bytes of a raw box share memory with the input. A box is also a raw box if its reader returns `undefined`. See [Unknown box versions](#unknown-box-versions).
 
 Every box has its four-character code in `type`. A test such as `box.type === "tfdt"` matches a box object and a raw box, so the test does not narrow the box. Narrow a box with `isIsoBoxType`, which returns `false` for a raw box. A box with no reader is a raw box, so add the reader of a box type before you narrow to that type. The test `"bytes" in box` narrows a box to a raw box.
 
@@ -59,6 +59,45 @@ const boxes = readIsoBoxes(buffer, {
 
 A box object from a built-in reader has every key of its type. A field that the flags, the version, or the size of the box excludes is `undefined`. To check for a field, test its value for `undefined`, or test the flags or the version. Do not test the key with `in` or `Object.keys`. The key is always present.
 
+## Unknown box versions
+
+ISO/IEC 14496-12:2026, clause 4.2.2, requires a reader to skip a full box if the reader does not know the version of the box. A built-in reader therefore returns `undefined` for an unknown version. The reader then reads only the version byte, and throws no error. An **unknown version** is a version outside the known versions of the reader. The table shows the versions that each reader knows:
+
+| Readers | Known versions |
+|---|---|
+| `readCtts`, `readElst`, `readEmsg`, `readMdhd`, `readMehd`, `readMvhd`, `readPrft`, `readSidx`, `readStsd`, `readSubs`, `readTfdt`, `readTfra`, `readTkhd`, `readTrun` | 0 and 1 |
+| `readArdi`, `readCo64`, `readDref`, `readElng`, `readHdlr`, `readKind`, `readLabl`, `readMeta`, `readMfhd`, `readMfro`, `readPrsl`, `readSchm`, `readSdtp`, `readSmhd`, `readSsix`, `readStco`, `readSthd`, `readStsc`, `readStss`, `readStsz`, `readStts`, `readStz2`, `readTfhd`, `readTrex`, `readUrl`, `readUrn`, `readVmhd` | 0 |
+| `readPssh`, `readTenc` | Every version. The syntax of these boxes defines a layout for each version. |
+
+A built-in reader of a box that is not a full box has no version to test. That reader returns a box object for every box. The reader of the `uuid` key returns `undefined` for a user type with no reader.
+
+In a list of boxes, a box with an unknown version is a raw box. `isIsoBoxType` returns `false` for a raw box, so code that narrows with `isIsoBoxType` skips the box. A write of the list returns the source bytes of the box:
+
+```typescript
+import { isIsoBoxType, readIsoBoxes, readTfdt } from "@svta/cml-iso-bmff";
+
+for (const box of readIsoBoxes(buffer, { readers: { tfdt: readTfdt } })) {
+	if (isIsoBoxType("tfdt", box)) {
+		// The version is 0 or 1.
+		console.log(box.baseMediaDecodeTime);
+	}
+}
+```
+
+The result type of a direct call of a reader in the first two rows of the table includes `undefined`. Test the result before you read a field:
+
+```typescript
+import { readTfdt, seekIsoBox } from "@svta/cml-iso-bmff";
+
+const cursor = seekIsoBox(buffer, ["moof", "traf", "tfdt"]);
+const tfdt = cursor ? readTfdt(cursor) : undefined;
+
+if (tfdt) {
+	// The version is 0 or 1.
+	console.log(tfdt.baseMediaDecodeTime);
+}
+```
+
 ## Reading one box
 
 `seekIsoBox` finds a box by its path and returns a read cursor for that box. The function reads no other box. Pass the cursor to the reader of the box:
@@ -67,8 +106,10 @@ A box object from a built-in reader has every key of its type. A field that the 
 import { readTfdt, seekIsoBox } from "@svta/cml-iso-bmff";
 
 const cursor = seekIsoBox(buffer, ["moof", "traf", "tfdt"]);
-const time = cursor ? readTfdt(cursor).baseMediaDecodeTime : null;
+const time = cursor ? readTfdt(cursor)?.baseMediaDecodeTime : null;
 ```
+
+The reader returns `undefined` for an unknown box version, so the example reads the field with `?.`.
 
 The function returns `null` for a missing box. By default, the function also returns `null` for a truncated box. If your code reads partial data, a `null` result means that the box can be in the next bytes. The third argument takes the `int64` option and the `truncated` option, as `readIsoBoxes` does. See [Throwing for an incomplete box](#throwing-for-an-incomplete-box).
 
@@ -96,9 +137,11 @@ if (stsd) {
 import { readTfdt, seekIsoBoxes } from "@svta/cml-iso-bmff";
 
 const times = seekIsoBoxes(buffer, ["moof", "traf", "tfdt"]).map(
-	(cursor) => readTfdt(cursor).baseMediaDecodeTime,
+	(cursor) => readTfdt(cursor)?.baseMediaDecodeTime,
 );
 ```
+
+An element of `times` is `undefined` for a `tfdt` box with an unknown version.
 
 The function searches every box of each type in the path. So the path `["moov", "trak"]` returns a cursor for each track. The first cursor of the array is the box that `seekIsoBox` returns. Pass one of the cursors to `seekIsoBox` or to `seekIsoBoxes` to search inside that track:
 
@@ -110,10 +153,12 @@ for (const trak of seekIsoBoxes(initSegment, ["moov", "trak"])) {
 	const mdhd = seekIsoBox(trak, ["mdia", "mdhd"]);
 
 	if (tkhd && mdhd) {
-		console.log(readTkhd(tkhd).trackId, readMdhd(mdhd).timescale);
+		console.log(readTkhd(tkhd)?.trackId, readMdhd(mdhd)?.timescale);
 	}
 }
 ```
+
+The example logs `undefined` for a `tkhd` box or an `mdhd` box with an unknown version.
 
 The result is an empty array if the data has no box at the path. `seekIsoBoxes` also accepts a read cursor in place of the data. The search then starts at the position of that cursor, and the function does not move that cursor. The third argument takes the `int64` option. For a box with fields before its child boxes, move the position of a cursor past the fields first, as for `seekIsoBox`.
 
@@ -183,23 +228,25 @@ if (moof) {
 
 		for (const [childType, child] of iterateChildBoxes(traf)) {
 			if (childType === "tfhd") {
-				console.log(readTfhd(child).trackId);
+				console.log(readTfhd(child)?.trackId);
 			} else if (childType === "trun") {
 				// The position of the trun box, and its number of samples.
 				const trun = readTrun(child);
 
-				console.log(child.start, child.end, trun.samples ? trun.samples.length : trun.sampleCount);
+				console.log(child.start, child.end, trun?.samples ? trun.samples.length : trun?.sampleCount);
 			}
 		}
 	}
 }
 ```
 
+The example logs `undefined` for the fields of a `tfhd` box or a `trun` box with an unknown version.
+
 By default, the iteration stops before a truncated box. The cursors have the readers map, the `int64` option, and the `truncated` option of the input. So `readChildBoxes(child)` reads the child boxes of a container with the same configuration. The function creates a cursor for each box. In a loop that reads no content, `nextIsoBox` steps over the boxes and creates no cursor.
 
 ## Extending a built-in reader
 
-A custom reader can call a built-in reader and add fields to the result. In the result of `readIsoBoxes`, the box has the built-in type. The loop narrows the box with `isIsoBoxType`, then casts the box to the result type of the reader.
+A custom reader can call a built-in reader and add fields to the result. If the built-in reader returns `undefined`, the custom reader returns `undefined` too. In the result of `readIsoBoxes`, the box has the built-in type. The loop narrows the box with `isIsoBoxType`, then casts the box to the result type of the reader.
 
 HLS and DASH streams contain ID3 timed metadata in `emsg` boxes with the scheme `https://aomedia.org/emsg/ID3`. The built-in reader returns `messageData` as bytes. This reader decodes the frames once, when the box is read:
 
@@ -214,6 +261,11 @@ import {
 
 const readEmsgWithId3 = (cursor: IsoBoxReadCursor) => {
 	const emsg = readEmsg(cursor);
+
+	if (!emsg) {
+		return undefined;
+	}
+
 	const frames: Id3Frame[] =
 		emsg.schemeIdUri === ID3_SCHEME_ID_URI
 			? getId3Frames(emsg.messageData)
@@ -231,7 +283,7 @@ const boxes = readIsoBoxes(segment, {
 	},
 });
 
-type EmsgWithId3 = ReturnType<typeof readEmsgWithId3>;
+type EmsgWithId3 = NonNullable<ReturnType<typeof readEmsgWithId3>>;
 
 for (const box of boxes) {
 	if (isIsoBoxType("emsg", box)) {
@@ -292,6 +344,7 @@ The cursor follows these rules:
 - A read past `cursor.end` throws a `RangeError`, so a reader cannot read the bytes of the next box. A reader can stop before the end of its box.
 - A length is an integer of 0 or more. Another length throws a `RangeError`.
 - The bytes that remain are `cursor.end - cursor.pos`. To skip bytes, add to `cursor.pos`.
+- A reader can return `undefined` for a box that it does not read. `readIsoBoxes` then returns a raw box for that box.
 - A reader of a box with child boxes reads them with `readChildBoxes(cursor)`. The readers of the configuration then apply to the child boxes.
 - `readIsoBoxes` uses one cursor for every box. A reader must not keep the cursor after it returns. A reader that needs bytes later keeps the result of `readBytes`.
 - The declaration of `IsoCustomBoxMap` applies to every file of the program. Two declarations of one box type need the same type.
@@ -419,8 +472,13 @@ declare module "@svta/cml-iso-bmff" {
 	}
 }
 
-const readTfxd = (cursor: IsoBoxReadCursor, userType: typeof TFXD): TfxdBox => {
+const readTfxd = (cursor: IsoBoxReadCursor, userType: typeof TFXD): TfxdBox | undefined => {
 	const version = readUint8(cursor);
+
+	if (version > 1) {
+		return undefined;
+	}
+
 	const flags = readUint24(cursor);
 	const size = version === 1 ? 8 : 4;
 
@@ -449,6 +507,7 @@ for (const box of boxes) {
 The reader follows these rules:
 
 - For a user type with no reader, the reader returns `undefined`. `readIsoBoxes` then returns a raw box with the `userType` field.
+- The reader of a user type can also return `undefined`, as `readTfxd` does for a version above 1. `readIsoBoxes` then returns the same raw box.
 - `createUuidReader` throws a `RangeError` for a key that is not a UUID in lowercase hexadecimal digits with hyphens.
 - The declaration of `IsoCustomUuidBoxMap` applies to every file of the program. Two declarations of one user type need the same type.
 - A package that reads its own `uuid` boxes can export its map of user types. A caller then joins the maps of several packages in one call, as in `createUuidReader({ ...readersA, ...readersB })`. Do not call `createUuidReader` once for each package. The readers map has one `uuid` key, so one reader replaces the other.
@@ -583,12 +642,14 @@ A player often needs the number of samples and the duration of a track fragment,
 import { readTfhd, readTrex, readTrunTotals, seekIsoBox, seekIsoBoxes } from "@svta/cml-iso-bmff";
 
 const trex = seekIsoBox(initSegment, ["moov", "mvex", "trex"]);
-const trexDuration = trex ? readTrex(trex).defaultSampleDuration : 0;
+const trackDefaults = trex ? readTrex(trex) : undefined;
 const traf = seekIsoBox(buffer, ["moof", "traf"]);
+const tfhd = traf ? seekIsoBox(traf, ["tfhd"]) : null;
+const fragmentDefaults = tfhd ? readTfhd(tfhd) : undefined;
 
-if (traf) {
-	const tfhd = seekIsoBox(traf, ["tfhd"]);
-	const defaultDuration = (tfhd ? readTfhd(tfhd).defaultSampleDuration : undefined) ?? trexDuration;
+if (traf && fragmentDefaults && trackDefaults) {
+	const defaultDuration =
+		fragmentDefaults.defaultSampleDuration ?? trackDefaults.defaultSampleDuration;
 	let duration = 0;
 
 	for (const cursor of seekIsoBoxes(traf, ["trun"])) {
@@ -602,7 +663,7 @@ if (traf) {
 }
 ```
 
-The total uses only the values of the sample records. `totalSampleDuration` is `undefined` for a box with no flag 0x000100. In that case, your code applies the default of the `tfhd` box. If the `tfhd` box has no default, your code applies the default of the `trex` box. The `trex` box is the one with the `trackId` of the `tfhd` box. The result is not a box object, so the function is not a reader of the `readers` map. To read a field of one sample, use `readTrun` and `resolveTrunSamples`.
+The total uses only the values of the sample records. `totalSampleDuration` is `undefined` for a box with no flag 0x000100. In that case, your code applies the default of the `tfhd` box. If the `tfhd` box has no default, your code applies the default of the `trex` box. The `trex` box is the one with the `trackId` of the `tfhd` box. `readTfhd` and `readTrex` return `undefined` for an unknown box version. The example then calculates no duration, because that box gives no default. The result is not a box object, so the function is not a reader of the `readers` map. To read a field of one sample, use `readTrun` and `resolveTrunSamples`.
 
 ## Reading 64-bit fields
 
@@ -733,6 +794,11 @@ import {
 
 const readTfdtWide = <V extends IsoInt64>(cursor: IsoBoxReadCursor<V>) => {
 	const version = readUint8(cursor);
+
+	if (version > 1) {
+		return undefined;
+	}
+
 	const flags = readUint24(cursor);
 	const baseMediaDecodeTime = readWideUint(cursor, version === 1 ? 8 : 4);
 	return {
@@ -757,7 +823,7 @@ const readers = { tfdt: readTfdtWide };
 const stored = readIsoBoxes(buffer, { int64: readInt64AsBigInt, readers });
 ```
 
-The result type follows the `int64` option, not the readers map. With `isIsoBoxType("tfdt", box)`, the box has the built-in type with `bigint` fields. To read the `source` field, cast the box to `ReturnType<typeof readTfdtWide<bigint>>`.
+The result type follows the `int64` option, not the readers map. With `isIsoBoxType("tfdt", box)`, the box has the built-in type with `bigint` fields. To read the `source` field, cast the box to `NonNullable<ReturnType<typeof readTfdtWide<bigint>>>`.
 
 TypeScript reads the type of the `int64` function to select the type of the fields. Pass a named function, such as `readInt64AsBigInt`. For a function that you write inside the configuration object, give the `cursor` parameter the type `IsoBoxReadCursor<IsoInt64>`. Without that type, a function after a `readers` map with a generic reader can fail to compile.
 
@@ -814,6 +880,11 @@ import {
 
 const readTfdtExact = (cursor: IsoBoxReadCursor) => {
 	const version = readUint8(cursor);
+
+	if (version > 1) {
+		return undefined;
+	}
+
 	const flags = readUint24(cursor);
 	const exactTime =
 		version === 1 ? readUint64(cursor) : BigInt(readUint32(cursor));
@@ -832,7 +903,7 @@ const boxes = readIsoBoxes(buffer, {
 	},
 });
 
-type TfdtExact = ReturnType<typeof readTfdtExact>;
+type TfdtExact = NonNullable<ReturnType<typeof readTfdtExact>>;
 
 for (const box of boxes) {
 	if (isIsoBoxType("tfdt", box)) {

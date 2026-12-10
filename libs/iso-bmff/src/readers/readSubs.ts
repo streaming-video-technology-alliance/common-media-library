@@ -13,12 +13,17 @@ import type { SubSampleInformationSubsample } from '../boxes/SubSampleInformatio
  *
  * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `SubSampleInformationBox`
+ * @returns A parsed `SubSampleInformationBox`, or `undefined` for a box version above 1
  *
  * @public
  */
-export function readSubs(cursor: IsoBoxReadCursor<IsoInt64>): SubSampleInformationBox {
+export function readSubs(cursor: IsoBoxReadCursor<IsoInt64>): SubSampleInformationBox | undefined {
 	const version = readUint8(cursor)
+
+	if (version > 1) {
+		return
+	}
+
 	const flags = readUint24(cursor)
 	const readSubsampleSize = version === 1 ? readUint32 : readUint16
 	const entryCount = readUint32(cursor)

@@ -1,6 +1,7 @@
 import { ensureEncryptedInit } from '@svta/cml-drm'
+import { seekIsoBox } from '@svta/cml-iso-bmff'
 import { hexToArrayBuffer } from '@svta/cml-utils'
-import { equal, throws } from 'assert'
+import { equal, ok, throws } from 'assert'
 import { describe, it } from 'vite-plus/test'
 
 const original = new Uint8Array(
@@ -127,6 +128,17 @@ describe('ensureEncryptedInit', () => {
 				}),
 			/^RangeError: .* received 256$/,
 		)
+	})
+
+	it('should return the input for an stsd box of version 2', () => {
+		const source = original.slice()
+		const stsd = seekIsoBox(source, ['moov', 'trak', 'mdia', 'minf', 'stbl', 'stsd'])
+
+		ok(stsd)
+		// The version is the first byte after the box header.
+		source[stsd.pos] = 2
+
+		equal(ensureEncryptedInit(source), source)
 	})
 
 	it('should add an encv entry for a video sample entry', () => {

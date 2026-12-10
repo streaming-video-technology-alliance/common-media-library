@@ -12,20 +12,23 @@ import { readTerminatedUtf8 } from '../cursor/readTerminatedUtf8.ts'
  *
  * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `SchemeTypeBox`
+ * @returns A parsed `SchemeTypeBox`, or `undefined` for a box version other than 0
  *
  * @example
  * {@includeCode ../../test/readers/readSchm.test.ts#example}
  *
  * @public
  */
-export function readSchm(cursor: IsoBoxReadCursor<IsoInt64>): SchemeTypeBox {
-	const version = readUint8(cursor)
+export function readSchm(cursor: IsoBoxReadCursor<IsoInt64>): SchemeTypeBox | undefined {
+	if (readUint8(cursor)) {
+		return
+	}
+
 	const flags = readUint24(cursor)
 
 	return {
 		type: 'schm',
-		version,
+		version: 0,
 		flags,
 		schemeType: readFourCc(cursor),
 		schemeVersion: readUint32(cursor),

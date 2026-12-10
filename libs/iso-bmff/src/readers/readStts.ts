@@ -11,12 +11,15 @@ import type { TimeToSampleEntry } from '../boxes/TimeToSampleEntry.ts'
  *
  * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `TimeToSampleBox`
+ * @returns A parsed `TimeToSampleBox`, or `undefined` for a box version other than 0
  *
  * @public
  */
-export function readStts(cursor: IsoBoxReadCursor<IsoInt64>): TimeToSampleBox {
-	const version = readUint8(cursor)
+export function readStts(cursor: IsoBoxReadCursor<IsoInt64>): TimeToSampleBox | undefined {
+	if (readUint8(cursor)) {
+		return
+	}
+
 	const flags = readUint24(cursor)
 	const entryCount = readUint32(cursor)
 	const entries: TimeToSampleEntry[] = []
@@ -30,7 +33,7 @@ export function readStts(cursor: IsoBoxReadCursor<IsoInt64>): TimeToSampleBox {
 
 	return {
 		type: 'stts',
-		version,
+		version: 0,
 		flags,
 		entries,
 	}

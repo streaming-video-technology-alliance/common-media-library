@@ -13,14 +13,18 @@ import { readWideUint } from '../cursor/readWideUint.ts'
  *
  * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `TrackFragmentBaseMediaDecodeTimeBox`
+ * @returns A parsed `TrackFragmentBaseMediaDecodeTimeBox`, or `undefined` for a box version above 1
  *
  * @public
  */
 export function readTfdt<V extends IsoInt64>(
 	cursor: IsoBoxReadCursor<V>,
-): TrackFragmentBaseMediaDecodeTimeBox<V> {
+): TrackFragmentBaseMediaDecodeTimeBox<V> | undefined {
 	const version = readUint8(cursor)
+
+	if (version > 1) {
+		return
+	}
 
 	return {
 		type: 'tfdt',

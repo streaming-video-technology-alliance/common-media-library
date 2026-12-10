@@ -68,3 +68,4 @@ Some exports need a runtime API:
 - [Writing boxes](docs/writing-boxes.md) - Write boxes to a byte array or a stream
 - [Utilities](docs/utilities.md) - Traverse boxes and type guards
 - [Migrating to version 2](docs/migrating-to-v2.md) - Update code from version 1 to version 2.0.0
+- [Migrating to version 3](docs/migrating-to-v3.md) - Update code from version 2 to version 3.0.0

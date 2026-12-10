@@ -14,19 +14,22 @@ import { readWideUint } from '../cursor/readWideUint.ts'
  *
  * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `TrackFragmentHeaderBox`
+ * @returns A parsed `TrackFragmentHeaderBox`, or `undefined` for a box version other than 0
  *
  * @public
  */
 export function readTfhd<V extends IsoInt64>(
 	cursor: IsoBoxReadCursor<V>,
-): TrackFragmentHeaderBox<V> {
-	const version = readUint8(cursor)
+): TrackFragmentHeaderBox<V> | undefined {
+	if (readUint8(cursor)) {
+		return
+	}
+
 	const flags = readUint24(cursor)
 
 	return {
 		type: 'tfhd',
-		version,
+		version: 0,
 		flags,
 		trackId: readUint32(cursor),
 		baseDataOffset: flags & 0x01 ? readWideUint(cursor, 8) : undefined,

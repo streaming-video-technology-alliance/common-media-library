@@ -12,12 +12,17 @@ import { readChildBoxes } from '../readChildBoxes.ts'
  *
  * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `PreselectionGroupBox`
+ * @returns A parsed `PreselectionGroupBox`, or `undefined` for a box version other than 0
  *
  * @public
  */
-export function readPrsl<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): PreselectionGroupBox<V> {
-	const version = readUint8(cursor)
+export function readPrsl<V extends IsoInt64>(
+	cursor: IsoBoxReadCursor<V>,
+): PreselectionGroupBox<V> | undefined {
+	if (readUint8(cursor)) {
+		return
+	}
+
 	const flags = readUint24(cursor)
 	const groupId = readUint32(cursor)
 	const numEntitiesInGroup = readUint32(cursor)
@@ -33,7 +38,7 @@ export function readPrsl<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): Prese
 
 	return {
 		type: 'prsl',
-		version,
+		version: 0,
 		flags,
 		groupId,
 		entityId,

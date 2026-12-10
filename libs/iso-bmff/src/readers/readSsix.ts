@@ -12,12 +12,15 @@ import type { SubsegmentIndexSubsegment } from '../boxes/SubsegmentIndexSubsegme
  *
  * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `SubsegmentIndexBox`
+ * @returns A parsed `SubsegmentIndexBox`, or `undefined` for a box version other than 0
  *
  * @public
  */
-export function readSsix(cursor: IsoBoxReadCursor<IsoInt64>): SubsegmentIndexBox {
-	const version = readUint8(cursor)
+export function readSsix(cursor: IsoBoxReadCursor<IsoInt64>): SubsegmentIndexBox | undefined {
+	if (readUint8(cursor)) {
+		return
+	}
+
 	const flags = readUint24(cursor)
 	const subsegmentCount = readUint32(cursor)
 	const subsegments: SubsegmentIndexSubsegment[] = []
@@ -38,7 +41,7 @@ export function readSsix(cursor: IsoBoxReadCursor<IsoInt64>): SubsegmentIndexBox
 
 	return {
 		type: 'ssix',
-		version,
+		version: 0,
 		flags,
 		subsegments,
 	}
