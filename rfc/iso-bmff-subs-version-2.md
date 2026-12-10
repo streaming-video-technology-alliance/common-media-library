@@ -20,7 +20,7 @@ Version 3.0.0 applies the rule to two box types:
 - **`SubSampleInformationBox` (`subs`).** The 2026 edition of ISO/IEC 14496-12 adds version 2, which has other fields than versions 0 and 1.
 - **`EventMessageBox` (`emsg`).** Version 0 has `presentationTimeDelta`, and version 1 has `presentationTime`.
 
-Version 3.0.0 also has the version 2 layout of the `subs` box. `readSubs` reads versions 0, 1, and 2, and `writeSubs` writes them. A later minor release adds the functions for the new `ssrt` box. An amendment of 2026-12-09 moved the layout into 3.0.0. See [Final Decision](#final-decision).
+Version 3.0.0 also has the version 2 layout of the `subs` box. `readSubs` reads versions 0, 1, and 2, and `writeSubs` writes them. Version 3.0.0 also has `readSsrt` and `writeSsrt` for the new `ssrt` box. Two amendments moved the layout and the `ssrt` functions into 3.0.0. See [Final Decision](#final-decision).
 
 ```ts
 import { createDefaultReaderConfig, findIsoBox, isIsoBoxType, readIsoBoxes } from '@svta/cml-iso-bmff'
@@ -267,14 +267,26 @@ The bytes are the version 2 layout of `readSubs` and `writeSubs`. The bundles of
 
 Pull request 810 also measured the read time of a version 1 box. The time shows no change.
 
-### The minor release
+### The `ssrt` box
 
-A later minor release adds these items. The reading guide allows a box object in place of a raw box in a minor release.
+Version 3.0.0 has these items. The first decision put them in a later minor release. Pull request [#816](https://github.com/streaming-video-technology-alliance/common-media-library/pull/816) has the implementation.
 
 - `readSsrt`, `writeSsrt`, and the type `SubSampleReferenceTableBox`, which is `FullBox & { type: 'ssrt'; isShortRef: number; entries: SubSampleReferenceTableEntry[] }`.
 - The key `ssrt` in `IsoBoxMap` and the `ssrt` functions in the default configurations.
 
-Until that release, an `ssrt` box is a raw box.
+`readSsrt` reads version 0, the only version of clause 8.7.10. For another version, the reader returns `undefined`, as the [unknown box version RFC](iso-bmff-unknown-box-version.md) requires. With the default readers, an `ssrt` box is a box object. In version 2 of the package, that box is a raw box.
+
+The table shows the cost of pull request 816, in bytes of a minified bundle after `gzip -9`. The base is commit `735e250a8` of the branch `feat/iso-bmff-v3`. The method is the method of [Cost](#cost).
+
+| Bundle | Base | Pull request 816 | Change |
+|---|---|---|---|
+| `readSsrt` | no function | 471 | |
+| `writeSsrt` | no function | 1,058 | |
+| `readSubs` | 636 | 636 | 0 |
+| `writeSubs` | 1,213 | 1,217 | +4 |
+| `readIsoBoxes` and `createDefaultReaderConfig` | 4,965 | 5,054 | +89 |
+| `writeIsoBoxes` and `createDefaultWriterConfig` | 5,261 | 5,372 | +111 |
+| Every export | 12,563 | 12,791 | +228 |
 
 An earlier prototype has these functions and the version 2 layout. A read and a write of a version 2 box gave the same bytes, if the reserved bits of the box were 0. The prototype confirmed this result for two `subs` boxes of version 2 and two `ssrt` boxes. The table shows its cost against `main`, in bytes of a minified bundle after gzip. The first five rows include the version 2 layout, so compare them with [Cost](#cost).
 
@@ -293,7 +305,7 @@ The read of a version 1 box with 300 entries of 4 sub-samples needed 12.4 µs on
 ## Drawbacks
 
 - **Bytes for a layout that no known file has.** The version 2 layout adds bytes to every bundle with `readSubs` or `writeSubs`. See [Cost](#cost).
-- **A reference with no table.** A version 2 sub-sample can have a `referenceIdx`. Until the minor release, the `ssrt` box with the table is a raw box.
+- **A reference that the caller resolves.** A version 2 sub-sample can have a `referenceIdx`. The table is in the `ssrt` box, and `readSubs` has no access to that box. So the caller reads both boxes and finds the entry of the index.
 - **No file and no player.** Two scans found no `subs` box of version 2 and no `ssrt` box. No surveyed player reads version 2. See [Prior art](#prior-art). So the tests build each version 2 box from the syntax of clause 8.7.7, and no second reader checked the bytes.
 - **A test before three fields.** Code that reads the priority of a version 1 box needs the test of `version` first, or a `?? 0`.
 - **Two forms of `version`.** `version` is a literal type in two box types and a `number` in every other box type.
@@ -326,7 +338,7 @@ The fields of `pssh` and `tenc` also differ by version. The unknown box version 
 
 Version 3.0.0 could have the version 2 layout and the `ssrt` functions. An adopter of the default reader configuration then gets 219 more bytes for a layout that no known file has. The first decision rejected this alternative.
 
-On 2026-12-09, the maintainer moved the version 2 layout of `readSubs` and `writeSubs` into 3.0.0. The `ssrt` functions stay in [the minor release](#the-minor-release). See question 1.
+On 2026-12-09, the maintainer moved the version 2 layout of `readSubs` and `writeSubs` into 3.0.0. After the merge of that change, the maintainer also moved the `ssrt` functions into 3.0.0. See [The `ssrt` box](#the-ssrt-box) and question 1.
 
 ### A raw box for version 2 and no type change
 
@@ -362,7 +374,7 @@ The box list of the MPEG suite (`boxes.json`) has versions 0 and 1 of the `subs`
 
 The maintainer decided each question on 2026-12-07 and 2026-12-08. On 2026-12-09, the maintainer changed the decisions of questions 1 and 5.
 
-1. **Release.** Should 3.0.0 have the readers and the writers for version 2? **Decision:** no. Version 3.0.0 changes the types only. A minor release adds the functions. **Changed on 2026-12-09:** yes for `readSubs` and `writeSubs`. Version 3.0.0 has the version 2 layout in both functions. A minor release adds the `ssrt` functions.
+1. **Release.** Should 3.0.0 have the readers and the writers for version 2? **Decision:** no. Version 3.0.0 changes the types only. A minor release adds the functions. **Changed on 2026-12-09:** yes for `readSubs` and `writeSubs`. Version 3.0.0 has the version 2 layout in both functions. A minor release adds the `ssrt` functions. **Changed again with [#816](https://github.com/streaming-video-technology-alliance/common-media-library/pull/816):** version 3.0.0 also has the `ssrt` functions.
 2. **Absent fields.** Should an absent priority and absent codec parameters be `undefined`? The alternative is the value 0. **Decision:** `undefined`.
 3. **Type form.** Should the box type be a union of two forms? The alternative is one sub-sample type with optional fields. **Decision:** a union of two forms.
 4. **Other box types.** Should every box type with a known set of versions get a literal `version` type? **Decision:** no. Only a box type with a different set of fields in each version is a union on `version`.
@@ -379,3 +391,5 @@ Accepted on 2026-12-09. The maintainer decided the five [unresolved questions](#
 The union shows at compile time which fields a `subs` box or an `emsg` box has for its version. The first decision was that version 3.0.0 changes the types only. In that decision, a later minor release adds the version 2 layout of the `subs` box and the functions for the `ssrt` box.
 
 Amended on 2026-12-09, with the implementation in [#810](https://github.com/streaming-video-technology-alliance/common-media-library/pull/810). The maintainer changed the decisions of questions 1 and 5 on that date. Version 3.0.0 now has the version 2 layout in `readSubs` and `writeSubs`, and `writeSubs` has no error for version 2. The functions for the `ssrt` box stay in the minor release. [Cost](#cost) now has the measured size of the implementation. The types and the decisions of questions 2, 3, and 4 have no change.
+
+Amended on 2026-12-10, with the implementation in [#816](https://github.com/streaming-video-technology-alliance/common-media-library/pull/816). The maintainer moved `readSsrt`, `writeSsrt`, and `SubSampleReferenceTableBox` into 3.0.0. So this RFC has no item for a later minor release. [The `ssrt` box](#the-ssrt-box) now has the measured size of that implementation.

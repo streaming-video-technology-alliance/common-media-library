@@ -134,6 +134,8 @@ For a version outside its row, each of the 41 readers reads the version byte and
 
 `readSubs` reads a `subs` box of version 2 with the layout of the [union on `version` RFC](iso-bmff-subs-version-2.md). Before the amendment of that RFC on 2026-12-09, a `subs` box of version 2 was a raw box.
 
+`readSsrt` is a new reader of version 3.0.0, and it follows the same rule. The syntax of clause 8.7.10.2 declares `version = 0`, so the reader returns `undefined` for another version. The 41 readers of this RFC are readers of version 2 of the package, so the count does not include `readSsrt`.
+
 ### Readers with no change
 
 - `readPssh` and `readTenc`. Their syntax defines a layout for every version. ISO/IEC 23001-7:2016 tests `version > 0` for `pssh` (8.1.2). The `else` branch of `tenc` has the comment "version is 1 or greater" (8.2.2).
@@ -311,3 +313,5 @@ The rule follows clause 4.2.2 of ISO/IEC 14496-12:2026: a reader skips a box wit
 Amended on 2026-12-09, with the implementation in [#807](https://github.com/streaming-video-technology-alliance/common-media-library/pull/807). The `uuid` key of `IsoBoxReaderMap` has the type `IsoBoxReader`, and the result type of `IsoUuidBoxReader` includes `undefined`. The maintainer accepted both type changes in that pull request.
 
 Amended again on 2026-12-09, with the implementation in [#810](https://github.com/streaming-video-technology-alliance/common-media-library/pull/810). `readSubs` now knows version 2, and `writeSubs` has no error for version 2. [Known versions](#known-versions), [Writers](#writers), and [Future possibilities](#future-possibilities) now state that behavior. The rule and the decisions have no change.
+
+Amended on 2026-12-10, with the implementation in [#816](https://github.com/streaming-video-technology-alliance/common-media-library/pull/816). [Known versions](#known-versions) now names `readSsrt`, a new reader that follows the rule. The rule and the decisions have no change.
