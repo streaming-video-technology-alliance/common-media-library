@@ -12,29 +12,21 @@ import { readInt32 } from '../cursor/readInt32.ts'
  *
  * ISO/IEC 14496-12:2015 - 8.6.1.3
  *
- * A box of version 2 or above has no entries in the syntax. The result then has an empty `entries` list.
- *
  * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `CompositionOffsetBox`
+ * @returns A parsed `CompositionOffsetBox`, or `undefined` for a box version above 1
  *
  * @public
  */
-export function readCtts(cursor: IsoBoxReadCursor<IsoInt64>): CompositionOffsetBox {
+export function readCtts(cursor: IsoBoxReadCursor<IsoInt64>): CompositionOffsetBox | undefined {
 	const version = readUint8(cursor)
-	const flags = readUint24(cursor)
-	const entryCount = readUint32(cursor)
 
 	if (version > 1) {
-		return {
-			type: 'ctts',
-			version,
-			flags,
-			entryCount,
-			entries: [],
-		}
+		return
 	}
 
+	const flags = readUint24(cursor)
+	const entryCount = readUint32(cursor)
 	const readOffset = version === 1 ? readInt32 : readUint32
 	const entries: CompositionOffsetEntry[] = []
 

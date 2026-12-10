@@ -16,20 +16,24 @@ import { readBytes } from '../cursor/readBytes.ts'
  *
  * ISO/IEC 23009-1:2022 - 5.10.3.3
  *
- * For a version other than 0 or 1, `messageData` holds all bytes after the full box fields.
- * The strings of the result are empty, the numbers are 0, and both time fields are `undefined`.
- *
  * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `EventMessageBox`
+ * @returns A parsed `EventMessageBox`, or `undefined` for a box version above 1
  *
  * @example
  * {@includeCode ../../test/readers/readEmsg.test.ts#example}
  *
  * @public
  */
-export function readEmsg<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): EventMessageBox<V> {
+export function readEmsg<V extends IsoInt64>(
+	cursor: IsoBoxReadCursor<V>,
+): EventMessageBox<V> | undefined {
 	const version = readUint8(cursor)
+
+	if (version > 1) {
+		return
+	}
+
 	const flags = readUint24(cursor)
 
 	if (version === 0) {
@@ -48,33 +52,17 @@ export function readEmsg<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): Event
 		}
 	}
 
-	if (version === 1) {
-		return {
-			type: 'emsg',
-			version,
-			flags,
-			timescale: readUint32(cursor),
-			presentationTimeDelta: undefined,
-			presentationTime: readWideUint(cursor, 8),
-			eventDuration: readUint32(cursor),
-			id: readUint32(cursor),
-			schemeIdUri: readTerminatedUtf8(cursor),
-			value: readTerminatedUtf8(cursor),
-			messageData: readBytes(cursor, cursor.end - cursor.pos),
-		}
-	}
-
 	return {
 		type: 'emsg',
 		version,
 		flags,
-		schemeIdUri: '',
-		value: '',
-		timescale: 0,
+		timescale: readUint32(cursor),
 		presentationTimeDelta: undefined,
-		presentationTime: undefined,
-		eventDuration: 0,
-		id: 0,
+		presentationTime: readWideUint(cursor, 8),
+		eventDuration: readUint32(cursor),
+		id: readUint32(cursor),
+		schemeIdUri: readTerminatedUtf8(cursor),
+		value: readTerminatedUtf8(cursor),
 		messageData: readBytes(cursor, cursor.end - cursor.pos),
 	}
 }

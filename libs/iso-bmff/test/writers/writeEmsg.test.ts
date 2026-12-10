@@ -342,7 +342,6 @@ describe('writeEmsg', function () {
 	for (const [version, fields] of [
 		[0, [0x61, 0, 0x62, 0, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0, 2, 0, 0, 0, 3, 1]],
 		[1, [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 2, 0, 0, 0, 3, 0x61, 0, 0x62, 0, 1]],
-		[2, [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 2, 0, 0, 0, 3, 0x61, 0, 0x62, 0, 1]],
 	] as const) {
 		it(`should write the source bytes after a read of a version ${version} box`, function () {
 			const source = new Uint8Array([

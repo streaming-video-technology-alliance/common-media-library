@@ -10,14 +10,18 @@ import { readTerminatedUtf8 } from '../cursor/readTerminatedUtf8.ts'
  *
  * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `ExtendedLanguageBox`
+ * @returns A parsed `ExtendedLanguageBox`, or `undefined` for a box version other than 0
  *
  * @public
  */
-export function readElng(cursor: IsoBoxReadCursor<IsoInt64>): ExtendedLanguageBox {
+export function readElng(cursor: IsoBoxReadCursor<IsoInt64>): ExtendedLanguageBox | undefined {
+	if (readUint8(cursor)) {
+		return
+	}
+
 	return {
 		type: 'elng',
-		version: readUint8(cursor),
+		version: 0,
 		flags: readUint24(cursor),
 		extendedLanguage: readTerminatedUtf8(cursor),
 	}

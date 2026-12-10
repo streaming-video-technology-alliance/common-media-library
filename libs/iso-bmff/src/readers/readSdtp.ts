@@ -10,14 +10,18 @@ import { readBytes } from '../cursor/readBytes.ts'
  *
  * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `SampleDependencyTypeBox`
+ * @returns A parsed `SampleDependencyTypeBox`, or `undefined` for a box version other than 0
  *
  * @public
  */
-export function readSdtp(cursor: IsoBoxReadCursor<IsoInt64>): SampleDependencyTypeBox {
+export function readSdtp(cursor: IsoBoxReadCursor<IsoInt64>): SampleDependencyTypeBox | undefined {
+	if (readUint8(cursor)) {
+		return
+	}
+
 	return {
 		type: 'sdtp',
-		version: readUint8(cursor),
+		version: 0,
 		flags: readUint24(cursor),
 		sampleDependencyTable: readBytes(cursor, cursor.end - cursor.pos),
 	}

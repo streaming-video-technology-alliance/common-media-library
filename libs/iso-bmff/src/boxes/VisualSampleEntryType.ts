@@ -1,7 +1,7 @@
 /**
  * The types of visual sample entry box that the package names.
  *
- * The default configuration has no reader and no writer for `av01`, `dav1`, `dva1`, `dvav`, `dvh1`, `dvhe`, and `vp09`.
+ * The default configuration has a reader and a writer for each type.
  *
  * @public
  */

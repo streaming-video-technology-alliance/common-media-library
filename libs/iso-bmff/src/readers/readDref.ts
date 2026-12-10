@@ -10,20 +10,23 @@ import { readEntryBoxes } from '../cursor/readEntryBoxes.ts'
  *
  * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `DataReferenceBox`
+ * @returns A parsed `DataReferenceBox`, or `undefined` for a box version other than 0
  *
  * @throws RangeError if the box has fewer complete child boxes than `entry_count`.
  *
  * @public
  */
-export function readDref<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): DataReferenceBox<V> {
-	const version = readUint8(cursor)
-	const flags = readUint24(cursor)
+export function readDref<V extends IsoInt64>(
+	cursor: IsoBoxReadCursor<V>,
+): DataReferenceBox<V> | undefined {
+	if (readUint8(cursor)) {
+		return
+	}
 
 	return {
 		type: 'dref',
-		version,
-		flags,
+		version: 0,
+		flags: readUint24(cursor),
 		boxes: readEntryBoxes(cursor, 'dref'),
 	}
 }

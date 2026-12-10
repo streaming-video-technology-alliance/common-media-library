@@ -111,6 +111,7 @@ No writer changes. A raw box writes its bytes.
 - **Run time, a list of boxes.** For an entry with no ISO layout, the result has a raw box where 2.1.0 has an entry with wrong child boxes. Code that tests `box.type` and then reads `channelCount` gets `undefined`.
 - **Run time, a direct call.** For such an entry, the reader returns `undefined` where 2.1.0 returns an entry.
 - **Compile time.** Every use of the result of a direct call as a box is an error, such as `readMp4a(cursor).channelCount`.
+- **Run time, `@svta/cml-drm`.** `ensureEncryptedInit` skips a raw box. So the function adds no `enca` entry for an entry with no ISO layout. An `AudioSampleEntryV1` in an `stsd` box of version 0 is one such entry.
 
 Migration: test the result of a direct call for `undefined`. For a list of boxes, narrow each box with `isIsoBoxType`.
 
@@ -118,7 +119,14 @@ Migration: test the result of a direct call for `undefined`. For a list of boxes
 
 - **No parsed fixed fields.** For an entry with no ISO layout, the caller gets no `channelCount` and no `sampleRate`. The fixed fields have the same positions in the QuickTime layouts. A custom reader returns them.
 - **A valid entry can become a raw box.** See question 1 of [Unresolved questions](#unresolved-questions).
-- **Size and time.** No prototype of this design exists, so this RFC has no measurement. The implementation must measure `readMp4a` and the default reader configuration.
+- **Size and time.** The change adds bytes to every bundle with a reader of an audio sample entry. The table shows the size of a minified bundle after gzip.
+
+| Bundle | Before the change | After the change |
+|---|---|---|
+| `readMp4a` | 1216 B | 1254 B |
+| `readIsoBoxes` with `createDefaultReaderConfig` | 4720 B | 4762 B |
+
+The read time of an entry with an ISO layout shows no change. [Pull request 809](https://github.com/streaming-video-technology-alliance/common-media-library/pull/809) has the method and the other rows.
 
 ## Rationale and alternatives
 
@@ -184,3 +192,5 @@ The maintainer decided each question on 2026-12-07.
 Accepted on 2026-12-09. The maintainer decided the two [unresolved questions](#unresolved-questions) on 2026-12-07.
 
 The raw box keeps every byte of an audio sample entry with a layout that ISO/IEC 14496-12 does not define. The package adds no field and no rule of a vendor format. The change is part of version 3.0.0.
+
+Amended on 2026-12-09, with the implementation in [#809](https://github.com/streaming-video-technology-alliance/common-media-library/pull/809). [Drawbacks](#drawbacks) now has the measured size and time. [Compatibility](#compatibility) now has the effect on `@svta/cml-drm`. The reader rules and the types have no change.

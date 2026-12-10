@@ -61,8 +61,8 @@ describe('readAudioSampleEntry', function () {
 
 		const entry = readAudioSampleEntry(cursor, 'ec-3')
 
-		expectType<Equal<typeof entry, AudioSampleEntry<'ec-3', number>>>(true)
-		assert.strictEqual(entry.type, 'ec-3')
+		expectType<Equal<typeof entry, AudioSampleEntry<'ec-3', number> | undefined>>(true)
+		assert.strictEqual(entry?.type, 'ec-3')
 		assert.strictEqual(entry.channelCount, 2)
 		assert.strictEqual(entry.sampleRate, 48000)
 		assert.strictEqual(cursor.pos, 36)

@@ -71,8 +71,6 @@ const ROWS: [type: string, body: Uint8Array, keys: string[]][] = [
 	['avc4', new Uint8Array(78), VISUAL],
 	['co64', new Uint8Array(8), [...FULL, 'chunkOffset']],
 	['ctts', new Uint8Array(8), [...FULL, 'entryCount', 'entries']],
-	// A version 2 box has the count and no entries.
-	['ctts', new Uint8Array([2, 0, 0, 0, 0, 0, 0, 1]), [...FULL, 'entryCount', 'entries']],
 	['dav1', new Uint8Array(78), VISUAL],
 	['dref', new Uint8Array(8), [...FULL, 'boxes']],
 	['dva1', new Uint8Array(78), VISUAL],
@@ -85,8 +83,6 @@ const ROWS: [type: string, body: Uint8Array, keys: string[]][] = [
 	['emsg', new Uint8Array(22), EMSG],
 	// A version 1 box has presentation_time and no presentation_time_delta.
 	['emsg', new Uint8Array([1, ...new Array<number>(25).fill(0)]), EMSG],
-	// A box of another version has neither time field.
-	['emsg', new Uint8Array([2, 0, 0, 0]), EMSG],
 	['enca', new Uint8Array(28), AUDIO],
 	['encv', new Uint8Array(78), VISUAL],
 	['fLaC', new Uint8Array(28), AUDIO],
