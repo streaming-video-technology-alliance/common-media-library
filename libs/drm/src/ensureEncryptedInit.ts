@@ -98,10 +98,19 @@ export type EnsureEncryptedInitOptions = {
  * Ensures that the init segment is encrypted. Used on platforms that have issues playing unencrypted
  * content before playing encrypted content. Both prepend and includeOriginal are optional.
  *
+ * The function adds an `enca` entry for each audio sample entry of these types:
+ * `mp4a`, `ac-3`, `ec-3`, `ac-4`, `fLaC`, `Opus`.
+ * The function adds an `encv` entry for each video sample entry of these types:
+ * `avc1`, `avc3`, `hev1`, `hvc1`, `dvh1`, `dvhe`, `dvav`, `dva1`, `dvc1`, `dvi1`.
+ * The function skips a sample entry of another type, such as `av01`.
+ *
  * @param init - The init segment to ensure is encrypted.
  * @param options - The options for the encryption.
  *
- * @returns The encrypted init segment.
+ * @returns The encrypted init segment. The result is `init` in three cases.
+ * `init` has no `stsd` box.
+ * The `stsd` box already has an `enca` or `encv` entry.
+ * The function skips every sample entry.
  *
  * @public
  *
@@ -135,6 +144,10 @@ export function ensureEncryptedInit(
 		(entry): entry is AudioSampleEntry | VisualSampleEntry =>
 			!('bytes' in entry) && (videoTypes.includes(entry.type) || audioTypes.includes(entry.type)),
 	)
+
+	if (!entries.length) {
+		return init
+	}
 
 	// Add sinf to each sample entry box
 	for (const entry of entries) {
