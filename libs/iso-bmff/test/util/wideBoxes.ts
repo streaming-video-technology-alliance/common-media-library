@@ -204,9 +204,9 @@ export const WIDE_BOXES: WideBox[] = [
 	{
 		type: 'elst',
 		paths: [
-			'entries.0.segmentDuration',
+			'entries.0.editDuration',
 			'entries.0.mediaTime',
-			'entries.1.segmentDuration',
+			'entries.1.editDuration',
 			'entries.1.mediaTime',
 		],
 		signed: [1, 3],

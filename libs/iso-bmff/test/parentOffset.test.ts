@@ -17,49 +17,21 @@ import {
 } from '@svta/cml-iso-bmff'
 import assert from 'node:assert'
 import { describe, it } from 'vite-plus/test'
-import { boxBytes, type BoxField } from './util/wideBoxes.ts'
-
-// The 28 bytes of the fields of an audio sample entry, with the given `entry_version`.
-function audioFields(entryVersion: number): BoxField[] {
-	return [
-		new Uint8Array(6),
-		[1, 2],
-		[entryVersion, 2],
-		new Uint8Array(6),
-		[2, 2],
-		[16, 2],
-		[0, 4],
-		[48000 * 65536, 4],
-	]
-}
-
-const ESDS = boxBytes('esds', [0, 4], new Uint8Array([3, 1, 0]))
-const SRAT = boxBytes('srat', [0, 4], [96000, 4])
-const QUICKTIME_1: BoxField[] = [
-	[1024, 4],
-	[0, 4],
-	[0, 4],
-	[2, 4],
-]
-const QUICKTIME_2: BoxField[] = [...QUICKTIME_1, ...QUICKTIME_1, [0, 4]]
+import {
+	audioFields,
+	ESDS,
+	largeStsd,
+	parentBytes,
+	QUICKTIME_1,
+	QUICKTIME_2,
+	SRAT,
+} from './util/sampleEntryBytes.ts'
+import { boxBytes } from './util/wideBoxes.ts'
 
 // The `moov` box is at 0, the `trak` box at 8, and the `free` box at 16.
 const MOOV = boxBytes('moov', boxBytes('trak', boxBytes('free')))
 // A `free` box is at 0. The `moov` box is at 8, the `trak` box at 16, and the second `free` box at 24.
 const FREE_MOOV = new Uint8Array([...boxBytes('free'), ...MOOV])
-
-function stsd(version: number, entry: Uint8Array): Uint8Array<ArrayBuffer> {
-	return boxBytes('stsd', [version, 1], [0, 3], [1, 4], entry)
-}
-
-// An `stsd` box with a 64-bit size, so its header has 16 bytes.
-function largeStsd(version: number, entry: Uint8Array): Uint8Array<ArrayBuffer> {
-	const bytes = boxBytes('stsd', [entry.length + 24, 8], [version, 1], [0, 3], [1, 4], entry)
-
-	new DataView(bytes.buffer).setUint32(0, 1)
-
-	return bytes
-}
 
 // #region example
 type QuickTimeAudioSampleEntry = AudioSampleEntry<'mp4a'> & { quickTime?: Uint8Array }
@@ -268,10 +240,10 @@ describe('IsoBoxReadCursor parent', function () {
 	})
 
 	it('should let a custom reader read the version of the stsd box', function () {
-		const iso = stsd(0, boxBytes('mp4a', ...audioFields(0), ESDS))
-		const quickTime1 = stsd(0, boxBytes('mp4a', ...audioFields(1), ...QUICKTIME_1, ESDS))
-		const quickTime2 = stsd(0, boxBytes('mp4a', ...audioFields(2), ...QUICKTIME_2, ESDS))
-		const isoV1 = stsd(1, boxBytes('mp4a', ...audioFields(1), SRAT, ESDS))
+		const iso = parentBytes(0, [boxBytes('mp4a', ...audioFields(0), ESDS)])
+		const quickTime1 = parentBytes(0, [boxBytes('mp4a', ...audioFields(1), ...QUICKTIME_1, ESDS)])
+		const quickTime2 = parentBytes(0, [boxBytes('mp4a', ...audioFields(2), ...QUICKTIME_2, ESDS)])
+		const isoV1 = parentBytes(1, [boxBytes('mp4a', ...audioFields(1), SRAT, ESDS)])
 
 		assert.deepStrictEqual(childTypes(iso), [['esds'], undefined])
 		assert.deepStrictEqual(childTypes(quickTime1), [['esds'], 16])
@@ -418,7 +390,7 @@ describe('IsoBoxReadCursor parent', function () {
 	it('should let a custom reader read the version of the stsd box after a seek', function () {
 		const data = boxBytes(
 			'stbl',
-			stsd(0, boxBytes('mp4a', ...audioFields(1), ...QUICKTIME_1, ESDS)),
+			parentBytes(0, [boxBytes('mp4a', ...audioFields(1), ...QUICKTIME_1, ESDS)]),
 		)
 		const cursor = seekIsoBox(data, ['stbl', 'stsd'])
 

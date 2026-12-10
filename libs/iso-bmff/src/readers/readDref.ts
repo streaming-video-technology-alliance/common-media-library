@@ -23,12 +23,10 @@ export function readDref<V extends IsoInt64>(
 		return
 	}
 
-	const flags = readUint24(cursor)
-
 	return {
 		type: 'dref',
 		version: 0,
-		flags,
+		flags: readUint24(cursor),
 		boxes: readEntryBoxes(cursor, 'dref'),
 	}
 }

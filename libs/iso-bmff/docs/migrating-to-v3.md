@@ -5,7 +5,13 @@ description: Update code from version 2 to version 3.0.0
 
 # Migrating to Version 3
 
-Version 3.0.0 changes the result of a built-in reader for a box with an unknown version. The compiler reports each use of the result of a direct call as a box. Version 3.0.0 also makes the `subs` and `emsg` box types unions on `version`. Version 3.0.0 also reads and writes version 2 of the `subs` box. The compiler reports each use of the two box types that needs a change.
+Version 3.0.0 changes the result of a built-in reader for a box with an unknown version. It also changes the result of a reader of an audio sample entry for an entry with no ISO layout. The compiler reports each use of the result of a direct call as a box.
+
+Version 3.0.0 also makes the `subs` and `emsg` box types unions on `version`. Version 3.0.0 also reads and writes version 2 of the `subs` box. The compiler reports each use of the two box types that needs a change.
+
+Version 3.0.0 also uses the names of ISO/IEC 14496-12:2026. Version 2 uses the names of the 2015 edition. The compiler reports most of the changed names.
+
+The tables in this guide list each change and its replacement.
 
 The guide uses two terms:
 
@@ -37,6 +43,8 @@ Test the result of a direct call before you read a field. In a list of boxes, na
 | A custom reader that spreads a built-in result: `{ ...readEmsg(cursor), frames }` | Return `undefined` if the built-in reader returns `undefined`. See [Extending a built-in reader](reading-boxes.md#extending-a-built-in-reader). The compiler reports the spread only for a reader in a `readers` map. In JavaScript, the reader returns an object with no `type`, and `readIsoBoxes` keeps that object in the list. |
 | A reader result as an argument that accepts `undefined`, such as `resolveTrunSamples(trun, readTfhd(cursor), trex)` | The call compiles with no change. For an unknown version, the call uses only the defaults of the `trex` box. Test the result of `readTfhd` before the call. |
 | A call through the `IsoBoxReader` type | The result type is `B \| undefined`. Test the result. |
+| A call through the `IsoUuidBoxReader` type | The result type includes `undefined`. Test the result. |
+| `IsoBoxReaderMap<IsoInt64>` with a `uuid` reader that takes `IsoBoxReadCursor<number>` | The map does not compile. Give the reader the cursor type `IsoBoxReadCursor<IsoInt64>`, as for every other key. |
 | A test of `version` after a read, such as `tfdt.version > 1`, to reject an unknown version | A test of the result for `undefined`, or `isIsoBoxType` in a list |
 | `readEmsg` returns empty strings, zeros, and all bytes in `messageData` for version 2 or above | `readEmsg` returns `undefined`. In a list, the box is a raw box. The bytes of the earlier `messageData` are `box.bytes.subarray(box.headerSize + 4)`. |
 | `readCtts` returns `entryCount` and an empty `entries` list for version 2 or above | `readCtts` returns `undefined`. In a list, the box is a raw box. |
@@ -45,6 +53,31 @@ Test the result of a direct call before you read a field. In a list of boxes, na
 A custom reader of any box type can also return `undefined`. `readIsoBoxes` then returns a raw box for that box.
 
 To write a box with an unknown version, pass a raw box. The write functions copy its bytes. A read and then a write of such a box return the source bytes.
+
+## Audio sample entries with no ISO layout
+
+In version 2 of the package, `readAudioSampleEntry` reads the child boxes after 28 bytes for every entry. For a sound description of a QuickTime file with an `entry_version` of 1 or 2, the child boxes are then wrong. A write of that result drops bytes.
+
+In version 3.0.0, `readAudioSampleEntry`, `readMp4a`, and `readEnca` return `undefined` for an entry with no ISO layout. [Audio sample entries with no ISO layout](reading-boxes.md#audio-sample-entries-with-no-iso-layout) in the reading guide defines that term and has the rules. The rules apply to each audio key of `createDefaultReaderConfig`. `AudioSampleEntry`, `readVisualSampleEntry`, and the writers do not change.
+
+The change has three effects:
+
+- **A use of the result as a box does not compile.** The result type of the three readers includes `undefined`. A field read on the result is an error.
+- **A direct call returns `undefined` for an entry with no ISO layout.** JavaScript code that reads a field of the result with no test throws a `TypeError`.
+- **A list of boxes has a raw box for an entry with no ISO layout.** The raw box has every byte of the entry box, and a write returns the source bytes.
+
+The last two effects apply only to an entry with no ISO layout.
+
+Test the result of a direct call before you read a field. In a list of boxes, narrow each entry with `isIsoBoxType`. The section of the reading guide has an example of each case. The table shows each pattern and its replacement:
+
+| Package version 2 | Package version 3.0.0 |
+|---|---|
+| `readMp4a(cursor).channelCount` | `readMp4a(cursor)?.channelCount`, or a test of the result for `undefined` |
+| `const entry: AudioSampleEntry<"mp4a"> = readMp4a(cursor)` | `const entry = readMp4a(cursor)`, then a test of `entry` |
+| A custom reader that spreads a built-in result: `{ ...readMp4a(cursor), codec }` | Return `undefined` if the built-in reader returns `undefined` |
+| A test of `entry.type` in `stsd.boxes`, then a read of `entry.channelCount` | `isIsoBoxType("mp4a", entry)`, which returns `false` for a raw box |
+| A sound description of a QuickTime file with an `entry_version` of 1 or 2 is an entry with wrong child boxes | The entry is a raw box. A custom reader returns its fields and its child boxes. See [Reading a field of the parent box](reading-boxes.md#reading-a-field-of-the-parent-box). |
+| An `AudioSampleEntryV1` in an `stsd` box of version 0 is an entry with its child boxes | The entry is a raw box. To read its child boxes, add a custom reader that reads them after the 28 bytes of fields. |
 
 ## The `subs` and `emsg` box types
 
@@ -66,3 +99,118 @@ In the table, the column headings name the version of the package. Each other ve
 | `readSubs` reads a `subs` box of version 2 with the layout of version 0 | `readSubs` returns a box object with `isSize16Bits`, `isShortRef`, and sub-samples of the type `SubSampleInformationSubsampleV2` |
 | `writeSubs` writes a box object of version 2 with the layout of version 0, or throws a `RangeError` from `writeUint8` | `writeSubs` writes the layout of version 2. The writer throws a `RangeError` for a value that does not fit its field. |
 | `FullBox` and `SubSampleInformationEntry` have no type parameter | `FullBox` has a type parameter for `version`, and `SubSampleInformationEntry` has one for the sub-sample. Each parameter has a default, so a use with no type argument does not change. |
+
+## Renamed fields
+
+Three fields have the name of the 2026 edition. The value of each field does not change.
+
+| Box | Type | Version 2 | Version 3.0.0 |
+|---|---|---|---|
+| `elst` | `EditListEntry` | `segmentDuration` | `editDuration` |
+| `tfra` | `TrackFragmentRandomAccessEntry` | `sampleNumber` | `sampleDelta` |
+| `mfro` | `MovieFragmentRandomAccessOffsetBox` | `mfraSize` | `parentSize` |
+
+`sampleNumber` of the `stss` box does not change.
+
+```typescript
+import { findIsoBox, isIsoBoxType, readElst, readIsoBoxes } from "@svta/cml-iso-bmff";
+
+const boxes = readIsoBoxes(initSegment, { readers: { elst: readElst } });
+const elst = findIsoBox(boxes, (box) => isIsoBoxType("elst", box));
+
+// Version 2: elst?.entries[0]?.segmentDuration
+console.log(elst?.entries[0]?.editDuration);
+```
+
+The compiler reports an old field name on a typed box. The compiler does not report an old field name on a value of the type `any`. At run time, a read of an old field name returns `undefined`.
+
+`writeElst` and `writeTfra` throw a `RangeError` for an entry that has only the old field name. `writeMfro` throws a `RangeError` for a box that has only `mfraSize`.
+
+## Renamed types
+
+Two box types have the class name of the 2026 edition. The package has no alias for an old type name.
+
+| Box | Version 2 | Version 3.0.0 |
+|---|---|---|
+| `strk` | `SubTrack` | `SubTrackBox` |
+| `strd` | `SubTrackDefinition` | `SubTrackDefinitionBox` |
+
+`readStrk`, `writeStrk`, `readStrd`, and `writeStrd` keep their names. Their parameter types and return types use the new type names.
+
+`SubTrackBox` is also the version 1 name of the `strk` type. The guide [Migrating to version 2](migrating-to-v2.md) renames `SubTrackBox` to `SubTrack`. For a migration from version 1 to version 3.0.0, skip that rename.
+
+## The `meco` box
+
+The 2026 edition no longer defines the `meco` box. Version 3.0.0 removes each part of the package for that box.
+
+| Version 2 | Version 3.0.0 |
+|---|---|
+| `readMeco`, `writeMeco` | A custom reader and a custom writer. See the example in this section. |
+| `AdditionalMetadataContainerBox` | A box type of your program in `IsoCustomBoxMap` |
+| The `meco` key of `IsoBoxMap` and `IsoBoxContainerMap` | No key. `IsoBoxMap` has the key again after a declaration in `IsoCustomBoxMap`. |
+| The `meco` item of `CONTAINERS` | No item |
+
+With no declaration of `meco` in `IsoCustomBoxMap`, the compiler reports the call `isIsoBoxType("meco", box)`. The compiler also reports a `meco` key in a `readers` map or a `writers` map.
+
+With no reader for `meco` in the configuration, a `meco` box is a raw box:
+
+| Call | Version 2 | Version 3.0.0 |
+|---|---|---|
+| `readIsoBoxes` | A box object with the child boxes in `boxes` | A raw box with `bytes` |
+| `writeIsoBoxes` with that result | The same bytes | The same bytes |
+| `isContainer` with that result | `true` | `false` |
+| `findIsoBox`, `filterIsoBoxes`, or `traverseIsoBoxes` for a box inside the `meco` box | Finds the box | Does not find the box |
+| `seekIsoBox` or `seekIsoBoxes` with a path through `meco` | Finds the box | Finds the box |
+
+To read the child boxes, declare the box type and add a reader to the configuration:
+
+```typescript
+import {
+	beginIsoBox,
+	createDefaultReaderConfig,
+	createDefaultWriterConfig,
+	endIsoBox,
+	readChildBoxes,
+	readIsoBoxes,
+	writeChildBoxes,
+	writeIsoBoxes,
+	type IsoBoxReadCursor,
+	type IsoBoxWriteCursor,
+	type ParsedIsoBox,
+} from "@svta/cml-iso-bmff";
+
+type MecoBox = { type: "meco"; boxes: ParsedIsoBox[] };
+
+declare module "@svta/cml-iso-bmff" {
+	interface IsoCustomBoxMap {
+		meco: MecoBox;
+	}
+}
+
+const readMeco = (cursor: IsoBoxReadCursor): MecoBox => ({
+	type: "meco",
+	boxes: readChildBoxes(cursor),
+});
+
+const writeMeco = (cursor: IsoBoxWriteCursor, box: MecoBox) => {
+	const start = beginIsoBox(cursor, box.type);
+	writeChildBoxes(cursor, box.boxes);
+	endIsoBox(cursor, start);
+};
+
+const readConfig = createDefaultReaderConfig();
+const boxes = readIsoBoxes(buffer, {
+	...readConfig,
+	readers: { ...readConfig.readers, meco: readMeco },
+});
+
+const writeConfig = createDefaultWriterConfig();
+const bytes = writeIsoBoxes(boxes, {
+	...writeConfig,
+	writers: { ...writeConfig.writers, meco: writeMeco },
+});
+```
+
+A write of the result of the custom reader needs the custom writer. With no writer for `meco`, `writeIsoBoxes` throws an `Error` with the message "No writer found for box type: meco".
+
+The example reads with no `int64` option. With `readInt64AsBigInt`, call `createDefaultReaderConfig({ int64: readInt64AsBigInt })`. Also declare the `boxes` field of `MecoBox` as `ParsedIsoBox<bigint>[]` and the cursor of the reader as `IsoBoxReadCursor<bigint>`. See [Custom readers and the option](reading-boxes.md#custom-readers-and-the-option).
