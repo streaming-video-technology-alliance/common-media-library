@@ -54,6 +54,29 @@ describe('decodeSampleFlags and encodeSampleFlags', function () {
 		assert.strictEqual(encodeSampleFlags({ sampleDegradationPriority: 0xffff }), 0x0000ffff)
 	})
 
+	it('should read each field from its bits', function () {
+		const none: SampleFlags = {
+			isLeading: 0,
+			sampleDependsOn: 0,
+			sampleIsDependedOn: 0,
+			sampleHasRedundancy: 0,
+			samplePaddingValue: 0,
+			sampleIsNonSyncSample: 0,
+			sampleDegradationPriority: 0,
+		}
+
+		assert.deepStrictEqual(decodeSampleFlags(0x0c000000), { ...none, isLeading: 3 })
+		assert.deepStrictEqual(decodeSampleFlags(0x03000000), { ...none, sampleDependsOn: 3 })
+		assert.deepStrictEqual(decodeSampleFlags(0x00c00000), { ...none, sampleIsDependedOn: 3 })
+		assert.deepStrictEqual(decodeSampleFlags(0x00300000), { ...none, sampleHasRedundancy: 3 })
+		assert.deepStrictEqual(decodeSampleFlags(0x000e0000), { ...none, samplePaddingValue: 7 })
+		assert.deepStrictEqual(decodeSampleFlags(0x00010000), { ...none, sampleIsNonSyncSample: 1 })
+		assert.deepStrictEqual(decodeSampleFlags(0x0000ffff), {
+			...none,
+			sampleDegradationPriority: 0xffff,
+		})
+	})
+
 	it('should return the source fields after an encode and a decode', function () {
 		const fields = {
 			isLeading: 2,
@@ -96,15 +119,15 @@ describe('decodeSampleFlags and encodeSampleFlags', function () {
 				() => encodeSampleFlags({ [field]: max + 1 }),
 				new RangeError(`${field} must be an integer from 0 to ${max}, received ${max + 1}`),
 			)
+			assert.throws(
+				() => encodeSampleFlags({ [field]: NaN }),
+				new RangeError(`${field} must be an integer from 0 to ${max}, received NaN`),
+			)
 		}
 	})
 
 	it('should throw a RangeError for a field that is not an integer of its range', function () {
 		assert.throws(() => encodeSampleFlags({ samplePaddingValue: -1 }), RangeError)
 		assert.throws(() => encodeSampleFlags({ sampleDependsOn: 1.5 }), RangeError)
-		assert.throws(
-			() => encodeSampleFlags({ isLeading: NaN }),
-			new RangeError('isLeading must be an integer from 0 to 3, received NaN'),
-		)
 	})
 })

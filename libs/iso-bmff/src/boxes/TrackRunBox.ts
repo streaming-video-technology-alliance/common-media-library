@@ -21,7 +21,7 @@ import type { TrackRunSample } from './TrackRunSample.ts'
  */
 export type TrackRunBox = FullBox & {
 	type: 'trun'
-	/** `TRUN_DATA_OFFSET_PRESENT` (0x000001) marks the field. */
+	/** The offset of the samples of the run from the base data offset of the track fragment. `TRUN_DATA_OFFSET_PRESENT` (0x000001) marks the field. */
 	dataOffset?: number
 	/** The flags of the first sample. `TRUN_FIRST_SAMPLE_FLAGS_PRESENT` (0x000004) marks the field. `decodeSampleFlags` returns the fields of the value. */
 	firstSampleFlags?: number

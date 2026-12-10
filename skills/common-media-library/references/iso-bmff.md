@@ -2056,7 +2056,7 @@ sourceBuffer.appendBuffer(bytes);
 
 ## Setting the flags of a box
 
-A writer writes an optional field only when the flags of the box select that field. The package has a constant for each flag of the `tfhd`, `trun`, and `tkhd` boxes. Combine the constants of a box with `|`. `encodeSampleFlags` returns the sample flags for `defaultSampleFlags`, `firstSampleFlags`, or `sampleFlags`:
+The package has a constant for each flag of the `tfhd`, `trun`, and `tkhd` boxes. Combine the constants of a box with `|`. `encodeSampleFlags` returns the sample flags for `defaultSampleFlags`, `firstSampleFlags`, or `sampleFlags`:
 
 ```typescript
 import {
@@ -2080,7 +2080,7 @@ const box: TrackRunBox = {
 		TRUN_SAMPLE_SIZE_PRESENT,
 	dataOffset: 8,
 	// The first sample is a sync sample.
-	firstSampleFlags: encodeSampleFlags({ sampleDependsOn: 2 }),
+	firstSampleFlags: encodeSampleFlags({ sampleDependsOn: 2, sampleIsNonSyncSample: 0 }),
 	samples: [{ sampleDuration: 3000, sampleSize: 100 }],
 };
 
