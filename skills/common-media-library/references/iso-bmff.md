@@ -429,6 +429,8 @@ Test the result of a direct call before you read a field. In a list of boxes, na
 | A custom reader that spreads a built-in result: `{ ...readEmsg(cursor), frames }` | Return `undefined` if the built-in reader returns `undefined`. See [Extending a built-in reader](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#extending-a-built-in-reader). The compiler reports the spread only for a reader in a `readers` map. In JavaScript, the reader returns an object with no `type`, and `readIsoBoxes` keeps that object in the list. |
 | A reader result as an argument that accepts `undefined`, such as `resolveTrunSamples(trun, readTfhd(cursor), trex)` | The call compiles with no change. For an unknown version, the call uses only the defaults of the `trex` box. Test the result of `readTfhd` before the call. |
 | A call through the `IsoBoxReader` type | The result type is `B \| undefined`. Test the result. |
+| A call through the `IsoUuidBoxReader` type | The result type includes `undefined`. Test the result. |
+| `IsoBoxReaderMap<IsoInt64>` with a `uuid` reader that takes `IsoBoxReadCursor<number>` | The map does not compile. Give the reader the cursor type `IsoBoxReadCursor<IsoInt64>`, as for every other key. |
 | A test of `version` after a read, such as `tfdt.version > 1`, to reject an unknown version | A test of the result for `undefined`, or `isIsoBoxType` in a list |
 | `readEmsg` returns empty strings, zeros, and all bytes in `messageData` for version 2 or above | `readEmsg` returns `undefined`. In a list, the box is a raw box. The bytes of the earlier `messageData` are `box.bytes.subarray(box.headerSize + 4)`. |
 | `readCtts` returns `entryCount` and an empty `entries` list for version 2 or above | `readCtts` returns `undefined`. In a list, the box is a raw box. |
@@ -999,8 +1001,13 @@ declare module "@svta/cml-iso-bmff" {
 	}
 }
 
-const readTfxd = (cursor: IsoBoxReadCursor, userType: typeof TFXD): TfxdBox => {
+const readTfxd = (cursor: IsoBoxReadCursor, userType: typeof TFXD): TfxdBox | undefined => {
 	const version = readUint8(cursor);
+
+	if (version > 1) {
+		return undefined;
+	}
+
 	const flags = readUint24(cursor);
 	const size = version === 1 ? 8 : 4;
 
@@ -1029,6 +1036,7 @@ for (const box of boxes) {
 The reader follows these rules:
 
 - For a user type with no reader, the reader returns `undefined`. `readIsoBoxes` then returns a raw box with the `userType` field.
+- The reader of a user type can also return `undefined`, as `readTfxd` does for a version above 1. `readIsoBoxes` then returns the same raw box.
 - `createUuidReader` throws a `RangeError` for a key that is not a UUID in lowercase hexadecimal digits with hyphens.
 - The declaration of `IsoCustomUuidBoxMap` applies to every file of the program. Two declarations of one user type need the same type.
 - A package that reads its own `uuid` boxes can export its map of user types. A caller then joins the maps of several packages in one call, as in `createUuidReader({ ...readersA, ...readersB })`. Do not call `createUuidReader` once for each package. The readers map has one `uuid` key, so one reader replaces the other.
@@ -2292,12 +2300,9 @@ export type IsoBoxReader<B extends {
 }, V extends IsoInt64 = number> = (cursor: IsoBoxReadCursor<V>, type: B["type"]) => B | undefined;
 
 // @public
-export type IsoBoxReaderMap<V extends IsoInt64 = number> = { [K in Exclude<keyof IsoBoxMap, "uuid">]?: IsoBoxReader<IsoBoxMap<V>[K], V>; } & {
+export type IsoBoxReaderMap<V extends IsoInt64 = number> = { [K in keyof IsoBoxMap]?: IsoBoxReader<IsoBoxMap<V>[K], V>; } & {
     url?: IsoBoxReader<IsoBoxMap<V>["url "], V>;
     urn?: IsoBoxReader<IsoBoxMap<V>["urn "], V>;
-    uuid?: {
-        r(cursor: IsoBoxReadCursor<V>, type: "uuid"): IsoUuidBox | undefined;
-    }["r"];
 };
 
 // @public
@@ -2457,14 +2462,14 @@ export type IsoRawBox = {
 export type IsoUuidBox = IsoCustomUuidBoxMap[keyof IsoCustomUuidBoxMap];
 
 // @public
-export type IsoUuidBoxReader<U extends keyof IsoCustomUuidBoxMap, V extends IsoInt64 = number> = (cursor: IsoBoxReadCursor<V>, userType: U) => IsoCustomUuidBoxMap[U];
+export type IsoUuidBoxReader<U extends keyof IsoCustomUuidBoxMap, V extends IsoInt64 = number> = (cursor: IsoBoxReadCursor<V>, userType: U) => IsoCustomUuidBoxMap[U] | undefined;
 
 // @public
 export type IsoUuidBoxReaderMap<V extends IsoInt64 = number> = [keyof IsoCustomUuidBoxMap] extends [never] ? Record<string, {
     r(cursor: IsoBoxReadCursor<V>, userType: string): {
         type: "uuid";
         userType: string;
-    };
+    } | undefined;
 }["r"] | undefined> : { [U in keyof IsoCustomUuidBoxMap]?: IsoUuidBoxReader<U, V>; };
 
 // @public

@@ -8,7 +8,6 @@ import type { IsoInt64 } from './IsoInt64.ts'
  * The position is the first byte after the box header. For a `uuid` box, the position is the first byte of `usertype`.
  * The result is the complete box with its `type` field.
  * A reader can also return `undefined`. A function that reads a list of boxes then returns a raw box.
- * A built-in reader returns `undefined` for a box version that the syntax of the box does not define.
  * The type parameter `V` is the type of the 64-bit integer fields of the cursor that the reader accepts.
  *
  * @public
