@@ -1644,7 +1644,7 @@ The built-in writers write a `bigint` field with the exact value. See [Writing 6
 A minor release of the package can make two changes that affect existing code:
 
 - **A new default reader or writer.** `createDefaultReaderConfig` can get a reader for a box type that had none. A box of that type was a raw box before, and it is a parsed box after. `createDefaultWriterConfig` gets the writer in the same release. If your code needs a fixed set of readers, pass a `readers` map of your own. See [Using specific readers](#using-specific-readers).
-- **A new box type in `IsoBoxMap`.** If your program declares that box type in `IsoCustomBoxMap`, the program no longer compiles. Delete your declaration. Your reader and your writer can remain under the key if they use the box type of the package.
+- **A new box type in `IsoBoxMap`.** If your program declares that box type in `IsoCustomBoxMap`, your declaration still compiles. The key of `IsoBoxMap` then requires the fields of both types. For a type that differs from the box type of the package, the compiler reports two uses. The first use is your reader under the key. The second use is a box object of your type. With the reader of the package, a read of one of your fields after `isIsoBoxType` compiles and returns `undefined`. Delete your declaration. Your reader and your writer can remain under the key if they use the box type of the package.
 
 The changelog of each release lists the new readers, writers, and box types.
 

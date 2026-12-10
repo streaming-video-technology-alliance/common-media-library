@@ -57,6 +57,7 @@ and this project adheres to
 
 ### Fixed
 
+- The guide [Reading boxes](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#changes-in-a-minor-release) now states what the compiler reports for a box type in both `IsoBoxMap` and `IsoCustomBoxMap`. The earlier text stated that the program no longer compiles ([#816](https://github.com/streaming-video-technology-alliance/common-media-library/pull/816)).
 - The TSDoc of `AudioSampleEntryType` and `VisualSampleEntryType` now states that the default configuration has a reader and a writer for each type. The earlier text stated that some types have no reader and no writer ([#809](https://github.com/streaming-video-technology-alliance/common-media-library/pull/809)).
 
 ## [2.2.0] - 2026-12-09
