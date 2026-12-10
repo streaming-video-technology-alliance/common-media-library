@@ -14,14 +14,15 @@ import {
 import {
 	CODEC_PARAMETER_CASES,
 	codecParameterTable,
+	EMPTY_ENTRY,
+	emptyEntries,
 	emptyEntryTable,
+	ENTRY_COUNT_CASES,
 	LONG_TABLE,
 	SHORT_TABLE,
 } from '../util/ssrtBoxes.ts'
 import { boxBytes } from '../util/wideBoxes.ts'
 import { writeWith } from '../util/writeWith.ts'
-
-const EMPTY_ENTRY: SubSampleReferenceTableEntry = { discardable: 0, cspLengthMinus1: 0 }
 
 function table(
 	entries: SubSampleReferenceTableEntry[],
@@ -128,18 +129,10 @@ describe('writeSsrt', function () {
 		})
 	}
 
-	for (const [count, isShortRef] of [
-		[0, 1],
-		[127, 1],
-		[0, 0],
-		[300, 0],
-		[32767, 0],
-	] as const) {
+	for (const [count, isShortRef] of ENTRY_COUNT_CASES) {
 		it(`should write ${count} entries with an isShortRef of ${isShortRef}`, function () {
-			const entries = Array.from({ length: count }, () => EMPTY_ENTRY)
-
 			assert.deepStrictEqual(
-				writeWith(writeSsrt, table(entries, isShortRef)),
+				writeWith(writeSsrt, table(emptyEntries(count), isShortRef)),
 				emptyEntryTable(count, isShortRef),
 			)
 		})
@@ -190,18 +183,12 @@ describe('writeSsrt', function () {
 		['isShortRef above 1', table([], 2), 'isShortRef must be an integer from 0 to 1, received 2'],
 		[
 			'128 entries and an isShortRef of 1',
-			table(
-				Array.from({ length: 128 }, () => EMPTY_ENTRY),
-				1,
-			),
+			table(emptyEntries(128), 1),
 			'ssrt entries.length must be an integer from 0 to 127, received 128',
 		],
 		[
 			'32768 entries and an isShortRef of 0',
-			table(
-				Array.from({ length: 32768 }, () => EMPTY_ENTRY),
-				0,
-			),
+			table(emptyEntries(32768), 0),
 			'ssrt entries.length must be an integer from 0 to 32767, received 32768',
 		],
 		[

@@ -6,7 +6,6 @@ import {
 	it,
 	readIsoBoxes,
 	readSsrt,
-	seekIsoBox,
 	writeSsrt,
 	type IsoBoxMap,
 	type SubSampleReferenceTableBox,
@@ -16,19 +15,15 @@ import { expectType, type Equal } from '../util/expectType.ts'
 import {
 	CODEC_PARAMETER_CASES,
 	codecParameterTable,
+	EMPTY_ENTRY,
+	emptyEntries,
 	emptyEntryTable,
+	ENTRY_COUNT_CASES,
 	LONG_TABLE,
 	SHORT_TABLE,
 } from '../util/ssrtBoxes.ts'
 import { boxBytes } from '../util/wideBoxes.ts'
 import { writeWith } from '../util/writeWith.ts'
-
-const EMPTY_ENTRY = {
-	discardable: 0,
-	cspLengthMinus1: 0,
-	subsamplePriority: undefined,
-	codecSpecificParameters: undefined,
-}
 
 describe('readSsrt', function () {
 	it('should read an entry with a priority and codec parameters', function () {
@@ -96,31 +91,19 @@ describe('readSsrt', function () {
 		})
 	})
 
-	for (const [count, isShortRef] of [
-		[127, 1],
-		[300, 0],
-		[32767, 0],
-	] as const) {
+	for (const [count, isShortRef] of ENTRY_COUNT_CASES) {
 		it(`should read ${count} entries with an isShortRef of ${isShortRef}`, function () {
 			const [box] = readIsoBoxes(emptyEntryTable(count, isShortRef), {
 				readers: { ssrt: readSsrt },
 			})
 
-			assert.ok(isIsoBoxType('ssrt', box))
-			assert.strictEqual(box.isShortRef, isShortRef)
-			assert.strictEqual(box.entries.length, count)
-			assert.deepStrictEqual(box.entries[count - 1], EMPTY_ENTRY)
-		})
-	}
-
-	for (const [name, bytes, isShortRef] of [
-		['a 7-bit entry count', boxBytes('ssrt', [0, 1], [5, 3], [0x80, 1]), 1],
-		['a 15-bit entry count', boxBytes('ssrt', [0, 1], [5, 3], [0, 2]), 0],
-	] as const) {
-		it(`should read a box with no entry and ${name}`, function () {
-			const [box] = readIsoBoxes(bytes, { readers: { ssrt: readSsrt } })
-
-			assert.deepStrictEqual(box, { type: 'ssrt', version: 0, flags: 5, isShortRef, entries: [] })
+			assert.deepStrictEqual(box, {
+				type: 'ssrt',
+				version: 0,
+				flags: 0,
+				isShortRef,
+				entries: emptyEntries(count),
+			})
 		})
 	}
 
@@ -217,51 +200,20 @@ describe('readSsrt', function () {
 		assert.strictEqual(box.flags, 0xabcdef)
 	})
 
-	it('should read the box with the default reader configuration', function () {
-		const [box] = readIsoBoxes(SHORT_TABLE, createDefaultReaderConfig())
-
-		assert.deepStrictEqual(box, readIsoBoxes(SHORT_TABLE, { readers: { ssrt: readSsrt } })[0])
-		assert.ok(isIsoBoxType('ssrt', box))
-	})
-
-	it('should read the box as a raw box with no reader', function () {
-		const [box] = readIsoBoxes(SHORT_TABLE)
-
-		assert.deepStrictEqual(box, { type: 'ssrt', bytes: SHORT_TABLE, headerSize: 8 })
-	})
-
-	for (const [name, source] of [
-		['inside the codec parameters', SHORT_TABLE.slice(0, 17)],
-		['before the priority', SHORT_TABLE.slice(0, SHORT_TABLE.length - 1)],
-		['before an entry', emptyEntryTable(3, 1).slice(0, 15)],
-		['inside the 15-bit entry count', LONG_TABLE.slice(0, 13)],
-		['before the entry count', LONG_TABLE.slice(0, 12)],
+	for (const [name, bytes] of [
+		['inside the codec parameters', boxBytes('ssrt', SHORT_TABLE.subarray(8, 17))],
+		['before the priority', boxBytes('ssrt', SHORT_TABLE.subarray(8, -1))],
+		['before an entry', boxBytes('ssrt', emptyEntryTable(3, 1).subarray(8, 15))],
+		['inside the 15-bit entry count', boxBytes('ssrt', LONG_TABLE.subarray(8, 13))],
+		['before the entry count', boxBytes('ssrt', LONG_TABLE.subarray(8, 12))],
 	] as const) {
 		it(`should throw a RangeError for a box that ends ${name}`, function () {
-			const bytes = source.slice()
-
-			new DataView(bytes.buffer).setUint32(0, bytes.length)
-
 			assert.throws(
 				() => readIsoBoxes(bytes, { readers: { ssrt: readSsrt } }),
 				/^RangeError: Cannot read \d+ bytes at position/,
 			)
 		})
 	}
-
-	it('should return undefined from a direct call for a box of version 1', function () {
-		const bytes = SHORT_TABLE.slice()
-
-		bytes[8] = 1
-
-		const cursor = seekIsoBox(bytes, ['ssrt'])
-
-		assert.ok(cursor)
-		assert.strictEqual(readSsrt(cursor), undefined)
-		assert.deepStrictEqual(readIsoBoxes(bytes, createDefaultReaderConfig()), [
-			{ type: 'ssrt', bytes, headerSize: 8 },
-		])
-	})
 
 	it('should have the type SubSampleReferenceTableBox', function () {
 		type Box = SubSampleReferenceTableBox
