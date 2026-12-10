@@ -62,6 +62,7 @@ and this project adheres to
 - A literal `type` is no longer enough for a `subs` or `emsg` box object in a variable. The write call also needs a literal type for `version`. Give the variable the box type, or use `satisfies` ([#810](https://github.com/streaming-video-technology-alliance/common-media-library/pull/810)).
 - A custom reader for `subs` or `emsg` that returns the result of `readUint8` as `version` no longer compiles. Test the value with `!==`, or use a cast. A test with `>` does not narrow a `number` ([#810](https://github.com/streaming-video-technology-alliance/common-media-library/pull/810)).
 - The write functions no longer find a writer that the `writers` map inherits from a prototype. Add each writer to the map as an own property. The guide [Migrating to version 3](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/migrating-to-v3.md#inherited-writers) lists the maps that this change affects ([#817](https://github.com/streaming-video-technology-alliance/common-media-library/pull/817)).
+- `writeSubs` now names `subsamplePriority` in the `RangeError` for a priority outside 0 to 255 in a box of version 0 or 1. Earlier releases name `writeUint8: value` in that message.
 
 ### Removed
 

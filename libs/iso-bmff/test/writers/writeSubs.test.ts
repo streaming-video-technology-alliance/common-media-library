@@ -241,6 +241,36 @@ describe('writeSubs', function () {
 		})
 	}
 
+	for (const version of [0, 1] as const) {
+		it(`should name subsamplePriority in the RangeError for a version ${version} box object`, function () {
+			assert.throws(
+				() =>
+					writeWith(writeSubs, {
+						type: 'subs',
+						version,
+						flags: 0,
+						entries: [
+							{
+								sampleDelta: 1,
+								subsamples: [
+									{
+										subsampleSize: 6,
+										subsamplePriority: 256,
+										discardable: 0,
+										codecSpecificParameters: 0,
+									},
+								],
+							},
+						],
+					}),
+				{
+					name: 'RangeError',
+					message: 'subsamplePriority must be an integer from 0 to 255, received 256',
+				},
+			)
+		})
+	}
+
 	it('should throw a RangeError for a 16-bit subsampleSize above 65535 in a version 2 box object', function () {
 		assert.throws(
 			() => writeWith(writeSubs, version2([{ subsampleSize: 65536, referenceIdx: 1 }])),
