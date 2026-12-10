@@ -15,9 +15,9 @@ and this project adheres to
 - The types `SubSampleInformationSubsampleV2` and `SubSampleReferenceTableEntry` describe a sub-sample of a `subs` box of version 2 ([#810](https://github.com/streaming-video-technology-alliance/common-media-library/pull/810)).
 - `FullBox` has a type parameter for the type of `version`. The default is `number`, so a use with no type argument does not change ([#810](https://github.com/streaming-video-technology-alliance/common-media-library/pull/810)).
 - `SubSampleInformationEntry` has a type parameter for the type of a sub-sample. The default is `SubSampleInformationSubsample`, so a use with no type argument does not change ([#810](https://github.com/streaming-video-technology-alliance/common-media-library/pull/810)).
-- The guide [Reading boxes](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#readers-of-the-enclosing-boxes) has a new section on the readers of the enclosing boxes. A reader for a box inside `stsd`, `dref`, `meta`, or a sample entry needs a reader for each enclosing box. The section has an example for the `schm` and `tenc` boxes of an encrypted track ([#744](https://github.com/streaming-video-technology-alliance/common-media-library/issues/744)).
-- The guide [Reading boxes](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#reading-the-tracks-of-an-init-segment) has a new example for the tracks of an init segment. The example reads the track ID, the timescale, the handler type, and the sample entry type of each track ([#691](https://github.com/streaming-video-technology-alliance/common-media-library/issues/691)).
-- The guides have new examples for `readPssh` and `writePssh`. The README now names `@svta/cml-drm` for the pssh box of a key system ([#695](https://github.com/streaming-video-technology-alliance/common-media-library/issues/695)).
+- The guide [Reading boxes](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#readers-of-the-enclosing-boxes) has a new section on the readers of the enclosing boxes. A reader for a box inside `stsd`, `dref`, `meta`, or a sample entry needs a reader for each enclosing box. The section has an example for the `schm` and `tenc` boxes of an encrypted track ([#817](https://github.com/streaming-video-technology-alliance/common-media-library/pull/817)).
+- The guide [Reading boxes](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#reading-the-tracks-of-an-init-segment) has a new example for the tracks of an init segment. The example reads the track ID, the timescale, the handler type, and the sample entry type of each track ([#817](https://github.com/streaming-video-technology-alliance/common-media-library/pull/817)).
+- The guides have new examples for `readPssh` and `writePssh`. The README now names `@svta/cml-drm` for the pssh box of a key system ([#817](https://github.com/streaming-video-technology-alliance/common-media-library/pull/817)).
 
 ### Changed
 
@@ -55,9 +55,9 @@ and this project adheres to
 ### Fixed
 
 - The TSDoc of `AudioSampleEntryType` and `VisualSampleEntryType` now states that the default configuration has a reader and a writer for each type. The earlier text stated that some types have no reader and no writer ([#809](https://github.com/streaming-video-technology-alliance/common-media-library/pull/809)).
-- `writeChildBoxes` now throws `No writer found for box type` for a box type such as `constructor` or `__proto__`. Before, a property name of `Object.prototype` gave empty bytes or a `TypeError`. The other write functions follow the same rule ([#742](https://github.com/streaming-video-technology-alliance/common-media-library/issues/742)).
-- The write functions no longer find a writer that the `writers` map inherits from a prototype. Add each writer to the map as an own property ([#742](https://github.com/streaming-video-technology-alliance/common-media-library/issues/742)).
-- The TSDoc of the `maxDepth` option now states that a negative value or `NaN` visits no box ([#745](https://github.com/streaming-video-technology-alliance/common-media-library/issues/745)).
+- `writeChildBoxes` now throws `No writer found for box type` for a box type such as `constructor` or `__proto__`. Before, a property name of `Object.prototype` gave empty bytes or a `TypeError`. The other write functions follow the same rule ([#817](https://github.com/streaming-video-technology-alliance/common-media-library/pull/817)).
+- The write functions no longer find a writer that the `writers` map inherits from a prototype. Add each writer to the map as an own property ([#817](https://github.com/streaming-video-technology-alliance/common-media-library/pull/817)).
+- The TSDoc of the `maxDepth` option now states that a negative value or `NaN` visits no box ([#817](https://github.com/streaming-video-technology-alliance/common-media-library/pull/817)).
 
 ## [2.2.0] - 2026-12-09
 
