@@ -90,14 +90,15 @@ Version 3.0.0 removes these parts:
 - The `meco` key of `IsoBoxMap` and `IsoBoxContainerMap`.
 - The `meco` item of `CONTAINERS`.
 
-A prototype shows the result for a `meco` box with one child box:
+The table shows the result for a `meco` box with one child box:
 
 | Call | Version 2 | Version 3.0.0 |
 |---|---|---|
 | `readIsoBoxes` | A box with the child box in `boxes` | A raw box with `bytes` |
 | `writeIsoBoxes` with that result | The same bytes | The same bytes |
 | `isContainer` with that result | `true` | `false` |
-| A search for a box inside the `meco` box | Finds the box | Does not find the box |
+| `findIsoBox`, `filterIsoBoxes`, or `traverseIsoBoxes` for a box inside the `meco` box | Finds the box | Does not find the box |
+| `seekIsoBox` or `seekIsoBoxes` with a path through `meco` | Finds the box | Finds the box |
 
 An adopter that needs the child boxes declares the box type and adds a reader to the configuration:
 
@@ -133,22 +134,22 @@ The package has no reader for the `mere` box, which clause 8.11.8 removes in the
 ### Compatibility
 
 - **Compile time.** The compiler reports each old type name, each import of `readMeco` or `writeMeco`, and each old field name on a typed box.
-- **Run time.** A read of an old field name returns `undefined`. Code that reads a field by a string key gets no compile error. In the prototype, `writeElst` throws a `RangeError` for an entry with the old field name.
+- **Run time.** A read of an old field name returns `undefined`. The compiler does not report an old field name on a value of the type `any`. `writeElst` and `writeTfra` throw a `RangeError` for an entry that has only the old field name. `writeMfro` throws a `RangeError` for a box that has only `mfraSize`.
 - **The `meco` box.** The table of [The `meco` box](#the-meco-box) shows the changes.
 
 The migration guide of version 3.0.0 gets one row for each line of the [Summary](#summary) table.
 
 ### Cost
 
-The measurement packs the source of `main` and a prototype of this RFC. The numbers are bytes of a minified bundle after gzip.
+The measurement packs the source before and after the implementation in [pull request 808](https://github.com/streaming-video-technology-alliance/common-media-library/pull/808). The numbers are bytes of a minified bundle after gzip.
 
-| Bundle | `main` | Prototype |
+| Bundle | Before the change | After the change |
 |---|---|---|
-| `readIsoBoxes` | 1,054 | 1,051 |
-| `readIsoBoxes` and `createDefaultReaderConfig` | 4,646 | 4,647 |
+| `readIsoBoxes` | 1,126 | 1,122 |
+| `readIsoBoxes` and `createDefaultReaderConfig` | 4,784 | 4,784 |
 | `writeIsoBoxes` and `createDefaultWriterConfig` | 5,046 | 5,043 |
-| The readers and writers of `elst`, `mfro`, and `tfra` | 1,909 | 1,909 |
-| Every export | 11,968 | 11,949 |
+| The readers and writers of `elst`, `mfro`, and `tfra` | 1,922 | 1,923 |
+| Every export | 12,195 | 12,178 |
 
 No reader gets a new statement, so the read time does not change.
 
@@ -171,7 +172,7 @@ The package then has names of two editions after version 3.0.0, and an adopter n
 
 ### Keep the `meco` functions
 
-The table of [Cost](#cost) shows the size of the removal and the renames together: 19 bytes in a bundle with every export. For an adopter that imports only `readIsoBoxes`, the item of `CONTAINERS` costs 3 bytes. The reason for the removal is the rule, not the size: the current edition has no definition that the package can follow. See question 1.
+The table of [Cost](#cost) shows the size of the removal and the renames together: 17 bytes in a bundle with every export. For an adopter that imports only `readIsoBoxes`, the item of `CONTAINERS` costs 4 bytes. The reason for the removal is the rule, not the size: the current edition has no definition that the package can follow. See question 1.
 
 ## Prior art
 
@@ -208,3 +209,5 @@ The maintainer decided each question on 2026-12-07.
 Accepted on 2026-12-09. The maintainer decided the three [unresolved questions](#unresolved-questions) on 2026-12-07.
 
 The 2026 edition is the current edition. With its names, an adopter finds each name of the package in the current text. A major version is the release for a rename, so the change is part of version 3.0.0.
+
+Amended on 2026-12-09, with the implementation in [#808](https://github.com/streaming-video-technology-alliance/common-media-library/pull/808). [Cost](#cost) now has the measured size of the implementation. [Compatibility](#compatibility) now lists each writer that throws, and the one case with no compile error. The table of [The `meco` box](#the-meco-box) now has a row for `seekIsoBox` and `seekIsoBoxes`. The names and the decisions have no change.
