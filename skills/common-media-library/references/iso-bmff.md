@@ -1647,7 +1647,7 @@ In the examples, `buffer` holds the bytes of a segment.
 
 ## Traversing boxes
 
-The `traverseIsoBoxes` function traverses box iterators and returns a generator of boxes. It takes an iterable of boxes and one optional configuration with two options. `depthFirst` selects a depth-first or a breadth-first traversal, and the default is `true`. `maxDepth` is the maximum depth, and the default is `Infinity`. A maximum depth of 0 traverses only the root boxes.
+The `traverseIsoBoxes` function traverses box iterators and returns a generator of boxes. It takes an iterable of boxes and one optional configuration with two options. `depthFirst` selects a depth-first or a breadth-first traversal, and the default is `true`. `maxDepth` is the maximum depth, and the default is `Infinity`. A maximum depth of 0 traverses only the root boxes. A negative value or `NaN` visits no box.
 
 The read in these examples has no reader, so each box outside `CONTAINERS` is a raw box. Every box has its four-character code in `type`.
 

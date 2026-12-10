@@ -54,6 +54,7 @@ and this project adheres to
 - The TSDoc of `AudioSampleEntryType` and `VisualSampleEntryType` now states that the default configuration has a reader and a writer for each type. The earlier text stated that some types have no reader and no writer ([#809](https://github.com/streaming-video-technology-alliance/common-media-library/pull/809)).
 - `writeChildBoxes` now throws `No writer found for box type` for a box type such as `constructor` or `__proto__`. Before, a property name of `Object.prototype` gave empty bytes or a `TypeError`. The other write functions follow the same rule ([#742](https://github.com/streaming-video-technology-alliance/common-media-library/issues/742)).
 - The write functions no longer find a writer that the `writers` map inherits from a prototype. Add each writer to the map as an own property ([#742](https://github.com/streaming-video-technology-alliance/common-media-library/issues/742)).
+- The TSDoc of the `maxDepth` option now states that a negative value or `NaN` visits no box ([#745](https://github.com/streaming-video-technology-alliance/common-media-library/issues/745)).
 
 ## [2.2.0] - 2026-12-09
 
