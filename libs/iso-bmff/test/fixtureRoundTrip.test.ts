@@ -93,6 +93,7 @@ const BOXES: Record<string, number> = {
 	skip: 0,
 	smhd: 5,
 	ssix: 1,
+	ssrt: 0,
 	stco: 13,
 	sthd: 2,
 	stsc: 13,

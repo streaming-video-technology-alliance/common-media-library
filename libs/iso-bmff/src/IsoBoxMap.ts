@@ -51,6 +51,7 @@ import type { SegmentIndexBox } from './boxes/SegmentIndexBox.ts'
 import type { SegmentTypeBox } from './boxes/SegmentTypeBox.ts'
 import type { SoundMediaHeaderBox } from './boxes/SoundMediaHeaderBox.ts'
 import type { SubSampleInformationBox } from './boxes/SubSampleInformationBox.ts'
+import type { SubSampleReferenceTableBox } from './boxes/SubSampleReferenceTableBox.ts'
 import type { SubsegmentIndexBox } from './boxes/SubsegmentIndexBox.ts'
 import type { SubtitleMediaHeaderBox } from './boxes/SubtitleMediaHeaderBox.ts'
 import type { SubTrackBox } from './boxes/SubTrackBox.ts'
@@ -162,6 +163,7 @@ export type IsoBuiltInBoxMap<V extends IsoInt64 = number> = {
 	skip: FreeSpaceBox<'skip'>
 	smhd: SoundMediaHeaderBox
 	ssix: SubsegmentIndexBox
+	ssrt: SubSampleReferenceTableBox
 	stbl: SampleTableBox<V>
 	stco: ChunkOffsetBox
 	sthd: SubtitleMediaHeaderBox

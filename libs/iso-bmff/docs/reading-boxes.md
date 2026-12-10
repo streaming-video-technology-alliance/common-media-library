@@ -67,7 +67,7 @@ ISO/IEC 14496-12:2026, clause 4.2.2, requires a reader to skip a full box if the
 |---|---|
 | `readCtts`, `readElst`, `readEmsg`, `readMdhd`, `readMehd`, `readMvhd`, `readPrft`, `readSidx`, `readStsd`, `readTfdt`, `readTfra`, `readTkhd`, `readTrun` | 0 and 1 |
 | `readSubs` | 0, 1, and 2 |
-| `readArdi`, `readCo64`, `readDref`, `readElng`, `readHdlr`, `readKind`, `readLabl`, `readMeta`, `readMfhd`, `readMfro`, `readPrsl`, `readSchm`, `readSdtp`, `readSmhd`, `readSsix`, `readStco`, `readSthd`, `readStsc`, `readStss`, `readStsz`, `readStts`, `readStz2`, `readTfhd`, `readTrex`, `readUrl`, `readUrn`, `readVmhd` | 0 |
+| `readArdi`, `readCo64`, `readDref`, `readElng`, `readHdlr`, `readKind`, `readLabl`, `readMeta`, `readMfhd`, `readMfro`, `readPrsl`, `readSchm`, `readSdtp`, `readSmhd`, `readSsix`, `readSsrt`, `readStco`, `readSthd`, `readStsc`, `readStss`, `readStsz`, `readStts`, `readStz2`, `readTfhd`, `readTrex`, `readUrl`, `readUrn`, `readVmhd` | 0 |
 | `readPssh`, `readTenc` | Every version. The syntax of these boxes defines a layout for each version. |
 
 A built-in reader of a box that is not a full box has no version to test. That reader returns a box object for every box, with two exceptions. A reader of an audio sample entry returns `undefined` for an entry with no ISO layout. See [Audio sample entries with no ISO layout](#audio-sample-entries-with-no-iso-layout). The reader of the `uuid` key returns `undefined` for a user type with no reader.
@@ -134,7 +134,7 @@ if (subs && subs.version !== 2) {
 
 ISO/IEC 14496-12:2026 defines version 2 of the `subs` box. A sub-sample of a version 2 box has one of two forms:
 
-- The first form has `referenceIdx`, the index of an entry in the table of an `ssrt` box. The package has no reader for the `ssrt` box, so that box is a raw box.
+- The first form has `referenceIdx`, the index of an entry in the table of an `ssrt` box. `readSsrt` reads that box, and `entries` of its result is the table. The `ssrt` box has the same `flags` value as the `subs` box.
 - The second form has `discardable` and `cspLengthMinus1`. `subsamplePriority` and `codecSpecificParameters` are `undefined` if the box does not have the two fields.
 
 Every other box type has `version: number`.

@@ -6,7 +6,7 @@ import type { SubSampleReferenceTableEntry } from './SubSampleReferenceTableEntr
  * ISO/IEC 14496-12:2026 - 8.7.7
  *
  * A sub-sample has one of two forms.
- * The first form has `referenceIdx`, the index of an entry in the Sub-Sample Reference Table Box (`ssrt`).
+ * The first form has `referenceIdx`, the index of an entry in `entries` of a `SubSampleReferenceTableBox` (`ssrt`).
  * The second form has the properties of the sub-sample.
  *
  * @public

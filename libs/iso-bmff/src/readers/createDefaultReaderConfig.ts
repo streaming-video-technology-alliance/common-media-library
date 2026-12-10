@@ -43,6 +43,7 @@ import { readSidx } from './readSidx.ts'
 import { readSkip } from './readSkip.ts'
 import { readSmhd } from './readSmhd.ts'
 import { readSsix } from './readSsix.ts'
+import { readSsrt } from './readSsrt.ts'
 import { readStco } from './readStco.ts'
 import { readSthd } from './readSthd.ts'
 import { readStsc } from './readStsc.ts'
@@ -147,6 +148,7 @@ export function createDefaultReaderConfig(options?: { int64?: IsoInt64Reader }):
 			skip: readSkip,
 			smhd: readSmhd,
 			ssix: readSsix,
+			ssrt: readSsrt,
 			stco: readStco,
 			sthd: readSthd,
 			stsc: readStsc,

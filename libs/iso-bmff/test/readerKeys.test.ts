@@ -162,6 +162,7 @@ const ROWS: [type: string, body: Uint8Array, keys: string[]][] = [
 	['skip', new Uint8Array(0), ['type', 'data']],
 	['smhd', new Uint8Array(8), [...FULL, 'balance']],
 	['ssix', new Uint8Array(8), [...FULL, 'subsegments']],
+	['ssrt', new Uint8Array(6), [...FULL, 'isShortRef', 'entries']],
 	['stco', new Uint8Array(8), [...FULL, 'chunkOffset']],
 	['sthd', new Uint8Array(4), FULL],
 	['stsc', new Uint8Array(8), [...FULL, 'entries']],
