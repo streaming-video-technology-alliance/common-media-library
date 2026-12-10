@@ -114,7 +114,7 @@ The first table has the 13 readers of a box with more than one layout.
 | `readMehd` | 8.8.2 | 0, 1 | The comment `// version==0` on the `else` branch |
 | `readTfdt` | 8.8.12 | 0, 1 | Same as `mvhd` |
 | `readTfra` | 8.8.10 | 0, 1 | A test of `version==1` with an `else` branch |
-| `readSubs` | 8.7.7 | 0, 1 | The semantics state "0, 1 or 2". The package has no reader for the layout of version 2. |
+| `readSubs` | 8.7.7 | 0, 1, 2 | The semantics state "0, 1 or 2". The [union on `version` RFC](iso-bmff-subs-version-2.md) has the layout of version 2. |
 | `readTrun` | 8.8.8 | 0, 1 | A test of `version == 0` with an `else` branch |
 | `readSidx` | 8.14.3 | 0, 1 | A test of `version==0` with an `else` branch |
 | `readPrft` | 8.14.5 | 0, 1 | A test of `version==0` with an `else` branch |
@@ -132,7 +132,7 @@ The second table has the 28 readers of a box with one layout.
 
 For a version outside its row, each of the 41 readers reads the version byte and returns `undefined`. The reader reads no other byte. After the call, `cursor.pos` is one byte after the start of the box body.
 
-So a `subs` box of version 2 is a raw box. A reader for that layout is a separate change. See [Future possibilities](#future-possibilities).
+`readSubs` reads a `subs` box of version 2 with the layout of the [union on `version` RFC](iso-bmff-subs-version-2.md). Before the amendment of that RFC on 2026-12-09, a `subs` box of version 2 was a raw box.
 
 ### Readers with no change
 
@@ -182,7 +182,7 @@ export function readTfdt<V extends IsoInt64>(
 
 No writer changes. A writer still accepts a box object with any version and follows the syntax, as in 2.1.0. A raw box writes its bytes. So a read and then a write of a box with an unknown version return the source bytes.
 
-The [union on `version` RFC](iso-bmff-subs-version-2.md) defines one exception. `writeSubs` throws a `RangeError` for a box object of version 2, because that box object has other fields than versions 0 and 1.
+`writeSubs` writes a box object of version 2 with the layout of the [union on `version` RFC](iso-bmff-subs-version-2.md). Before the amendment of 2026-12-09, that RFC defined a `RangeError` of `writeSubs` for version 2. The package does not have that error.
 
 To write a box with a version that the package does not know, pass a raw box. The write functions copy its bytes.
 
@@ -299,7 +299,7 @@ The maintainer decided each question on 2026-12-07.
 
 ## Future possibilities
 
-- A reader and a writer for version 2 of the `subs` box. The reader then returns a box where it returned `undefined`. The type of a subsample record changes with that layout, so the change needs its own proposal.
+- A reader and a writer for version 2 of the `subs` box. The reader then returns a box where it returned `undefined`. The type of a subsample record changes with that layout, so the change needs its own proposal. The [union on `version` RFC](iso-bmff-subs-version-2.md) is that proposal, and version 3.0.0 has both functions.
 - A new known version of a box, when a later edition of the spec defines one.
 
 ## Final Decision
@@ -309,3 +309,5 @@ Accepted on 2026-12-09. The maintainer decided the four [unresolved questions](#
 The rule follows clause 4.2.2 of ISO/IEC 14496-12:2026: a reader skips a box with an unrecognized version. An adopter then gets no box object with the fields of another version. The change is part of version 3.0.0.
 
 Amended on 2026-12-09, with the implementation in [#807](https://github.com/streaming-video-technology-alliance/common-media-library/pull/807). The `uuid` key of `IsoBoxReaderMap` has the type `IsoBoxReader`, and the result type of `IsoUuidBoxReader` includes `undefined`. The maintainer accepted both type changes in that pull request.
+
+Amended again on 2026-12-09, with the implementation in [#810](https://github.com/streaming-video-technology-alliance/common-media-library/pull/810). `readSubs` now knows version 2, and `writeSubs` has no error for version 2. [Known versions](#known-versions), [Writers](#writers), and [Future possibilities](#future-possibilities) now state that behavior. The rule and the decisions have no change.
