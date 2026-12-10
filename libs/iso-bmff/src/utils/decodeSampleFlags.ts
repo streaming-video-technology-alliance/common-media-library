@@ -30,6 +30,8 @@ export type SampleFlags = {
  *
  * The function does not return the 4 reserved bits.
  *
+ * The function does not check its input. The function reads the low 32 bits of the number, as the `>>>` operator does.
+ *
  * @param flags - The sample flags, such as `defaultSampleFlags` of a `trex` box.
  * @returns The fields of the sample flags.
  *

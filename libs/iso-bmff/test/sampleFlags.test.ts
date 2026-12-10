@@ -1,4 +1,11 @@
-import { assert, decodeSampleFlags, describe, encodeSampleFlags, it } from './util/box.ts'
+import {
+	assert,
+	decodeSampleFlags,
+	describe,
+	encodeSampleFlags,
+	it,
+	type SampleFlags,
+} from './util/box.ts'
 
 describe('decodeSampleFlags and encodeSampleFlags', function () {
 	it('should encode and decode the flags of a sample that is not a sync sample', function () {
@@ -30,6 +37,13 @@ describe('decodeSampleFlags and encodeSampleFlags', function () {
 		assert.strictEqual(encodeSampleFlags({}), 0)
 	})
 
+	it('should encode a field with the value undefined as 0', function () {
+		assert.strictEqual(
+			encodeSampleFlags({ sampleDependsOn: undefined, sampleIsNonSyncSample: 1 }),
+			0x00010000,
+		)
+	})
+
 	it('should place each field at its bits', function () {
 		assert.strictEqual(encodeSampleFlags({ isLeading: 3 }), 0x0c000000)
 		assert.strictEqual(encodeSampleFlags({ sampleDependsOn: 3 }), 0x03000000)
@@ -59,14 +73,38 @@ describe('decodeSampleFlags and encodeSampleFlags', function () {
 		assert.strictEqual(encodeSampleFlags(decodeSampleFlags(0xffffffff)), 0x0fffffff)
 	})
 
-	it('should throw a RangeError for a field outside its range', function () {
-		assert.throws(
-			() => encodeSampleFlags({ isLeading: 4 }),
-			new RangeError('isLeading must be an integer from 0 to 3, received 4'),
-		)
-		assert.throws(() => encodeSampleFlags({ sampleIsNonSyncSample: 2 }), RangeError)
-		assert.throws(() => encodeSampleFlags({ sampleDegradationPriority: 0x10000 }), RangeError)
+	it('should decode the low 32 bits of a number that is not an unsigned 32-bit integer', function () {
+		assert.deepStrictEqual(decodeSampleFlags(-1), decodeSampleFlags(0xffffffff))
+		assert.deepStrictEqual(decodeSampleFlags(0x102000000), decodeSampleFlags(0x02000000))
+		assert.deepStrictEqual(decodeSampleFlags(1.9), decodeSampleFlags(1))
+		assert.deepStrictEqual(decodeSampleFlags(NaN), decodeSampleFlags(0))
+	})
+
+	it('should name the field and the range in the RangeError', function () {
+		const ranges: [keyof SampleFlags, number][] = [
+			['isLeading', 3],
+			['sampleDependsOn', 3],
+			['sampleIsDependedOn', 3],
+			['sampleHasRedundancy', 3],
+			['samplePaddingValue', 7],
+			['sampleIsNonSyncSample', 1],
+			['sampleDegradationPriority', 65535],
+		]
+
+		for (const [field, max] of ranges) {
+			assert.throws(
+				() => encodeSampleFlags({ [field]: max + 1 }),
+				new RangeError(`${field} must be an integer from 0 to ${max}, received ${max + 1}`),
+			)
+		}
+	})
+
+	it('should throw a RangeError for a field that is not an integer of its range', function () {
 		assert.throws(() => encodeSampleFlags({ samplePaddingValue: -1 }), RangeError)
 		assert.throws(() => encodeSampleFlags({ sampleDependsOn: 1.5 }), RangeError)
+		assert.throws(
+			() => encodeSampleFlags({ isLeading: NaN }),
+			new RangeError('isLeading must be an integer from 0 to 3, received NaN'),
+		)
 	})
 })
