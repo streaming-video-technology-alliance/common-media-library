@@ -5,7 +5,7 @@ description: Update code from version 2 to version 3.0.0
 
 # Migrating to Version 3
 
-Version 3.0.0 changes the result of a built-in reader for a box with an unknown version. It also changes the result of a reader of an audio sample entry for an entry with no ISO layout. The compiler reports each use of the result of a direct call as a box.
+Version 3.0.0 changes the result of a built-in reader for a box with an unknown version. It also changes the result of a reader of an audio sample entry for an entry with no ISO layout. It also changes the result of `readMeta` for a `meta` box with the QuickTime layout. The compiler reports each use of the result of a direct call as a box.
 
 Version 3.0.0 also makes the `subs` and `emsg` box types unions on `version`. Version 3.0.0 also reads and writes version 2 of the `subs` box. The compiler reports each use of the two box types that needs a change.
 
@@ -80,6 +80,18 @@ Test the result of a direct call before you read a field. In a list of boxes, na
 | A test of `entry.type` in `stsd.boxes`, then a read of `entry.channelCount` | `isIsoBoxType("mp4a", entry)`, which returns `false` for a raw box |
 | A sound description of a QuickTime file with an `entry_version` of 1 or 2 is an entry with wrong child boxes | The entry is a raw box. A custom reader returns its fields and its child boxes. See [Reading a field of the parent box](reading-boxes.md#reading-a-field-of-the-parent-box). |
 | An `AudioSampleEntryV1` in an `stsd` box of version 0 is an entry with its child boxes | The entry is a raw box. To read its child boxes, add a custom reader that reads them after the 28 bytes of fields. |
+
+## `meta` boxes with the QuickTime layout
+
+The QuickTime file format defines a `meta` box with no `version` and `flags`. In version 2 of the package, `readMeta` reads `version` and `flags` from every `meta` box. A write of the result for a box with the QuickTime layout drops the child boxes.
+
+In version 3.0.0, `readMeta` returns `undefined` for a `meta` box with the QuickTime layout. [`meta` boxes with the QuickTime layout](reading-boxes.md#meta-boxes-with-the-quicktime-layout) in the reading guide has the test for the layout and its limits. The result type of `readMeta` includes `undefined` for an unknown box version. The QuickTime layout adds no other compiler error. `MetaBox` and `writeMeta` do not change.
+
+| Package version 2 | Package version 3.0.0 |
+|---|---|
+| A `meta` box with the QuickTime layout is a box object with wrong `flags` and no child boxes | The box is a raw box, and a write returns the source bytes. A custom reader returns the child boxes. See [`meta` boxes with the QuickTime layout](reading-boxes.md#meta-boxes-with-the-quicktime-layout). |
+| A direct call of `readMeta` for that box returns the same box object | The call returns `undefined` |
+| With the `truncated` option `'throw'`, a read of that box throws a `RangeError` | The read throws no error |
 
 ## The `subs` and `emsg` box types
 

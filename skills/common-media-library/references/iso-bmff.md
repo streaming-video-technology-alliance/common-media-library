@@ -397,7 +397,7 @@ description: Update code from version 2 to version 3.0.0
 
 # Migrating to Version 3
 
-Version 3.0.0 changes the result of a built-in reader for a box with an unknown version. It also changes the result of a reader of an audio sample entry for an entry with no ISO layout. The compiler reports each use of the result of a direct call as a box.
+Version 3.0.0 changes the result of a built-in reader for a box with an unknown version. It also changes the result of a reader of an audio sample entry for an entry with no ISO layout. It also changes the result of `readMeta` for a `meta` box with the QuickTime layout. The compiler reports each use of the result of a direct call as a box.
 
 Version 3.0.0 also makes the `subs` and `emsg` box types unions on `version`. Version 3.0.0 also reads and writes version 2 of the `subs` box. The compiler reports each use of the two box types that needs a change.
 
@@ -472,6 +472,18 @@ Test the result of a direct call before you read a field. In a list of boxes, na
 | A test of `entry.type` in `stsd.boxes`, then a read of `entry.channelCount` | `isIsoBoxType("mp4a", entry)`, which returns `false` for a raw box |
 | A sound description of a QuickTime file with an `entry_version` of 1 or 2 is an entry with wrong child boxes | The entry is a raw box. A custom reader returns its fields and its child boxes. See [Reading a field of the parent box](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#reading-a-field-of-the-parent-box). |
 | An `AudioSampleEntryV1` in an `stsd` box of version 0 is an entry with its child boxes | The entry is a raw box. To read its child boxes, add a custom reader that reads them after the 28 bytes of fields. |
+
+## `meta` boxes with the QuickTime layout
+
+The QuickTime file format defines a `meta` box with no `version` and `flags`. In version 2 of the package, `readMeta` reads `version` and `flags` from every `meta` box. A write of the result for a box with the QuickTime layout drops the child boxes.
+
+In version 3.0.0, `readMeta` returns `undefined` for a `meta` box with the QuickTime layout. [`meta` boxes with the QuickTime layout](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#meta-boxes-with-the-quicktime-layout) in the reading guide has the test for the layout and its limits. The result type of `readMeta` includes `undefined` for an unknown box version. The QuickTime layout adds no other compiler error. `MetaBox` and `writeMeta` do not change.
+
+| Package version 2 | Package version 3.0.0 |
+|---|---|
+| A `meta` box with the QuickTime layout is a box object with wrong `flags` and no child boxes | The box is a raw box, and a write returns the source bytes. A custom reader returns the child boxes. See [`meta` boxes with the QuickTime layout](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#meta-boxes-with-the-quicktime-layout). |
+| A direct call of `readMeta` for that box returns the same box object | The call returns `undefined` |
+| With the `truncated` option `'throw'`, a read of that box throws a `RangeError` | The read throws no error |
 
 ## The `subs` and `emsg` box types
 
@@ -633,7 +645,7 @@ The `readIsoBoxes` function reads boxes from a buffer and returns an array of bo
 - A **box object** has a `type` field and the fields of the box. A reader returns a box object.
 - A **raw box** is a box with no reader: `{ type, bytes, headerSize }`. `type` is the four-character code of the box. `bytes` is the complete box, with its header. The body of the box is `box.bytes.subarray(box.headerSize)`. A raw `uuid` box also has `userType`, the 16 bytes of the `usertype` field. No other raw box has that field.
 
-The bytes of a raw box share memory with the input. A box is also a raw box if its reader returns `undefined`. See [Unknown box versions](#unknown-box-versions) and [Audio sample entries with no ISO layout](#audio-sample-entries-with-no-iso-layout).
+The bytes of a raw box share memory with the input. A box is also a raw box if its reader returns `undefined`. See [Unknown box versions](#unknown-box-versions), [Audio sample entries with no ISO layout](#audio-sample-entries-with-no-iso-layout), and [`meta` boxes with the QuickTime layout](#meta-boxes-with-the-quicktime-layout).
 
 Every box has its four-character code in `type`. A test such as `box.type === "tfdt"` matches a box object and a raw box, so the test does not narrow the box. Narrow a box with `isIsoBoxType`, which returns `false` for a raw box. A box with no reader is a raw box, so add the reader of a box type before you narrow to that type. The test `"bytes" in box` narrows a box to a raw box.
 
@@ -694,6 +706,8 @@ ISO/IEC 14496-12:2026, clause 4.2.2, requires a reader to skip a full box if the
 | `readPssh`, `readTenc` | Every version. The syntax of these boxes defines a layout for each version. |
 
 A built-in reader of a box that is not a full box has no version to test. That reader returns a box object for every box, with two exceptions. A reader of an audio sample entry returns `undefined` for an entry with no ISO layout. See [Audio sample entries with no ISO layout](#audio-sample-entries-with-no-iso-layout). The reader of the `uuid` key returns `undefined` for a user type with no reader.
+
+`readMeta` has a second cause for a result of `undefined`, a `meta` box with the QuickTime layout. See [`meta` boxes with the QuickTime layout](#meta-boxes-with-the-quicktime-layout).
 
 In a list of boxes, a box with an unknown version is a raw box. `isIsoBoxType` returns `false` for a raw box, so code that narrows with `isIsoBoxType` skips the box. A write of the list returns the source bytes of the box:
 
@@ -823,6 +837,57 @@ The readers follow these rules:
 - An `AudioSampleEntryV1` in an `stsd` box of version 0 is a raw box. [Reading a field of the parent box](#reading-a-field-of-the-parent-box) names the clause that lets a writer create that entry.
 - To read the fields or the child boxes of an entry with no ISO layout, add a custom reader for the entry type. [Reading a field of the parent box](#reading-a-field-of-the-parent-box) has a reader for the sound description of a QuickTime file.
 
+## `meta` boxes with the QuickTime layout
+
+ISO/IEC 14496-12 defines the `meta` box as a full box. The body starts with `version` and `flags`, and the child boxes follow. The QuickTime file format defines a `meta` box with no `version` and `flags`. In that box, the child boxes start at the first byte of the body.
+
+`readMeta` returns `undefined` for a `meta` box with the QuickTime layout. The reader finds that layout in a body with 8 bytes or more, with two conditions:
+
+- The first 4 bytes of the body are not 0. In the ISO layout, those bytes are `version` and `flags`, and ISO/IEC 14496-12 defines the value 0 for both.
+- The next 4 bytes are not the size of a child box that fits in the body. In the QuickTime layout, those bytes are the type of the first child box.
+
+In a list of boxes, a `meta` box with the QuickTime layout is a raw box with every byte of the box. `isIsoBoxType` returns `false` for the raw box. A write of the list returns the source bytes of the box. With the `truncated` option `'throw'`, the read of that box throws no error.
+
+The test has two limits. `readMeta` reads these two boxes as a `meta` box with the ISO layout. The child boxes of that box object are wrong, and a write of that box object drops bytes:
+
+- A box with the QuickTime layout whose first child box has a size field of 0.
+- A box with the QuickTime layout and a body of 500 MB or more. The type of the first child box can then be the size of a box that fits in the body.
+
+A direct call of `readMeta` does not move the cursor for a box with the QuickTime layout. For an unknown version, the reader moves the cursor by 1 byte.
+
+To read the child boxes of a `meta` box with the QuickTime layout, add a custom reader for the `meta` key:
+
+```typescript
+import {
+	readChildBoxes,
+	readIsoBoxes,
+	readMeta,
+	type IsoBoxReadCursor,
+	type IsoInt64,
+	type MetaBox,
+} from "@svta/cml-iso-bmff";
+
+function readMetaOfBothLayouts<V extends IsoInt64>(
+	cursor: IsoBoxReadCursor<V>,
+): MetaBox<V> | undefined {
+	const { pos } = cursor;
+	const box = readMeta(cursor);
+
+	// For the QuickTime layout, readMeta returns undefined and does not move the cursor.
+	if (box || cursor.pos !== pos) {
+		return box;
+	}
+
+	return { type: "meta", version: 0, flags: 0, boxes: readChildBoxes(cursor) };
+}
+
+const boxes = readIsoBoxes(buffer, { readers: { meta: readMetaOfBothLayouts } });
+```
+
+`writeMeta` writes the ISO layout, with `version` and `flags`. So the written box is 4 bytes longer than a source box with the QuickTime layout.
+
+A path of `seekIsoBox` or `seekIsoBoxes` through a `meta` box with the QuickTime layout needs no change of the cursor. So `seekIsoBox(buffer, ["moov", "meta", "keys"])` finds the `keys` box. For the ISO layout, see [Reading one box](#reading-one-box).
+
 ## Reading one box
 
 `seekIsoBox` finds a box by its path and returns a read cursor for that box. The function reads no other box. Pass the cursor to the reader of the box:
@@ -853,6 +918,8 @@ if (stsd) {
 	console.log(avc1 && avc1.end - avc1.start);
 }
 ```
+
+A `meta` box with the QuickTime layout has no fields before its child boxes. See [`meta` boxes with the QuickTime layout](#meta-boxes-with-the-quicktime-layout).
 
 ## Reading every box at a path
 
