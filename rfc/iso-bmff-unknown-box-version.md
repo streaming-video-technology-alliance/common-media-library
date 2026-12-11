@@ -95,7 +95,7 @@ JavaScript code with no type check needs the same test. For a box of version 2, 
 
 ### A custom reader
 
-A custom reader of any box type can also return `undefined`. `readIsoBoxes` then returns a raw box. In 2.1.0, only the reader of `uuid` has this result type.
+A custom reader of any box type can also return `undefined`. `readIsoBoxes` then returns a raw box. In 2.1.0, only the reader of `uuid` has this result type. A reader of one user type for `createUuidReader` can also return `undefined`.
 
 ## Reference-level explanation
 
@@ -114,7 +114,7 @@ The first table has the 13 readers of a box with more than one layout.
 | `readMehd` | 8.8.2 | 0, 1 | The comment `// version==0` on the `else` branch |
 | `readTfdt` | 8.8.12 | 0, 1 | Same as `mvhd` |
 | `readTfra` | 8.8.10 | 0, 1 | A test of `version==1` with an `else` branch |
-| `readSubs` | 8.7.7 | 0, 1 | The semantics state "0, 1 or 2". The package has no reader for the layout of version 2. |
+| `readSubs` | 8.7.7 | 0, 1, 2 | The semantics state "0, 1 or 2". The [union on `version` RFC](iso-bmff-subs-version-2.md) has the layout of version 2. |
 | `readTrun` | 8.8.8 | 0, 1 | A test of `version == 0` with an `else` branch |
 | `readSidx` | 8.14.3 | 0, 1 | A test of `version==0` with an `else` branch |
 | `readPrft` | 8.14.5 | 0, 1 | A test of `version==0` with an `else` branch |
@@ -132,7 +132,9 @@ The second table has the 28 readers of a box with one layout.
 
 For a version outside its row, each of the 41 readers reads the version byte and returns `undefined`. The reader reads no other byte. After the call, `cursor.pos` is one byte after the start of the box body.
 
-So a `subs` box of version 2 is a raw box. A reader for that layout is a separate change. See [Future possibilities](#future-possibilities).
+`readSubs` reads a `subs` box of version 2 with the layout of the [union on `version` RFC](iso-bmff-subs-version-2.md). Before the amendment of that RFC on 2026-12-09, a `subs` box of version 2 was a raw box.
+
+`readSsrt` is a new reader of version 3.0.0, and it follows the same rule. The syntax of clause 8.7.10.2 declares `version = 0`, so the reader returns `undefined` for another version. The 41 readers of this RFC are readers of version 2 of the package, so the count does not include `readSsrt`.
 
 ### Readers with no change
 
@@ -148,11 +150,13 @@ export type IsoBoxReader<
 > = (cursor: IsoBoxReadCursor<V>, type: B['type']) => B | undefined
 
 export type IsoBoxReaderMap<V extends IsoInt64 = number> = {
-  [K in Exclude<keyof IsoBoxMap, 'uuid'>]?: (
-    cursor: IsoBoxReadCursor<V>,
-    type: K,
-  ) => IsoBoxMap<V>[K] | undefined
-} & /* url, urn, and uuid, with the same result type */
+  [K in keyof IsoBoxMap]?: IsoBoxReader<IsoBoxMap<V>[K], V>
+} & /* url and urn, with the same result type */
+
+export type IsoUuidBoxReader<
+  U extends keyof IsoCustomUuidBoxMap,
+  V extends IsoInt64 = number,
+> = (cursor: IsoBoxReadCursor<V>, userType: U) => IsoCustomUuidBoxMap[U] | undefined
 
 export function readTfdt<V extends IsoInt64>(
   cursor: IsoBoxReadCursor<V>,
@@ -161,7 +165,9 @@ export function readTfdt<V extends IsoInt64>(
 
 - The return type of the 41 readers gets `| undefined`.
 - The result type of `IsoBoxReader` gets `| undefined`. A call through that type must test the result.
-- Each entry of `IsoBoxReaderMap` accepts a reader that returns `undefined`. The `uuid` entry already has this result type. The implementation must confirm both types with a type test.
+- Each entry of `IsoBoxReaderMap` has the type `IsoBoxReader`, so each entry accepts a reader that returns `undefined`. The `uuid` entry has no separate type.
+- The result type of `IsoUuidBoxReader` gets `| undefined`. For that result, `readIsoBoxes` returns a raw box with the `userType` field.
+- The implementation must confirm these types with a type test.
 - `ParsedIsoBox`, the result type of `readIsoBoxes` and `readChildBoxes`, does not change. The type is already `IsoBox<V> | IsoRawBox` for every box type.
 - The box types of the 41 boxes do not change.
 
@@ -178,17 +184,18 @@ export function readTfdt<V extends IsoInt64>(
 
 No writer changes. A writer still accepts a box object with any version and follows the syntax, as in 2.1.0. A raw box writes its bytes. So a read and then a write of a box with an unknown version return the source bytes.
 
-The [union on `version` RFC](iso-bmff-subs-version-2.md) defines one exception. `writeSubs` throws a `RangeError` for a box object of version 2, because that box object has other fields than versions 0 and 1.
+`writeSubs` writes a box object of version 2 with the layout of the [union on `version` RFC](iso-bmff-subs-version-2.md). Before the amendment of 2026-12-09, that RFC defined a `RangeError` of `writeSubs` for version 2. The package does not have that error.
 
 To write a box with a version that the package does not know, pass a raw box. The write functions copy its bytes.
 
 ### Compatibility
 
-The change has two effects at run time and one effect at compile time.
+The change has two effects at run time and two effects at compile time.
 
 - **Run time, a direct call.** For an unknown version, one of the 41 readers returns `undefined` where 2.1.0 returns a box object. Code that reads a field of the result with no test throws a `TypeError`.
 - **Run time, a list of boxes.** For an unknown version, the result has a raw box where 2.1.0 has a box object. Code that tests `box.type` and then reads a field gets `undefined` for the field.
-- **Compile time.** Every use of the result of a direct call as a box is an error. A field read is one case. An assignment to a variable of the box type is another case. So is an argument of the box type, such as the value of `WeakMap.set`. A call through the `IsoBoxReader` type has the same error.
+- **Compile time, a direct call.** Every use of the result of a direct call as a box is an error. A field read is one case. An assignment to a variable of the box type is another case. So is an argument of the box type, such as the value of `WeakMap.set`. A call through the `IsoBoxReader` type or the `IsoUuidBoxReader` type has the same error.
+- **Compile time, the `uuid` key.** `IsoBoxReaderMap<IsoInt64>` no longer accepts a `uuid` reader that takes `IsoBoxReadCursor<number>`. Give that reader the cursor type `IsoBoxReadCursor<IsoInt64>`, as for every other key.
 
 Both effects at run time apply only to a box with a version that the spec does not define.
 
@@ -198,7 +205,7 @@ Migration: test the result of a direct call for `undefined` before any use. For 
 
 The release is a major version, 3.0.0. The maintainer decided this on 2026-12-07. The reasons:
 
-- The return type of 41 readers and of `IsoBoxReader` gets `| undefined`. Semantic versioning requires a major version for that change.
+- The return type of 41 readers, of `IsoBoxReader`, and of `IsoUuidBoxReader` gets `| undefined`. Semantic versioning requires a major version for that change.
 - One release changes every reader of a full box. A release for the 13 readers and a later release for the 28 readers would break direct calls two times.
 - Other breaking changes can go into the same release, such as a reader for version 2 of `subs`.
 
@@ -294,7 +301,7 @@ The maintainer decided each question on 2026-12-07.
 
 ## Future possibilities
 
-- A reader and a writer for version 2 of the `subs` box. The reader then returns a box where it returned `undefined`. The type of a subsample record changes with that layout, so the change needs its own proposal.
+- A reader and a writer for version 2 of the `subs` box. The reader then returns a box where it returned `undefined`. The type of a subsample record changes with that layout, so the change needs its own proposal. The [union on `version` RFC](iso-bmff-subs-version-2.md) is that proposal, and version 3.0.0 has both functions.
 - A new known version of a box, when a later edition of the spec defines one.
 
 ## Final Decision
@@ -302,3 +309,9 @@ The maintainer decided each question on 2026-12-07.
 Accepted on 2026-12-09. The maintainer decided the four [unresolved questions](#unresolved-questions) on 2026-12-07.
 
 The rule follows clause 4.2.2 of ISO/IEC 14496-12:2026: a reader skips a box with an unrecognized version. An adopter then gets no box object with the fields of another version. The change is part of version 3.0.0.
+
+Amended on 2026-12-09, with the implementation in [#807](https://github.com/streaming-video-technology-alliance/common-media-library/pull/807). The `uuid` key of `IsoBoxReaderMap` has the type `IsoBoxReader`, and the result type of `IsoUuidBoxReader` includes `undefined`. The maintainer accepted both type changes in that pull request.
+
+Amended again on 2026-12-09, with the implementation in [#810](https://github.com/streaming-video-technology-alliance/common-media-library/pull/810). `readSubs` now knows version 2, and `writeSubs` has no error for version 2. [Known versions](#known-versions), [Writers](#writers), and [Future possibilities](#future-possibilities) now state that behavior. The rule and the decisions have no change.
+
+Amended on 2026-12-10, with the implementation in [#816](https://github.com/streaming-video-technology-alliance/common-media-library/pull/816). [Known versions](#known-versions) now names `readSsrt`, a new reader that follows the rule. The rule and the decisions have no change.

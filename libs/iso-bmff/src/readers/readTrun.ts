@@ -19,14 +19,19 @@ import { readInt32 } from '../cursor/readInt32.ts'
  *
  * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `TrackRunBox`
+ * @returns A parsed `TrackRunBox`, or `undefined` for a box version above 1
  *
  * @throws RangeError if the sample records of `sample_count` pass the end of the box. The reader checks the count before it creates the objects.
  *
  * @public
  */
-export function readTrun(cursor: IsoBoxReadCursor<IsoInt64>): TrackRunBox {
+export function readTrun(cursor: IsoBoxReadCursor<IsoInt64>): TrackRunBox | undefined {
 	const version = readUint8(cursor)
+
+	if (version > 1) {
+		return
+	}
+
 	const flags = readUint24(cursor)
 	const sampleCount = readUint32(cursor)
 	const dataOffset = flags & 0x1 ? readInt32(cursor) : undefined

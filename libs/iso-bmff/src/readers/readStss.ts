@@ -10,12 +10,15 @@ import { readUint32 } from '../cursor/readUint32.ts'
  *
  * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `SyncSampleBox`
+ * @returns A parsed `SyncSampleBox`, or `undefined` for a box version other than 0
  *
  * @public
  */
-export function readStss(cursor: IsoBoxReadCursor<IsoInt64>): SyncSampleBox {
-	const version = readUint8(cursor)
+export function readStss(cursor: IsoBoxReadCursor<IsoInt64>): SyncSampleBox | undefined {
+	if (readUint8(cursor)) {
+		return
+	}
+
 	const flags = readUint24(cursor)
 	const entryCount = readUint32(cursor)
 	const sampleNumber: number[] = []
@@ -26,7 +29,7 @@ export function readStss(cursor: IsoBoxReadCursor<IsoInt64>): SyncSampleBox {
 
 	return {
 		type: 'stss',
-		version,
+		version: 0,
 		flags,
 		sampleNumber,
 	}

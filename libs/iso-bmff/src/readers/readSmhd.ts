@@ -10,12 +10,15 @@ import { readInt16 } from '../cursor/readInt16.ts'
  *
  * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `SoundMediaHeaderBox`
+ * @returns A parsed `SoundMediaHeaderBox`, or `undefined` for a box version other than 0
  *
  * @public
  */
-export function readSmhd(cursor: IsoBoxReadCursor<IsoInt64>): SoundMediaHeaderBox {
-	const version = readUint8(cursor)
+export function readSmhd(cursor: IsoBoxReadCursor<IsoInt64>): SoundMediaHeaderBox | undefined {
+	if (readUint8(cursor)) {
+		return
+	}
+
 	const flags = readUint24(cursor)
 	const balance = readInt16(cursor) / 0x100
 
@@ -23,7 +26,7 @@ export function readSmhd(cursor: IsoBoxReadCursor<IsoInt64>): SoundMediaHeaderBo
 
 	return {
 		type: 'smhd',
-		version,
+		version: 0,
 		flags,
 		balance,
 	}

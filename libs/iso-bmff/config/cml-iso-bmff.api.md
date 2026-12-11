@@ -5,12 +5,6 @@
 ```ts
 
 // @public
-export type AdditionalMetadataContainerBox<V extends IsoInt64 = number> = {
-    type: "meco";
-    boxes: ParsedIsoBox<V>[];
-};
-
-// @public
 export type AudioRenderingIndicationBox = FullBox & {
     type: "ardi";
     audioRenderingIndication: number;
@@ -129,6 +123,9 @@ export type DataReferenceBox<V extends IsoInt64 = number> = FullBox & {
 };
 
 // @public
+export function decodeSampleFlags(flags: number): SampleFlags;
+
+// @public
 export type EditBox<V extends IsoInt64 = number> = {
     type: "edts";
     boxes: ParsedIsoBox<V>[];
@@ -142,27 +139,34 @@ export type EditListBox<V extends IsoInt64 = number> = FullBox & {
 
 // @public
 export type EditListEntry<V extends IsoInt64 = number> = {
-    segmentDuration: V;
+    editDuration: V;
     mediaTime: V;
     mediaRateInteger: number;
     mediaRateFraction: number;
 };
 
 // @public
+export function encodeSampleFlags(flags: Partial<SampleFlags>): number;
+
+// @public
 export function endIsoBox(cursor: IsoBoxWriteCursor, start: number): void;
 
 // @public
-export type EventMessageBox<V extends IsoInt64 = number> = FullBox & {
+export type EventMessageBox<V extends IsoInt64 = number> = {
     type: "emsg";
     schemeIdUri: string;
     value: string;
     timescale: number;
-    presentationTimeDelta?: number;
-    presentationTime?: V;
     eventDuration: number;
     id: number;
     messageData: Uint8Array;
-};
+} & ((FullBox<0> & {
+    presentationTimeDelta: number;
+    presentationTime?: undefined;
+}) | (FullBox<1> & {
+    presentationTimeDelta?: undefined;
+    presentationTime: V;
+}));
 
 // @public
 export type ExtendedLanguageBox = FullBox & {
@@ -192,8 +196,8 @@ export type FreeSpaceBox<T extends "free" | "skip" = "free"> = {
 };
 
 // @public
-export type FullBox = {
-    version: number;
+export type FullBox<Ver extends number = number> = {
+    version: Ver;
     flags: number;
 };
 
@@ -255,7 +259,6 @@ export type IsoBoxContainerMap<V extends IsoInt64 = number> = {
     grpl: GroupsListBox<V>;
     ludt: LoudnessBox<V>;
     mdia: MediaBox<V>;
-    meco: AdditionalMetadataContainerBox<V>;
     mfra: MovieFragmentRandomAccessBox<V>;
     minf: MediaInformationBox<V>;
     moof: MovieFragmentBox<V>;
@@ -265,8 +268,8 @@ export type IsoBoxContainerMap<V extends IsoInt64 = number> = {
     schi: SchemeInformationBox<V>;
     sinf: ProtectionSchemeInfoBox<V>;
     stbl: SampleTableBox<V>;
-    strd: SubTrackDefinition<V>;
-    strk: SubTrack<V>;
+    strd: SubTrackDefinitionBox<V>;
+    strk: SubTrackBox<V>;
     traf: TrackFragmentBox<V>;
     trak: TrackBox<V>;
     tref: TrackReferenceBox<V>;
@@ -315,15 +318,12 @@ export type IsoBoxReader<B extends {
     type: IsoBoxType;
 } = {
     type: IsoBoxType;
-}, V extends IsoInt64 = number> = (cursor: IsoBoxReadCursor<V>, type: B["type"]) => B;
+}, V extends IsoInt64 = number> = (cursor: IsoBoxReadCursor<V>, type: B["type"]) => B | undefined;
 
 // @public
-export type IsoBoxReaderMap<V extends IsoInt64 = number> = { [K in Exclude<keyof IsoBoxMap, "uuid">]?: IsoBoxReader<IsoBoxMap<V>[K], V>; } & {
+export type IsoBoxReaderMap<V extends IsoInt64 = number> = { [K in keyof IsoBoxMap]?: IsoBoxReader<IsoBoxMap<V>[K], V>; } & {
     url?: IsoBoxReader<IsoBoxMap<V>["url "], V>;
     urn?: IsoBoxReader<IsoBoxMap<V>["urn "], V>;
-    uuid?: {
-        r(cursor: IsoBoxReadCursor<V>, type: "uuid"): IsoUuidBox | undefined;
-    }["r"];
 };
 
 // @public
@@ -396,7 +396,6 @@ export type IsoBuiltInBoxMap<V extends IsoInt64 = number> = {
     mdat: MediaDataBox;
     mdhd: MediaHeaderBox<V>;
     mdia: MediaBox<V>;
-    meco: AdditionalMetadataContainerBox<V>;
     mehd: MovieExtendsHeaderBox<V>;
     meta: MetaBox<V>;
     mfhd: MovieFragmentHeaderBox;
@@ -422,11 +421,12 @@ export type IsoBuiltInBoxMap<V extends IsoInt64 = number> = {
     skip: FreeSpaceBox<"skip">;
     smhd: SoundMediaHeaderBox;
     ssix: SubsegmentIndexBox;
+    ssrt: SubSampleReferenceTableBox;
     stbl: SampleTableBox<V>;
     stco: ChunkOffsetBox;
     sthd: SubtitleMediaHeaderBox;
-    strd: SubTrackDefinition<V>;
-    strk: SubTrack<V>;
+    strd: SubTrackDefinitionBox<V>;
+    strk: SubTrackBox<V>;
     stsc: SampleToChunkBox;
     stsd: SampleDescriptionBox<V>;
     stss: SyncSampleBox;
@@ -483,14 +483,14 @@ export type IsoRawBox = {
 export type IsoUuidBox = IsoCustomUuidBoxMap[keyof IsoCustomUuidBoxMap];
 
 // @public
-export type IsoUuidBoxReader<U extends keyof IsoCustomUuidBoxMap, V extends IsoInt64 = number> = (cursor: IsoBoxReadCursor<V>, userType: U) => IsoCustomUuidBoxMap[U];
+export type IsoUuidBoxReader<U extends keyof IsoCustomUuidBoxMap, V extends IsoInt64 = number> = (cursor: IsoBoxReadCursor<V>, userType: U) => IsoCustomUuidBoxMap[U] | undefined;
 
 // @public
 export type IsoUuidBoxReaderMap<V extends IsoInt64 = number> = [keyof IsoCustomUuidBoxMap] extends [never] ? Record<string, {
     r(cursor: IsoBoxReadCursor<V>, userType: string): {
         type: "uuid";
         userType: string;
-    };
+    } | undefined;
 }["r"] | undefined> : { [U in keyof IsoCustomUuidBoxMap]?: IsoUuidBoxReader<U, V>; };
 
 // @public
@@ -511,7 +511,7 @@ export function iterateChildBoxes<V extends IsoInt64 = number>(cursor: IsoBoxRea
 export type KindBox = FullBox & {
     type: "kind";
     schemeUri: string;
-    value: string;
+    value?: string;
 };
 
 // @public
@@ -603,7 +603,7 @@ export type MovieFragmentRandomAccessBox<V extends IsoInt64 = number> = {
 // @public
 export type MovieFragmentRandomAccessOffsetBox = FullBox & {
     type: "mfro";
-    mfraSize: number;
+    parentSize: number;
 };
 
 // @public
@@ -667,10 +667,10 @@ export type ProtectionSystemSpecificHeaderBox = FullBox & {
 };
 
 // @public
-export function readArdi(cursor: IsoBoxReadCursor<IsoInt64>): AudioRenderingIndicationBox;
+export function readArdi(cursor: IsoBoxReadCursor<IsoInt64>): AudioRenderingIndicationBox | undefined;
 
 // @public
-export function readAudioSampleEntry<T extends IsoBoxType, V extends IsoInt64>(cursor: IsoBoxReadCursor<V>, type: T): AudioSampleEntry<T, V>;
+export function readAudioSampleEntry<T extends IsoBoxType, V extends IsoInt64>(cursor: IsoBoxReadCursor<V>, type: T): AudioSampleEntry<T, V> | undefined;
 
 // @public
 export function readAvc1<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): VisualSampleEntry<"avc1", V>;
@@ -691,31 +691,31 @@ export function readBytes(cursor: IsoBoxReadCursor<IsoInt64>, length: number): U
 export function readChildBoxes<V extends IsoInt64 = number>(cursor: IsoBoxReadCursor<V>, count?: number): ParsedIsoBox<V>[];
 
 // @public
-export function readCo64<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): ChunkLargeOffsetBox<V>;
+export function readCo64<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): ChunkLargeOffsetBox<V> | undefined;
 
 // @public
-export function readCtts(cursor: IsoBoxReadCursor<IsoInt64>): CompositionOffsetBox;
+export function readCtts(cursor: IsoBoxReadCursor<IsoInt64>): CompositionOffsetBox | undefined;
 
 // @public
 export function readDinf<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): DataInformationBox<V>;
 
 // @public
-export function readDref<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): DataReferenceBox<V>;
+export function readDref<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): DataReferenceBox<V> | undefined;
 
 // @public
 export function readEdts<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): EditBox<V>;
 
 // @public
-export function readElng(cursor: IsoBoxReadCursor<IsoInt64>): ExtendedLanguageBox;
+export function readElng(cursor: IsoBoxReadCursor<IsoInt64>): ExtendedLanguageBox | undefined;
 
 // @public
-export function readElst<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): EditListBox<V>;
+export function readElst<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): EditListBox<V> | undefined;
 
 // @public
-export function readEmsg<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): EventMessageBox<V>;
+export function readEmsg<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): EventMessageBox<V> | undefined;
 
 // @public
-export function readEnca<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): AudioSampleEntry<"enca", V>;
+export function readEnca<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): AudioSampleEntry<"enca", V> | undefined;
 
 // @public
 export function readEncv<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): VisualSampleEntry<"encv", V>;
@@ -736,7 +736,7 @@ export function readFtyp(cursor: IsoBoxReadCursor<IsoInt64>): FileTypeBox;
 export function readGrpl<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): GroupsListBox<V>;
 
 // @public
-export function readHdlr(cursor: IsoBoxReadCursor<IsoInt64>): HandlerBox;
+export function readHdlr(cursor: IsoBoxReadCursor<IsoInt64>): HandlerBox | undefined;
 
 // @public
 export function readHev1<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): VisualSampleEntry<"hev1", V>;
@@ -769,10 +769,10 @@ export function readIsoBoxes<V extends IsoInt64 = number>(raw: IsoBoxData, confi
 export function readIsoBoxSize(view: DataView, at: number, end: number, ignoreUserType?: boolean): number;
 
 // @public
-export function readKind(cursor: IsoBoxReadCursor<IsoInt64>): KindBox;
+export function readKind(cursor: IsoBoxReadCursor<IsoInt64>): KindBox | undefined;
 
 // @public
-export function readLabl(cursor: IsoBoxReadCursor<IsoInt64>): LabelBox;
+export function readLabl(cursor: IsoBoxReadCursor<IsoInt64>): LabelBox | undefined;
 
 // @public
 export function readLudt<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): LoudnessBox<V>;
@@ -781,28 +781,25 @@ export function readLudt<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): Loudn
 export function readMdat(cursor: IsoBoxReadCursor<IsoInt64>): MediaDataBox;
 
 // @public
-export function readMdhd<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): MediaHeaderBox<V>;
+export function readMdhd<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): MediaHeaderBox<V> | undefined;
 
 // @public
 export function readMdia<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): MediaBox<V>;
 
 // @public
-export function readMeco<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): AdditionalMetadataContainerBox<V>;
+export function readMehd<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): MovieExtendsHeaderBox<V> | undefined;
 
 // @public
-export function readMehd<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): MovieExtendsHeaderBox<V>;
+export function readMeta<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): MetaBox<V> | undefined;
 
 // @public
-export function readMeta<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): MetaBox<V>;
-
-// @public
-export function readMfhd(cursor: IsoBoxReadCursor<IsoInt64>): MovieFragmentHeaderBox;
+export function readMfhd(cursor: IsoBoxReadCursor<IsoInt64>): MovieFragmentHeaderBox | undefined;
 
 // @public
 export function readMfra<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): MovieFragmentRandomAccessBox<V>;
 
 // @public
-export function readMfro(cursor: IsoBoxReadCursor<IsoInt64>): MovieFragmentRandomAccessOffsetBox;
+export function readMfro(cursor: IsoBoxReadCursor<IsoInt64>): MovieFragmentRandomAccessOffsetBox | undefined;
 
 // @public
 export function readMinf<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): MediaInformationBox<V>;
@@ -814,22 +811,22 @@ export function readMoof<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): Movie
 export function readMoov<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): MovieBox<V>;
 
 // @public
-export function readMp4a<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): AudioSampleEntry<"mp4a", V>;
+export function readMp4a<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): AudioSampleEntry<"mp4a", V> | undefined;
 
 // @public
 export function readMvex<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): MovieExtendsBox<V>;
 
 // @public
-export function readMvhd<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): MovieHeaderBox<V>;
+export function readMvhd<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): MovieHeaderBox<V> | undefined;
 
 // @public
 export function readPayl(cursor: IsoBoxReadCursor<IsoInt64>): WebVttCuePayloadBox;
 
 // @public
-export function readPrft<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): ProducerReferenceTimeBox<V>;
+export function readPrft<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): ProducerReferenceTimeBox<V> | undefined;
 
 // @public
-export function readPrsl<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): PreselectionGroupBox<V>;
+export function readPrsl<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): PreselectionGroupBox<V> | undefined;
 
 // @public
 export function readPssh(cursor: IsoBoxReadCursor<IsoInt64>): ProtectionSystemSpecificHeaderBox;
@@ -841,13 +838,13 @@ export function readRinf<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): Restr
 export function readSchi<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): SchemeInformationBox<V>;
 
 // @public
-export function readSchm(cursor: IsoBoxReadCursor<IsoInt64>): SchemeTypeBox;
+export function readSchm(cursor: IsoBoxReadCursor<IsoInt64>): SchemeTypeBox | undefined;
 
 // @public
-export function readSdtp(cursor: IsoBoxReadCursor<IsoInt64>): SampleDependencyTypeBox;
+export function readSdtp(cursor: IsoBoxReadCursor<IsoInt64>): SampleDependencyTypeBox | undefined;
 
 // @public
-export function readSidx<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): SegmentIndexBox<V>;
+export function readSidx<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): SegmentIndexBox<V> | undefined;
 
 // @public
 export function readSinf<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): ProtectionSchemeInfoBox<V>;
@@ -856,52 +853,55 @@ export function readSinf<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): Prote
 export function readSkip(cursor: IsoBoxReadCursor<IsoInt64>): FreeSpaceBox<"skip">;
 
 // @public
-export function readSmhd(cursor: IsoBoxReadCursor<IsoInt64>): SoundMediaHeaderBox;
+export function readSmhd(cursor: IsoBoxReadCursor<IsoInt64>): SoundMediaHeaderBox | undefined;
 
 // @public
-export function readSsix(cursor: IsoBoxReadCursor<IsoInt64>): SubsegmentIndexBox;
+export function readSsix(cursor: IsoBoxReadCursor<IsoInt64>): SubsegmentIndexBox | undefined;
+
+// @public
+export function readSsrt(cursor: IsoBoxReadCursor<IsoInt64>): SubSampleReferenceTableBox | undefined;
 
 // @public
 export function readStbl<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): SampleTableBox<V>;
 
 // @public
-export function readStco(cursor: IsoBoxReadCursor<IsoInt64>): ChunkOffsetBox;
+export function readStco(cursor: IsoBoxReadCursor<IsoInt64>): ChunkOffsetBox | undefined;
 
 // @public
-export function readSthd(cursor: IsoBoxReadCursor<IsoInt64>): SubtitleMediaHeaderBox;
+export function readSthd(cursor: IsoBoxReadCursor<IsoInt64>): SubtitleMediaHeaderBox | undefined;
 
 // @public
-export function readStrd<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): SubTrackDefinition<V>;
+export function readStrd<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): SubTrackDefinitionBox<V>;
 
 // @public
-export function readStrk<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): SubTrack<V>;
+export function readStrk<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): SubTrackBox<V>;
 
 // @public
-export function readStsc(cursor: IsoBoxReadCursor<IsoInt64>): SampleToChunkBox;
+export function readStsc(cursor: IsoBoxReadCursor<IsoInt64>): SampleToChunkBox | undefined;
 
 // @public
-export function readStsd<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): SampleDescriptionBox<V>;
+export function readStsd<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): SampleDescriptionBox<V> | undefined;
 
 // @public
-export function readStss(cursor: IsoBoxReadCursor<IsoInt64>): SyncSampleBox;
+export function readStss(cursor: IsoBoxReadCursor<IsoInt64>): SyncSampleBox | undefined;
 
 // @public
-export function readStsz(cursor: IsoBoxReadCursor<IsoInt64>): SampleSizeBox;
+export function readStsz(cursor: IsoBoxReadCursor<IsoInt64>): SampleSizeBox | undefined;
 
 // @public
 export function readSttg(cursor: IsoBoxReadCursor<IsoInt64>): WebVttSettingsBox;
 
 // @public
-export function readStts(cursor: IsoBoxReadCursor<IsoInt64>): TimeToSampleBox;
+export function readStts(cursor: IsoBoxReadCursor<IsoInt64>): TimeToSampleBox | undefined;
 
 // @public
 export function readStyp(cursor: IsoBoxReadCursor<IsoInt64>): SegmentTypeBox;
 
 // @public
-export function readStz2(cursor: IsoBoxReadCursor<IsoInt64>): CompactSampleSizeBox;
+export function readStz2(cursor: IsoBoxReadCursor<IsoInt64>): CompactSampleSizeBox | undefined;
 
 // @public
-export function readSubs(cursor: IsoBoxReadCursor<IsoInt64>): SubSampleInformationBox;
+export function readSubs(cursor: IsoBoxReadCursor<IsoInt64>): SubSampleInformationBox | undefined;
 
 // @public
 export function readTemplate16(cursor: IsoBoxReadCursor<IsoInt64>): number;
@@ -916,16 +916,16 @@ export function readTenc(cursor: IsoBoxReadCursor<IsoInt64>): TrackEncryptionBox
 export function readTerminatedUtf8(cursor: IsoBoxReadCursor<IsoInt64>): string;
 
 // @public
-export function readTfdt<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): TrackFragmentBaseMediaDecodeTimeBox<V>;
+export function readTfdt<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): TrackFragmentBaseMediaDecodeTimeBox<V> | undefined;
 
 // @public
-export function readTfhd<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): TrackFragmentHeaderBox<V>;
+export function readTfhd<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): TrackFragmentHeaderBox<V> | undefined;
 
 // @public
-export function readTfra<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): TrackFragmentRandomAccessBox<V>;
+export function readTfra<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): TrackFragmentRandomAccessBox<V> | undefined;
 
 // @public
-export function readTkhd<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): TrackHeaderBox<V>;
+export function readTkhd<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): TrackHeaderBox<V> | undefined;
 
 // @public
 export function readTraf<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): TrackFragmentBox<V>;
@@ -937,13 +937,13 @@ export function readTrak<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): Track
 export function readTref<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): TrackReferenceBox<V>;
 
 // @public
-export function readTrex(cursor: IsoBoxReadCursor<IsoInt64>): TrackExtendsBox;
+export function readTrex(cursor: IsoBoxReadCursor<IsoInt64>): TrackExtendsBox | undefined;
 
 // @public
 export function readTrgr<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): TrackGroupBox<V>;
 
 // @public
-export function readTrun(cursor: IsoBoxReadCursor<IsoInt64>): TrackRunBox;
+export function readTrun(cursor: IsoBoxReadCursor<IsoInt64>): TrackRunBox | undefined;
 
 // @public
 export function readTrunTotals(cursor: IsoBoxReadCursor<IsoInt64>): TrackRunTotals;
@@ -967,10 +967,10 @@ export function readUint64(cursor: IsoBoxReadCursor<IsoInt64>): bigint;
 export function readUint8(cursor: IsoBoxReadCursor<IsoInt64>): number;
 
 // @public
-export function readUrl(cursor: IsoBoxReadCursor<IsoInt64>): DataEntryUrlBox;
+export function readUrl(cursor: IsoBoxReadCursor<IsoInt64>): DataEntryUrlBox | undefined;
 
 // @public
-export function readUrn(cursor: IsoBoxReadCursor<IsoInt64>): DataEntryUrnBox;
+export function readUrn(cursor: IsoBoxReadCursor<IsoInt64>): DataEntryUrnBox | undefined;
 
 // @public
 export function readUtf8(cursor: IsoBoxReadCursor<IsoInt64>, length: number): string;
@@ -982,7 +982,7 @@ export function readVisualSampleEntry<T extends IsoBoxType, V extends IsoInt64>(
 export function readVlab(cursor: IsoBoxReadCursor<IsoInt64>): WebVttSourceLabelBox;
 
 // @public
-export function readVmhd(cursor: IsoBoxReadCursor<IsoInt64>): VideoMediaHeaderBox;
+export function readVmhd(cursor: IsoBoxReadCursor<IsoInt64>): VideoMediaHeaderBox | undefined;
 
 // @public
 export function readVttC(cursor: IsoBoxReadCursor<IsoInt64>): WebVttConfigurationBox;
@@ -1044,6 +1044,17 @@ export type SampleEntry<T extends IsoBoxType = IsoBoxType, V extends IsoInt64 = 
     type: T;
     dataReferenceIndex: number;
     boxes: ParsedIsoBox<V>[];
+};
+
+// @public
+export type SampleFlags = {
+    isLeading: number;
+    sampleDependsOn: number;
+    sampleIsDependedOn: number;
+    sampleHasRedundancy: number;
+    samplePaddingValue: number;
+    sampleIsNonSyncSample: number;
+    sampleDegradationPriority: number;
 };
 
 // @public
@@ -1133,15 +1144,20 @@ export type SoundMediaHeaderBox = FullBox & {
 };
 
 // @public
-export type SubSampleInformationBox = FullBox & {
+export type SubSampleInformationBox = (FullBox<0 | 1> & {
     type: "subs";
     entries: SubSampleInformationEntry[];
-};
+}) | (FullBox<2> & {
+    type: "subs";
+    isSize16Bits: number;
+    isShortRef: number;
+    entries: SubSampleInformationEntry<SubSampleInformationSubsampleV2>[];
+});
 
 // @public
-export type SubSampleInformationEntry = {
+export type SubSampleInformationEntry<S = SubSampleInformationSubsample> = {
     sampleDelta: number;
-    subsamples: SubSampleInformationSubsample[];
+    subsamples: S[];
 };
 
 // @public
@@ -1150,6 +1166,34 @@ export type SubSampleInformationSubsample = {
     subsamplePriority: number;
     discardable: number;
     codecSpecificParameters: number;
+};
+
+// @public
+export type SubSampleInformationSubsampleV2 = {
+    subsampleSize: number;
+    referenceIdx: number;
+    discardable?: undefined;
+    cspLengthMinus1?: undefined;
+    subsamplePriority?: undefined;
+    codecSpecificParameters?: undefined;
+} | ({
+    subsampleSize: number;
+    referenceIdx?: undefined;
+} & SubSampleReferenceTableEntry);
+
+// @public
+export type SubSampleReferenceTableBox = FullBox & {
+    type: "ssrt";
+    isShortRef: number;
+    entries: SubSampleReferenceTableEntry[];
+};
+
+// @public
+export type SubSampleReferenceTableEntry = {
+    discardable: number;
+    cspLengthMinus1: number;
+    subsamplePriority?: number;
+    codecSpecificParameters?: number;
 };
 
 // @public
@@ -1175,13 +1219,13 @@ export type SubtitleMediaHeaderBox = FullBox & {
 };
 
 // @public
-export type SubTrack<V extends IsoInt64 = number> = {
+export type SubTrackBox<V extends IsoInt64 = number> = {
     type: "strk";
     boxes: ParsedIsoBox<V>[];
 };
 
 // @public
-export type SubTrackDefinition<V extends IsoInt64 = number> = {
+export type SubTrackDefinitionBox<V extends IsoInt64 = number> = {
     type: "strd";
     boxes: ParsedIsoBox<V>[];
 };
@@ -1191,6 +1235,27 @@ export type SyncSampleBox = FullBox & {
     type: "stss";
     sampleNumber: number[];
 };
+
+// @public
+export const TFHD_BASE_DATA_OFFSET_PRESENT = 1;
+
+// @public
+export const TFHD_DEFAULT_BASE_IS_MOOF = 131072;
+
+// @public
+export const TFHD_DEFAULT_SAMPLE_DURATION_PRESENT = 8;
+
+// @public
+export const TFHD_DEFAULT_SAMPLE_FLAGS_PRESENT = 32;
+
+// @public
+export const TFHD_DEFAULT_SAMPLE_SIZE_PRESENT = 16;
+
+// @public
+export const TFHD_DURATION_IS_EMPTY = 65536;
+
+// @public
+export const TFHD_SAMPLE_DESCRIPTION_INDEX_PRESENT = 2;
 
 // @public
 export type TimeToSampleBox = FullBox & {
@@ -1203,6 +1268,18 @@ export type TimeToSampleEntry = {
     sampleCount: number;
     sampleDelta: number;
 };
+
+// @public
+export const TKHD_TRACK_ENABLED = 1;
+
+// @public
+export const TKHD_TRACK_IN_MOVIE = 2;
+
+// @public
+export const TKHD_TRACK_IN_PREVIEW = 4;
+
+// @public
+export const TKHD_TRACK_SIZE_IS_ASPECT_RATIO = 8;
 
 // @public
 export type TrackBox<V extends IsoInt64 = number> = {
@@ -1270,7 +1347,7 @@ export type TrackFragmentRandomAccessEntry<V extends IsoInt64 = number> = {
     moofOffset: V;
     trafNumber: number;
     trunNumber: number;
-    sampleNumber: number;
+    sampleDelta: number;
 };
 
 // @public
@@ -1342,6 +1419,24 @@ export type TraverseIsoBoxesConfig = {
     depthFirst?: boolean;
     maxDepth?: number;
 };
+
+// @public
+export const TRUN_DATA_OFFSET_PRESENT = 1;
+
+// @public
+export const TRUN_FIRST_SAMPLE_FLAGS_PRESENT = 4;
+
+// @public
+export const TRUN_SAMPLE_COMPOSITION_TIME_OFFSETS_PRESENT = 2048;
+
+// @public
+export const TRUN_SAMPLE_DURATION_PRESENT = 256;
+
+// @public
+export const TRUN_SAMPLE_FLAGS_PRESENT = 1024;
+
+// @public
+export const TRUN_SAMPLE_SIZE_PRESENT = 512;
 
 // @public
 export type TypeBox<T extends "ftyp" | "styp"> = {
@@ -1540,9 +1635,6 @@ export function writeMdhd(cursor: IsoBoxWriteCursor, box: MediaHeaderBox<IsoInt6
 export function writeMdia(cursor: IsoBoxWriteCursor, box: MediaBox<IsoInt64>): void;
 
 // @public
-export function writeMeco(cursor: IsoBoxWriteCursor, box: AdditionalMetadataContainerBox<IsoInt64>): void;
-
-// @public
 export function writeMehd(cursor: IsoBoxWriteCursor, box: MovieExtendsHeaderBox<IsoInt64>): void;
 
 // @public
@@ -1615,6 +1707,9 @@ export function writeSmhd(cursor: IsoBoxWriteCursor, box: SoundMediaHeaderBox): 
 export function writeSsix(cursor: IsoBoxWriteCursor, box: SubsegmentIndexBox): void;
 
 // @public
+export function writeSsrt(cursor: IsoBoxWriteCursor, box: SubSampleReferenceTableBox): void;
+
+// @public
 export function writeStbl(cursor: IsoBoxWriteCursor, box: SampleTableBox<IsoInt64>): void;
 
 // @public
@@ -1624,10 +1719,10 @@ export function writeStco(cursor: IsoBoxWriteCursor, box: ChunkOffsetBox): void;
 export function writeSthd(cursor: IsoBoxWriteCursor, box: SubtitleMediaHeaderBox): void;
 
 // @public
-export function writeStrd(cursor: IsoBoxWriteCursor, box: SubTrackDefinition<IsoInt64>): void;
+export function writeStrd(cursor: IsoBoxWriteCursor, box: SubTrackDefinitionBox<IsoInt64>): void;
 
 // @public
-export function writeStrk(cursor: IsoBoxWriteCursor, box: SubTrack<IsoInt64>): void;
+export function writeStrk(cursor: IsoBoxWriteCursor, box: SubTrackBox<IsoInt64>): void;
 
 // @public
 export function writeStsc(cursor: IsoBoxWriteCursor, box: SampleToChunkBox): void;

@@ -27,7 +27,7 @@ A writer throws a `RangeError` for a value that its field cannot hold. A writer 
 - A byte field takes a `Uint8Array` or an array of integers from 0 to 255. `systemId` and each `kid` of `pssh`, and `defaultKid` of `tenc`, have 16 bytes.
 - Each part of a packed field fits its bits, such as `referencedSize` of a `sidx` reference with 31 bits.
 - `fieldSize` of `stz2` is 4, 8, or 16.
-- A list fits its count field. The limits are 65535 references in `sidx`, 65535 subsamples in one `subs` entry, and 255 bytes in `defaultConstantIv` of `tenc`.
+- A list fits its count field. The limits are 65535 references in `sidx`, 65535 subsamples in one `subs` entry, and 255 bytes in `defaultConstantIv` of `tenc`. With an `isShortRef` of 1, the limit of an `ssrt` box is 127 entries. With an `isShortRef` of 0, the limit is 32767 entries.
 
 A field with a default in the specification, such as `pre_defined`, is optional and writes that default. Two cases throw a `TypeError` of the JavaScript engine: a missing list field, such as `entries` of a `stts` box, and a `bigint` in a fixed-point field.
 
@@ -106,6 +106,63 @@ const bytes = writeIsoBoxes(boxes, {
 
 sourceBuffer.appendBuffer(bytes);
 ```
+
+## Setting the flags of a box
+
+The package has a constant for each flag of the `tfhd`, `trun`, and `tkhd` boxes. Combine the constants of a box with `|`. `encodeSampleFlags` returns the sample flags for `defaultSampleFlags`, `firstSampleFlags`, or `sampleFlags`:
+
+```typescript
+import {
+	encodeSampleFlags,
+	TRUN_DATA_OFFSET_PRESENT,
+	TRUN_FIRST_SAMPLE_FLAGS_PRESENT,
+	TRUN_SAMPLE_DURATION_PRESENT,
+	TRUN_SAMPLE_SIZE_PRESENT,
+	writeIsoBox,
+	writeTrun,
+	type TrackRunBox,
+} from "@svta/cml-iso-bmff";
+
+const box: TrackRunBox = {
+	type: "trun",
+	version: 0,
+	flags:
+		TRUN_DATA_OFFSET_PRESENT |
+		TRUN_FIRST_SAMPLE_FLAGS_PRESENT |
+		TRUN_SAMPLE_DURATION_PRESENT |
+		TRUN_SAMPLE_SIZE_PRESENT,
+	dataOffset: 8,
+	// The first sample is a sync sample.
+	firstSampleFlags: encodeSampleFlags({ sampleDependsOn: 2, sampleIsNonSyncSample: 0 }),
+	samples: [{ sampleDuration: 3000, sampleSize: 100 }],
+};
+
+const bytes = writeIsoBox(box, { writers: { trun: writeTrun } });
+
+console.log(bytes.length); // 32
+```
+
+## Writing a `pssh` box
+
+`writePssh` writes the `pssh` box of one key system. `systemId` and each item of `kid` have 16 bytes. The writer writes `kid` only for a box of version 1 or above. For a box of version 0, pass an empty array:
+
+```typescript
+import { writeIsoBox, writePssh } from "@svta/cml-iso-bmff";
+import { uuidToArrayBuffer } from "@svta/cml-utils";
+
+// The system ID of the W3C Clear Key system.
+const systemId = new Uint8Array(uuidToArrayBuffer("1077efec-c0b2-4d02-ace3-3c1e52e2fb4b"));
+const keyId = new Uint8Array(16).fill(1);
+
+const pssh = writeIsoBox(
+	{ type: "pssh", version: 1, flags: 0, systemId, kid: [keyId], data: new Uint8Array(0) },
+	{ writers: { pssh: writePssh } },
+);
+
+console.log(pssh.length); // 52
+```
+
+To find the `pssh` box of a key system in init data, use `@svta/cml-drm`.
 
 ## Streaming boxes
 
@@ -365,9 +422,13 @@ endIsoBox(cursor, start);
 const tfdt = cursor.bytes.slice(0, cursor.pos);
 ```
 
+## Writing a source box with a `largesize` field
+
+The write functions write no `largesize` field for a box object. For a box object from a source box with that field, the written header is 8 bytes shorter. A chunk offset to a position after the header of that box then addresses other bytes. To keep the header, write a raw box with the bytes of the complete source box, such as `{ type: "mdat", bytes }`.
+
 ## Writing a changed `mfra` box
 
-The `mfraSize` field of an `mfro` box is the size in bytes of the enclosing `mfra` box. `writeMfro` writes the stored value, and `writeMfra` does not change it. After a change to the children of an `mfra` box, set `mfraSize` to the new size of the `mfra` box.
+The `parentSize` field of an `mfro` box is the size in bytes of the enclosing `mfra` box. `writeMfro` writes the stored value, and `writeMfra` does not change it. After a change to the children of an `mfra` box, set `parentSize` to the new size of the `mfra` box.
 
 ## Type safety
 
@@ -409,3 +470,30 @@ const box = {
 	compatibleBrands: ["isom"],
 } satisfies FileTypeBox;
 ```
+
+`SubSampleInformationBox` (`subs`) and `EventMessageBox` (`emsg`) are unions on `version`. For a box object of these two types in a variable, a literal `type` is not enough. TypeScript gives `version: 1` the type `number` in that variable, and the write call does not compile. Give the variable the box type, or use `satisfies`:
+
+```typescript
+import {
+	createDefaultWriterConfig,
+	writeIsoBoxes,
+	type EventMessageBox,
+} from "@svta/cml-iso-bmff";
+
+const emsg = {
+	type: "emsg",
+	version: 1,
+	flags: 0,
+	schemeIdUri: "urn:example:event",
+	value: "",
+	timescale: 1000,
+	presentationTime: 5000,
+	eventDuration: 0,
+	id: 1,
+	messageData: new Uint8Array(0),
+} satisfies EventMessageBox;
+
+const bytes = writeIsoBoxes([emsg], createDefaultWriterConfig());
+```
+
+A box object of version 0 needs `presentationTimeDelta`, and a box object of version 1 needs `presentationTime`.

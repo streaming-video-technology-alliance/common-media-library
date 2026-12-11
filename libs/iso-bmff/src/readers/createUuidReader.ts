@@ -6,7 +6,7 @@ import type { IsoUuidBox } from '../IsoUuidBox.ts'
 import type { IsoUuidBoxReaderMap } from '../IsoUuidBoxReader.ts'
 
 type UuidReader<V extends IsoInt64> = {
-	r(cursor: IsoBoxReadCursor<V>, userType: string): IsoUuidBox
+	r(cursor: IsoBoxReadCursor<V>, userType: string): IsoUuidBox | undefined
 }['r']
 
 /**
@@ -14,6 +14,7 @@ type UuidReader<V extends IsoInt64> = {
  *
  * The reader reads the 16 bytes of `usertype` and calls the reader of that user type with the user type as a string.
  * For a user type with no reader, the reader returns `undefined`, and `readIsoBoxes` returns a raw box.
+ * The result is the same if the reader of the user type returns `undefined`.
  *
  * A package that reads its own `uuid` boxes can export its readers map. A caller then joins the maps of several packages in one call:
  * `createUuidReader({ ...readersA, ...readersB })`.

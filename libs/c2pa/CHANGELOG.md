@@ -8,6 +8,10 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Changed
+
+- The `mdat` check of `validateC2paInitSegment` no longer reads the child boxes of a `meco` box. `@svta/cml-iso-bmff` 3.0.0 returns a `meco` box as a raw box. Earlier releases report `INIT_INVALID` for an `mdat` box inside a `meco` box ([#824](https://github.com/streaming-video-technology-alliance/common-media-library/pull/824)).
+
 ## [1.8.1] - 2026-12-07
 
 ### Changed

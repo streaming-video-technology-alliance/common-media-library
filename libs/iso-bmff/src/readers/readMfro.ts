@@ -10,15 +10,21 @@ import { readUint32 } from '../cursor/readUint32.ts'
  *
  * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `MovieFragmentRandomAccessOffsetBox`
+ * @returns A parsed `MovieFragmentRandomAccessOffsetBox`, or `undefined` for a box version other than 0
  *
  * @public
  */
-export function readMfro(cursor: IsoBoxReadCursor<IsoInt64>): MovieFragmentRandomAccessOffsetBox {
+export function readMfro(
+	cursor: IsoBoxReadCursor<IsoInt64>,
+): MovieFragmentRandomAccessOffsetBox | undefined {
+	if (readUint8(cursor)) {
+		return
+	}
+
 	return {
 		type: 'mfro',
-		version: readUint8(cursor),
+		version: 0,
 		flags: readUint24(cursor),
-		mfraSize: readUint32(cursor),
+		parentSize: readUint32(cursor),
 	}
 }

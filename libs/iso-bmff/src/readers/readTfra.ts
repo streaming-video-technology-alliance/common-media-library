@@ -16,14 +16,19 @@ import { readWideUint } from '../cursor/readWideUint.ts'
  *
  * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `TrackFragmentRandomAccessBox`
+ * @returns A parsed `TrackFragmentRandomAccessBox`, or `undefined` for a box version above 1
  *
  * @public
  */
 export function readTfra<V extends IsoInt64>(
 	cursor: IsoBoxReadCursor<V>,
-): TrackFragmentRandomAccessBox<V> {
+): TrackFragmentRandomAccessBox<V> | undefined {
 	const version = readUint8(cursor)
+
+	if (version > 1) {
+		return
+	}
+
 	const flags = readUint24(cursor)
 	const trackId = readUint32(cursor)
 	const lengthSizes = readUint32(cursor)
@@ -47,7 +52,7 @@ export function readTfra<V extends IsoInt64>(
 			moofOffset: readWideUint(cursor, size),
 			trafNumber: readTrafNumber(cursor),
 			trunNumber: readTrunNumber(cursor),
-			sampleNumber: readSampleNumber(cursor),
+			sampleDelta: readSampleNumber(cursor),
 		})
 	}
 

@@ -6,7 +6,7 @@ describe('readElst', function () {
 		const box = findBox('editlist.mp4', 'elst', { readers: { elst: readElst } })
 
 		assert.strictEqual(box.entries.length, 1)
-		assert.strictEqual(box.entries[0].segmentDuration, 1000)
+		assert.strictEqual(box.entries[0].editDuration, 1000)
 		assert.strictEqual(box.entries[0].mediaRateInteger, 1)
 		assert.strictEqual(box.entries[0].mediaRateFraction, 0)
 		assert.strictEqual(box.entries[0].mediaTime, 1024)
@@ -19,7 +19,7 @@ describe('readElst', function () {
 		assert.ok(isIsoBoxType('elst', box))
 		assert.strictEqual(box.version, 1)
 		assert.strictEqual(box.entries.length, 4)
-		assert.strictEqual(box.entries[0].segmentDuration, 1000)
+		assert.strictEqual(box.entries[0].editDuration, 1000)
 		assert.strictEqual(box.entries[0].mediaTime, -1)
 		assert.strictEqual(box.entries[1].mediaTime, 2147483648)
 		assert.strictEqual(box.entries[2].mediaTime, -2)

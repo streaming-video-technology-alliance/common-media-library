@@ -103,12 +103,14 @@ export type EnsureEncryptedInitOptions = {
  * The function adds an `encv` entry for each video sample entry of these types:
  * `avc1`, `avc3`, `hev1`, `hvc1`, `dvh1`, `dvhe`, `dvav`, `dva1`, `dvc1`, `dvi1`.
  * The function skips a sample entry of another type, such as `av01`.
+ * The function also skips an audio sample entry that `@svta/cml-iso-bmff` returns as a raw box.
+ * An `AudioSampleEntryV1` in an `stsd` box of version 0 is one example.
  *
  * @param init - The init segment to ensure is encrypted.
  * @param options - The options for the encryption.
  *
  * @returns The encrypted init segment. The result is `init` in three cases.
- * `init` has no `stsd` box.
+ * `init` has no `stsd` box of version 0 or 1.
  * The `stsd` box already has an `enca` or `encv` entry.
  * The function skips every sample entry.
  *

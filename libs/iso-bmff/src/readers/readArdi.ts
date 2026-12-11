@@ -9,14 +9,20 @@ import { readUint24 } from '../cursor/readUint24.ts'
  *
  * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `AudioRenderingIndicationBox`
+ * @returns A parsed `AudioRenderingIndicationBox`, or `undefined` for a box version other than 0
  *
  * @public
  */
-export function readArdi(cursor: IsoBoxReadCursor<IsoInt64>): AudioRenderingIndicationBox {
+export function readArdi(
+	cursor: IsoBoxReadCursor<IsoInt64>,
+): AudioRenderingIndicationBox | undefined {
+	if (readUint8(cursor)) {
+		return
+	}
+
 	return {
 		type: 'ardi',
-		version: readUint8(cursor),
+		version: 0,
 		flags: readUint24(cursor),
 		audioRenderingIndication: readUint8(cursor),
 	}

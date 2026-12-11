@@ -17,12 +17,19 @@ import { readMatrix } from '../cursor/readMatrix.ts'
  *
  * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `MovieHeaderBox`
+ * @returns A parsed `MovieHeaderBox`, or `undefined` for a box version above 1
  *
  * @public
  */
-export function readMvhd<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): MovieHeaderBox<V> {
+export function readMvhd<V extends IsoInt64>(
+	cursor: IsoBoxReadCursor<V>,
+): MovieHeaderBox<V> | undefined {
 	const version = readUint8(cursor)
+
+	if (version > 1) {
+		return
+	}
+
 	const flags = readUint24(cursor)
 	const size = version == 1 ? 8 : 4
 	const creationTime = readWideUint(cursor, size)

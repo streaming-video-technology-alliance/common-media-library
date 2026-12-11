@@ -44,7 +44,7 @@ export type IsoBoxReadCursor<V extends IsoInt64 = number> = {
 
 	/**
 	 * Map of each box type to the reader of that box. `readChildBoxes` uses the map.
-	 * If a reader returns `undefined`, `readChildBoxes` returns a raw box. `IsoBoxReaderMap` allows `undefined` only for the `uuid` key.
+	 * If a reader returns `undefined`, `readChildBoxes` returns a raw box.
 	 */
 	readonly readers?: Record<
 		IsoBoxType,

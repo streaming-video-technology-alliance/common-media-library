@@ -12,14 +12,17 @@ import {
 	readUint24,
 	readUint8,
 	readWideUint,
+	traverseIsoBoxes,
 	writeIsoBoxes,
 	writeUint24,
 	writeUint8,
 	writeWideUint,
 	type IsoBoxMap,
 	type IsoBoxReadCursor,
+	type IsoBoxReaderMap,
 	type IsoBoxWriteCursor,
 	type IsoInt64,
+	type IsoUuidBoxReader,
 	type IsoUuidBoxReaderMap,
 	type ParsedIsoBox,
 } from './util/box.ts'
@@ -49,8 +52,13 @@ declare module '@svta/cml-iso-bmff' {
 	}
 }
 
-const readTfxd = (cursor: IsoBoxReadCursor, userType: typeof TFXD): TfxdBox => {
+const readTfxd = (cursor: IsoBoxReadCursor, userType: typeof TFXD): TfxdBox | undefined => {
 	const version = readUint8(cursor)
+
+	if (version > 1) {
+		return undefined
+	}
+
 	const flags = readUint24(cursor)
 	const size = version === 1 ? 8 : 4
 
@@ -79,7 +87,7 @@ function readFragmentDurations(segment: Uint8Array): number[] {
 	})
 	const durations: number[] = []
 
-	for (const box of boxes) {
+	for (const box of traverseIsoBoxes(boxes)) {
 		// The guard excludes a raw box, and the test of `userType` narrows the box to `TfxdBox`.
 		if (isIsoBoxType('uuid', box) && box.userType === TFXD) {
 			durations.push(box.fragmentDuration)
@@ -131,7 +139,7 @@ describe('createUuidReader', function () {
 
 	it('should read the example', function () {
 		assert.deepStrictEqual(
-			readFragmentDurations(new Uint8Array([...TFXD_BOX, ...TFDT, ...TFXD_BOX])),
+			readFragmentDurations(boxBytes('moof', boxBytes('traf', TFXD_BOX, TFDT, TFXD_BOX))),
 			[20, 20],
 		)
 	})
@@ -146,6 +154,21 @@ describe('createUuidReader', function () {
 		assert.strictEqual(box.headerSize, 24)
 		assert.deepStrictEqual(Array.from(box.userType ?? []), Array.from(OTHER_BYTES))
 		assert.deepStrictEqual(Array.from(box.bytes), Array.from(OTHER_BOX))
+	})
+
+	it('should return a raw box if the reader of the user type returns undefined', function () {
+		const source = boxBytes('uuid', TFXD_BYTES, [2, 1], [0, 3], [900, 8], [20, 8])
+		const [box] = readIsoBoxes(source, {
+			readers: { uuid: createUuidReader({ [TFXD]: readTfxd }) },
+		})
+
+		expectType<Equal<ReturnType<IsoUuidBoxReader<typeof TFXD>>, TfxdBox | undefined>>(true)
+		assert.ok(box && 'bytes' in box)
+		assert.strictEqual(box.type, 'uuid')
+		assert.strictEqual(box.headerSize, 24)
+		assert.deepStrictEqual(Array.from(box.userType ?? []), Array.from(TFXD_BYTES))
+		assert.deepStrictEqual(Array.from(box.bytes), Array.from(source))
+		assert.deepStrictEqual(writeIsoBoxes([box]), source)
 	})
 
 	it('should take the joined maps of several packages', function () {
@@ -243,6 +266,13 @@ describe('createUuidReader', function () {
 			int64: readInt64AsBigInt,
 			// @ts-expect-error A reader with a number cursor does not take the cursor of the bigint mode.
 			readers: { uuid: createUuidReader({ [TEST_USER_TYPE]: readTest }) },
+		})
+		expectType<IsoBoxReaderMap<IsoInt64>>({
+			// @ts-expect-error A reader with a number cursor does not take the cursor of a map for either mode.
+			uuid: createUuidReader<number>({ [TEST_USER_TYPE]: readTest }),
+		})
+		expectType<IsoBoxReaderMap<IsoInt64>>({
+			uuid: createUuidReader<IsoInt64>({ [TEST_USER_TYPE]: readAny }),
 		})
 	})
 

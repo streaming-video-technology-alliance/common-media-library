@@ -10,5 +10,6 @@ import type { FullBox } from './FullBox.ts'
 export type KindBox = FullBox & {
 	type: 'kind'
 	schemeUri: string
-	value: string
+	/** The optional name from the scheme. The field is `undefined` when the box has no bytes after `schemeUri`. */
+	value?: string
 }
