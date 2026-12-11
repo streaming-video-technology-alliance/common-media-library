@@ -44,14 +44,17 @@ The package differs from the existing transmuxers in four ways.
 
 ## Motivation
 
-A player needs a transmuxer where MSE does not accept TS. The table shows the result of a probe on 2026-12-11.
+A player needs a transmuxer where MSE does not accept TS. The table shows the results of two probes on 2026-12-11.
 
-| `MediaSource.isTypeSupported` | Chrome 159 | Firefox 162 |
-|---|---|---|
-| `video/mp2t` with H.264 and AAC | true | false |
-| `video/mp2t` with HEVC or AC-3 | false | false |
+| `MediaSource.isTypeSupported` | Chrome 159 | Firefox 162 | LG TV with webOS 22 (Chrome 87) |
+|---|---|---|---|
+| `video/mp2t` with H.264 and AAC | true | false | false |
+| `video/mp2t` with HEVC or AC-3 | false | false | false |
+| `audio/aac` | true | false | true |
 
-Safari, Tizen, webOS, and Chromecast were not tested. Shaka Player does not use the TS parser of any browser. Video.js 10 reports that an append of TS in Chromium produces no buffered range.
+On the TV, `addSourceBuffer` threw for every `video/mp2t` type. One packed AAC segment in an `audio/aac` buffer produced a buffered range and played.
+
+Safari, Tizen, Chromecast, and a TV with Chrome 53 were not tested. Shaka Player does not use the TS parser of any browser. Video.js 10 reports that an append of TS in Chromium produces no buffered range.
 
 A player has three options today, and each has a cost.
 
@@ -128,7 +131,7 @@ export function hasAudioGap(result: TransmuxResult): boolean {
 }
 ```
 
-An adopter that needs a repair uses the two steps of the transmuxer separately. `createTsDemuxer` returns the samples. The adopter changes the samples and then calls `writeInitSegment` and `writeMediaSegment`.
+An adopter that needs a repair uses the two steps of the transmuxer separately. `createTsDemuxer` returns the samples. The adopter changes the samples and then calls the segment writers of `@svta/cml-iso-bmff`.
 
 ### Read metadata and captions
 
@@ -155,12 +158,10 @@ const transmuxer = createPackedAudioTransmuxer({ codec: aacCodec })
 | `createTsTransmuxer` | function | TS to fragmented MP4 |
 | `createPackedAudioTransmuxer` | function | Packed audio to fragmented MP4 |
 | `createTsDemuxer` | function | TS to samples |
-| `writeInitSegment` | function | A demuxed track to `ftyp` and `moov` |
-| `writeMediaSegment` | function | The samples of a demuxed track to `moof` and `mdat` |
 | `avcCodec`, `aacCodec`, `mpegAudioCodec` | constant | One codec each |
 | `TransmuxError` | class | The error of the package, with a `code` |
 
-HEVC, AC-3, and E-AC-3 are later additions. See [Future possibilities](#future-possibilities).
+The segment writers are not in this package. See [Use of other packages](#use-of-other-packages). HEVC, AC-3, and E-AC-3 are later additions. See [Future possibilities](#future-possibilities).
 
 ### Types
 
@@ -230,7 +231,7 @@ export type StreamDefect = {
 
 A `TransmuxCodec` is an opaque object. An adopter passes it in `codecs` and does not call its members. Its members are not part of the public contract, so a later release can change them.
 
-### Lower-level functions
+### The demuxer
 
 ```ts
 export type TsDemuxer = {
@@ -269,13 +270,11 @@ export type MediaSample = {
 	/** The NAL units of a video sample, or the one frame of an audio sample. Views over the PES buffer. */
 	units: Uint8Array[]
 }
-
-export function writeInitSegment(track: DemuxedTrack): Uint8Array<ArrayBuffer>
-
-export function writeMediaSegment(track: DemuxedTrack, sequenceNumber: number): Uint8Array<ArrayBuffer>
 ```
 
-`createTsTransmuxer` calls these functions and adds two things: the sequence number, and the comparison that decides when `init` is present.
+`createTsTransmuxer` calls the demuxer and the segment writers of `@svta/cml-iso-bmff`. It adds two things: the sequence number, and the comparison that decides when `init` is present.
+
+The type of `config` follows the box types of the RFC for `@svta/cml-iso-bmff`.
 
 ### Contract
 
@@ -298,19 +297,20 @@ Timestamps:
 9. The duration of an audio sample is the frame size of the codec, such as 1024 for AAC-LC.
 10. The duration of a video sample is the DTS of the next sample minus its own DTS. `push` therefore keeps the last video sample until the next sample arrives.
 11. At `flush`, the last video sample takes the duration of the sample before it. This value is the one estimate in the output.
+12. The `trun` box has version 1. A sample with a PTS before its DTS has a negative composition time offset.
 
 Output:
 
-12. Each track has its own initialization segment with one `trak` box. Video has `track_ID` 1 and audio has `track_ID` 2.
-13. One result has at most one `moof` and one `mdat` for each track. A track with no complete sample is absent from `tracks`.
-14. `init` is present when the bytes of the codec configuration differ from the bytes of the last `init` of that track.
-15. The H.264 sample entry is `avc1`. The parameter sets are in the `avcC` box, and the writer removes them from the samples. Every other NAL unit stays in the sample, with a 4-byte length.
-16. Every allocated result is a `Uint8Array<ArrayBuffer>` that owns its buffer. A caller in a Worker can transfer it.
+13. Each track has its own initialization segment with one `trak` box. Video has `track_ID` 1 and audio has `track_ID` 2.
+14. One result has at most one `moof` and one `mdat` for each track. A track with no complete sample is absent from `tracks`.
+15. `init` is present when the bytes of the codec configuration differ from the bytes of the last `init` of that track.
+16. The H.264 sample entry is `avc1`. The parameter sets are in the `avcC` box only. The transmuxer removes them from the samples. Every other NAL unit stays in the sample, with a 4-byte length.
+17. Every allocated result is a `Uint8Array<ArrayBuffer>` that owns its buffer. A caller in a Worker can transfer it.
 
 Runtime:
 
-17. The package uses no API that Chrome 53 lacks and a polyfill cannot add. It uses no `BigInt`, and it passes each 64-bit value to the box writers as a `number`.
-18. Every function is synchronous and runs on the main thread or in a Worker. A caller that must limit the length of one task calls `push` with chunks.
+18. The package uses no API that Chrome 53 lacks and a polyfill cannot add. It uses no `BigInt`, and it passes each 64-bit value to the box writers as a `number`.
+19. Every function is synchronous and runs on the main thread or in a Worker. A caller that must limit the length of one task calls `push` with chunks.
 
 The package writes no log output.
 
@@ -327,8 +327,9 @@ A defect has a defined output. The package writes the output and reports the def
 | `NO_SYNC_AT_START` | The first video sample after `reset` is not a sync sample | Unchanged |
 | `PARTIAL_FRAME_DROPPED` | `reset` removed a partial frame | The frame is absent |
 | `PES_WITHOUT_PTS` | An audio PES packet has no PTS | The packet is absent |
+| `PTS_BEFORE_DTS` | A PTS is less than its DTS | Unchanged. The offset in the `trun` box is negative. |
 
-An error has no defined output. The package throws a `TransmuxError`.
+An error is an input that the demuxer cannot read or that the output cannot hold. The package throws a `TransmuxError`.
 
 | `TransmuxError.code` | Meaning |
 |---|---|
@@ -337,8 +338,7 @@ An error has no defined output. The package throws a `TransmuxError`.
 | `NO_SUPPORTED_STREAM` | The PMT has no stream with a codec in `codecs` |
 | `PARAMETER_SET_MISSING` | A video sample arrived before any SPS and PPS |
 | `INVALID_AUDIO_HEADER` | An audio frame header has a reserved or invalid value |
-| `DTS_NOT_INCREASING` | A DTS is not greater than the previous DTS of the stream |
-| `PTS_BEFORE_DTS` | A PTS is less than its DTS |
+| `DTS_NOT_INCREASING` | A DTS is not greater than the previous DTS of the stream. A `trun` box cannot hold a negative duration. |
 
 After an error, the state of the transmuxer is not defined. The caller calls `reset()`.
 
@@ -346,11 +346,16 @@ After an error, the state of the transmuxer is not defined. The caller calls `re
 
 | Package | Use |
 |---|---|
-| `@svta/cml-iso-bmff` | `createIsoBoxWriteCursor`, the box writers, `encodeSampleFlags`. The cursor has the capacity of the complete fragment, so each fragment is one allocation. |
+| `@svta/cml-iso-bmff` | The segment writers and the box writers. The write cursor has the capacity of the complete fragment, so each fragment is one allocation. |
 | `@svta/cml-id3` | `getId3Timestamp` for packed audio |
 | `@svta/cml-utils` | Shared helpers |
 
-`@svta/cml-iso-bmff` has no writer for `avcC`, `esds`, or the other codec configuration boxes. The new package builds the bytes of each box and passes it as a raw box. See [Unresolved questions](#unresolved-questions).
+This RFC depends on a second RFC for `@svta/cml-iso-bmff`. That package has no segment writer and no codec configuration box today. The second RFC adds these exports:
+
+- A writer for an initialization segment and a writer for a media segment. The working names are `writeInitSegment` and `writeMediaSegment`.
+- Readers and writers for `avcC` and `esds`. The second release of this package needs `hvcC`, `dac3`, and `dec3`.
+
+Other callers can use these exports without TS code, such as a packager that converts LOC objects to CMAF. The first release of this package waits for that release of `@svta/cml-iso-bmff`.
 
 ### Trial build
 
@@ -366,12 +371,12 @@ The Final Decision needs these measurements. The RFC has no numbers yet.
 
 ## Drawbacks
 
-- **The need is smaller than it was.** Chromium now accepts TS with H.264 and AAC in MSE. The package then matters for Firefox, for other codecs, and for browsers where the TS parser fails.
+- **The need is smaller than it was.** Chromium now accepts TS with H.264 and AAC in MSE. The package then matters for Firefox, for the tested TV, for other codecs, and for browsers where the TS parser fails.
 - **No repair in the first release.** hls.js contains 19 corrective behaviours. A stream that plays in hls.js can show a gap with this package. Shaka Player contains no repair between segments, which suggests that the cost may be acceptable. This RFC did not test that claim.
 - **Defective streams are the main maintenance cost.** The remuxer of hls.js has about 1,300 lines, and most of them handle defects. Reports for a stream that does not play will arrive at CML.
 - **hls.js and Shaka Player may not adopt the package.** Each has a working transmuxer with years of fixes.
 - **Codec parsers are new in CML.** The package needs readers for SPS, ADTS, and MPEG audio headers. No CML package has them today.
-- **The package needs `@svta/cml-iso-bmff` 3.** An adopter on version 1 or 2 must migrate first.
+- **The package needs a new release of `@svta/cml-iso-bmff`.** The segment writers need their own RFC first. An adopter on version 1 or 2 must migrate.
 
 ## Rationale and alternatives
 
@@ -379,13 +384,23 @@ The Final Decision needs these measurements. The RFC has no numbers yet.
 
 A repair hides a defect from the party that can correct it. A repair also depends on the player: hls.js uses its limit for a buffer hole, and it checks the user agent in five places. The result of this package gives the caller the facts, and the lower-level functions give the caller the samples. A later RFC can add a repair as a separate export when an adopter reports the need.
 
+### Why few conditions throw
+
+The package throws only when the demuxer cannot read the input or the output cannot hold it. A DTS that does not increase needs a negative sample duration, and the `trun` box has none. A PTS before its DTS fits in a `trun` box of version 1, so that condition is a defect.
+
+### Why `avc1` without parameter sets in the samples
+
+hls.js and Shaka Player write `avc1`. Both put the parameter sets in `avcC` and also leave them in the samples. ISO/IEC 14496-15 may permit parameter sets in the samples of `avc3` only. Nobody read the clause again for this RFC. Output with the parameter sets in `avcC` only is valid under both readings, and it is smaller.
+
+The cost is a new initialization segment for each change of a parameter set. `avc3` avoids that cost. The tested TV reports support for `avc3`. Tizen and a TV with Chrome 53 were not tested, and neither player writes it.
+
 ### Why codecs are imports
 
 hls.js removes HEVC and AC-3 with a build flag. An adopter of a published package has no build flag. An import that the bundler can remove gives the same result. The HEVC parser has 772 lines in hls.js and 916 lines in Shaka Player.
 
 ### Why two levels
 
-The demuxer alone serves a caller that does not need MP4, such as a WebCodecs pipeline or a stream inspector. The two write functions alone serve a caller with its own samples. `createTsTransmuxer` is the function that a player calls.
+The demuxer alone serves a caller that does not need MP4, such as a WebCodecs pipeline or a stream inspector. The segment writers are in `@svta/cml-iso-bmff`, so a caller with its own samples needs no TS code. `createTsTransmuxer` is the function that a player calls.
 
 ### Why functions and not classes
 
@@ -398,8 +413,13 @@ A factory function returns a plain object. A minifier can shorten its internals,
 | Contribute a standalone build to hls.js | The transmuxer takes `HlsConfig`, events, and `Fragment`. The repairs depend on the player. |
 | Wrap mux.js | H.264 and AAC only, no types, 118 kB minified |
 | WebAssembly (vinyl-transmux, libav.js) | One binary for all codecs. Old TV browsers need a JavaScript path. |
-| Use the TS parser of the browser | Firefox has none. Two players report failures in Chromium. |
+| Use the TS parser of the browser | Firefox and the tested TV have none. Two players report failures in Chromium. The README shows the probe results, so an adopter can decide. |
 | Put the code in `@svta/cml-mse` | The package works without MSE, in a Worker and in Node |
+| Put all the code in `@svta/cml-iso-bmff` | TS is ISO/IEC 13818-1. That package gains a peer dependency on `@svta/cml-id3`. A breaking change of the new API is a major version of a stable package. |
+| The name `@svta/cml-mpeg-ts` | Packed audio is not TS |
+| `push(data)` and `flush()` with no argument | A whole segment needs two calls and produces two fragments for each track. The second fragment has one video frame. |
+| One object that owns the video transmuxer and the audio transmuxer | A player loads the two renditions independently. `reset(expectedTime)` gives both the same timeline. |
+| Two reset functions, as in hls.js | hls.js separates a segment that is not contiguous from a discontinuity. No state of this design survives either event. |
 
 ## Prior art
 
@@ -421,16 +441,10 @@ Designs that this RFC takes from the two players:
 
 ## Unresolved questions
 
-1. **Do the target TVs accept TS in MSE?** The first adopter is a player engine for smart TVs with a minimum of Chrome 53. Nobody tested `video/mp2t` on webOS or Tizen for this draft. Recommendation: test it before the trial build, because the result sets the platforms that need the package.
-2. **Is a first release with no repair acceptable?** Recommendation: yes. Add a repair by RFC when an adopter shows a stream that needs it.
-3. **Which defects throw?** `DTS_NOT_INCREASING` and `PTS_BEFORE_DTS` throw in this draft, because a `trun` box cannot hold a negative duration. hls.js sorts and rewrites these samples.
-4. **Where do the writers of `avcC`, `esds`, `dac3`, and `dec3` live?** Recommendation: in the new package for the first release. A later RFC can move them to `@svta/cml-iso-bmff`, where a reader of the same boxes also has a use.
-5. **Is `flush(data?)` the right form?** The alternative is `push(data)` and `flush()` only. A whole segment then produces two fragments for each track, and the second has one video frame.
-6. **Is `reset(expectedTime)` the right form?** A live channel passes a rollover every 26.5 hours. A stream with TS video and packed audio has two transmuxers, and each extends its timestamps alone. The alternative is one object that owns both transmuxers.
-7. **Is one reset enough?** hls.js has two: one for a segment that is not contiguous, and one for a discontinuity. This draft has one, because no state of this design survives either event.
-8. **`avc1` with parameter sets removed, or `avc3`?** ISO/IEC 14496-15 may permit parameter sets in the samples of `avc3` only. Nobody read the clause again for this draft. `avc1` has the wider device support.
-9. **Package name.** `@svta/cml-transmux` names the task. `@svta/cml-mpeg-ts` names the specification, as `@svta/cml-iso-bmff` does, but packed audio is not TS.
-10. **Should the README describe the TS parser of Chromium as an alternative?**
+1. **Do Tizen and a TV with Chrome 53 accept TS in MSE?** The tested TV does not. No test ran on the other targets of the first adopter.
+2. **Is the packed audio transmuxer necessary in the first release?** Chrome reports support for `audio/aac`. The tested TV played a packed AAC segment from an `audio/aac` buffer. The player then sets `timestampOffset` from the ID3 timestamp. Firefox does not accept `audio/aac`. Recommendation: keep the export, because one output format for all platforms is simpler for a player.
+3. **Which output does MP3 need?** The tested TV reports no support for MP3 in MP4. It reports support for `audio/mpeg`. A player on that TV can pass the frames of `createTsDemuxer` to an `audio/mpeg` buffer. The alternative is an output option of the transmuxer.
+4. **Does a production stream change a parameter set without a key frame?** Such a stream needs an initialization segment inside a group of pictures. The trial build must test the sample streams for this case.
 
 ## Future possibilities
 
@@ -439,7 +453,6 @@ Designs that this RFC takes from the two players:
 - SAMPLE-AES, as decryption or as conversion to a protected track. The first adopter requires it. The design needs a sample stream and its key format.
 - One initialization segment with two tracks, for one `SourceBuffer`.
 - A probe that reads the first timestamp of a segment from the PES headers.
-- Readers and writers for the codec configuration boxes in `@svta/cml-iso-bmff`.
 
 ## Final Decision
 

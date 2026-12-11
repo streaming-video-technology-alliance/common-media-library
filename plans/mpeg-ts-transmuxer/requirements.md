@@ -170,16 +170,32 @@ Effects on the design:
 
 | Package | Work |
 |---|---|
-| `@svta/cml-iso-bmff` | Has no writer for `avcC`, `hvcC`, `esds`, `dac3`, `dec3`, `btrt`, or `pasp`. A sample entry accepts each as a raw box. |
+| `@svta/cml-iso-bmff` | Has no segment writer and no writer for `avcC`, `hvcC`, `esds`, `dac3`, `dec3`, `btrt`, or `pasp`. A separate RFC adds the segment writers, and readers and writers for `avcC` and `esds`. The first release of the new package waits for that release. |
 | `@svta/cml-id3` | No change. `getId3Timestamp` reads the PRIV timestamp. |
 | `@svta/cml-608` | No change, if O6 holds for the samples that the new package writes. A test proves it. |
 | `@svta/cml-mse` | Empty and not published. Not used. |
 
+## Decisions of 2026-12-11
+
+The maintainer decided these points. The RFC has the reasons.
+
+| Point | Decision |
+|---|---|
+| Repair policy | The first release reports defects and repairs nothing. |
+| Thrown errors | A DTS that does not increase throws. A PTS before its DTS is a defect, and the `trun` box holds a negative offset. |
+| Codec configuration boxes | `@svta/cml-iso-bmff` gains exported readers and writers. |
+| Segment writers | `@svta/cml-iso-bmff` gains them. The new package has the demuxer, the codec parsers, and the two transmuxers. |
+| H.264 sample entry | `avc1`, with the parameter sets in `avcC` only |
+| Call form | `flush(data?)` |
+| Reset form | `reset(expectedTime?)`, and one reset function |
+| Package name | `@svta/cml-transmux` |
+
+The LG TV with webOS 22 does not accept `video/mp2t` in MSE. See `research.md`.
+
 ## Open decisions
 
 1. **Samples for the second release.** No sample exists for AC-3, E-AC-3, HEVC, MP3, SAMPLE-AES, an on-demand stream, or an ad join. Which production streams have them, and which key format do the SAMPLE-AES streams use?
-2. **TS parser of the target TVs.** Do webOS and Tizen accept `video/mp2t` in MSE? Nobody tested it. If they do, the first adopter needs the package on fewer platforms.
-3. **Repair policy.** Does the first release contain any repair, or only the reports of D2? The hls.js code contains 19 corrective behaviours. The Shaka Player code contains seven, and none of them changes a timestamp between segments. No test in this research compared the two players on the same defective streams.
-4. **Codec configuration boxes.** Does `@svta/cml-iso-bmff` gain writers for `avcC`, `esds`, and the others, or does the new package build the bytes?
-5. **Package name.** `@svta/cml-transmux`, or `@svta/cml-mpeg-ts` with the name of the specification.
-6. **Codec list of the first release.** HEVC and AC-3 in TS are in the full build of hls.js only, behind a build flag.
+2. **TS parser of the other target TVs.** Do Tizen and a TV with Chrome 53 accept `video/mp2t` in MSE? Nobody tested it.
+3. **Codec list of the first release.** HEVC and AC-3 in TS are in the full build of hls.js only, behind a build flag.
+4. **Packed AAC without conversion.** The tested TV played packed AAC from an `audio/aac` buffer. Does the first release need the packed audio transmuxer?
+5. **MP3 output.** The tested TV reports no support for MP3 in MP4. It reports support for `audio/mpeg`.

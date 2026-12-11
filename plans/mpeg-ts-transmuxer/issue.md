@@ -21,16 +21,14 @@ Add a package, `@svta/cml-transmux`, with these properties:
 - No player type in the API. The functions run on the main thread, in a Worker, and in Node.
 - No API newer than Chrome 53, for smart TVs.
 - No change to a timestamp by default. The result reports each defect of the stream.
-- `@svta/cml-iso-bmff` writes the boxes. `@svta/cml-id3` and `@svta/cml-608` decode metadata and captions.
+- `@svta/cml-iso-bmff` writes the boxes and the segments. That package needs new exports, which a separate RFC proposes. `@svta/cml-id3` and `@svta/cml-608` decode metadata and captions.
 
 ## Not in scope for the first release
 
 HEVC, AC-3, E-AC-3, SAMPLE-AES, decryption of a whole segment, and a Worker wrapper.
 
-## Questions
+## Question
 
-1. Is a first release with defect reports and no repair acceptable?
-2. Which name is better: `@svta/cml-transmux` or `@svta/cml-mpeg-ts`?
-3. Which other players need the package, and for which codecs?
+Which other players need the package, and for which codecs?
 
 The RFC with the API, the contract, and the survey of existing libraries follows in a pull request.

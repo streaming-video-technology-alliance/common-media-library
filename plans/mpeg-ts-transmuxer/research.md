@@ -20,11 +20,17 @@ A probe page ran in three desktop browsers on 2026-12-11.
 - The Chromium build file `media/media_options.gni` enables the TS parser of MSE when the HLS demuxer is enabled. The parser accepts H.264, AAC, and MP3 only.
 - Shaka Player rejects `video/mp2t` in every browser. Its comment says that TS content does not work in browsers in general (`lib/polyfill/mediasource.js`, issues 4955, 5278, 6334).
 - Video.js 10 treats the Chromium answer as wrong and reports that an append produces no buffered range (`packages/spf/src/media/dom/capabilities.ts:52-53`). The one append test above did not show that result.
-- Not tested: Safari, Tizen, webOS, Chromecast, and the old Edge.
+- Not tested: Safari, Tizen, Chromecast, a TV with Chrome 53, and the old Edge.
+- A second probe ran on an LG TV with webOS 22 (Chrome 87) on 2026-12-11. A script evaluated the tests in a page of an installed app, through the inspector.
+  - `isTypeSupported` is false for every `video/mp2t` type: no codecs, H.264, AAC, MP3, AC-3, E-AC-3, and HEVC. `addSourceBuffer` threw `NotSupportedError` for each of five TS files.
+  - `audio/aac` and `audio/mpeg` are true. `audio/ac3` and `audio/eac3` are false.
+  - One packed AAC segment in an `audio/aac` buffer gave a buffered range of 0 to 9.985 s. Playback advanced 1.86 s in 2.5 s.
+  - In MP4, `avc1`, `avc3`, `hvc1`, `hev1`, `mp4a.40.2`, `ac-3`, and `ec-3` are true. `mp3` and `mp4a.69` are false.
+  - The TS and packed audio files are test assets of Shaka Player (`test/test/assets`).
 - MSE in a Worker exists in Chrome and Edge from version 108. Firefox does not have it. The package must therefore also run on the main thread.
 - WebCodecs decodes access units and does not read a container. A TS reader can feed WebCodecs without the MP4 step, but the player loses EME and the buffer of the `video` element.
 
-Conclusion: a transmuxer is still necessary for Firefox and for HEVC and AC-3 in TS. It is also necessary for a player that does not use the TS parser of Chromium. For H.264 with AAC on a current Chromium, the browser can read TS without a transmuxer.
+Conclusion: a transmuxer is still necessary for Firefox, for the tested TV, and for HEVC and AC-3 in TS. It is also necessary for a player that does not use the TS parser of Chromium. For H.264 with AAC on a current Chromium, the browser can read TS without a transmuxer.
 
 ## hls.js
 
