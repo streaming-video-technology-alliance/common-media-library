@@ -56,6 +56,7 @@ import {
 	type IsoInt64,
 	type IsoRawBox,
 	type MovieFragmentHeaderBox,
+	type ParsedIsoBox,
 	type TrackFragmentBaseMediaDecodeTimeBox,
 } from '@svta/cml-iso-bmff'
 import assert from 'node:assert'
@@ -139,9 +140,31 @@ describe('unknown box version', function () {
 		assert.strictEqual(isIsoBoxType('tfdt', raw), false)
 	})
 
-	it('should have a line for each of the 42 readers', function () {
-		assert.strictEqual(new Set(ROWS.map(([type]) => type)).size, 42)
-		assert.strictEqual(new Set(ROWS.map(([, reader]) => reader)).size, 42)
+	// Each box type of the default configuration, with the result for a box of version 255.
+	// The body has 200 bytes, so no reader reads past the end of the box.
+	function readVersion255(): [type: string, result: ParsedIsoBox][] {
+		const config = createDefaultReaderConfig()
+
+		return Object.keys(config.readers ?? {}).map(type => [
+			type,
+			readIsoBoxes(box(type, 200, 255), config)[0],
+		])
+	}
+
+	it('should have a line for each box type that the default configuration reads as a raw box for version 255', function () {
+		const types = readVersion255()
+			.filter(([, result]) => 'bytes' in result)
+			.map(([type]) => type)
+
+		assert.deepStrictEqual(types.sort(), ROWS.map(([type]) => type).sort())
+	})
+
+	it('should read version 255 as a box object only for a pssh box and a tenc box', function () {
+		const types = readVersion255()
+			.filter(([, result]) => 'version' in result)
+			.map(([type]) => type)
+
+		assert.deepStrictEqual(types.sort(), ['pssh', 'tenc'])
 	})
 
 	for (const [type, reader, size, last] of ROWS) {

@@ -24,6 +24,6 @@ export function readKind(cursor: IsoBoxReadCursor<IsoInt64>): KindBox | undefine
 		version: 0,
 		flags: readUint24(cursor),
 		schemeUri: readTerminatedUtf8(cursor),
-		value: readTerminatedUtf8(cursor),
+		value: cursor.pos < cursor.end ? readTerminatedUtf8(cursor) : undefined,
 	}
 }

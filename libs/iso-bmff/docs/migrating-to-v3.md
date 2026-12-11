@@ -7,15 +7,21 @@ description: Update code from version 2 to version 3.0.0
 
 Version 3.0.0 changes the result of a built-in reader for a box with an unknown version. It also changes the result of a reader of an audio sample entry for an entry with no ISO layout. It also changes the result of `readMeta` for a `meta` box with the QuickTime layout. The compiler reports each use of the result of a direct call as a box.
 
+The compiler reports a result that can be `undefined` only with the `strictNullChecks` option. The `strict` option includes that option. Without that option, search for each direct call of a reader that [Unknown box versions](reading-boxes.md#unknown-box-versions) in the reading guide lists. Search also for `readAudioSampleEntry`, `readMp4a`, and `readEnca`.
+
 Version 3.0.0 also makes the `subs` and `emsg` box types unions on `version`. Version 3.0.0 also reads and writes version 2 of the `subs` box. The compiler reports each use of the two box types that needs a change.
 
 Version 3.0.0 also reads and writes the `ssrt` box of ISO/IEC 14496-12:2026.
+
+Version 3.0.0 also makes the `value` field of the `kind` box optional.
 
 Version 3.0.0 also uses the names of ISO/IEC 14496-12:2026. Version 2 uses the names of the 2015 edition. The compiler reports most of the changed names.
 
 Version 3.0.0 also finds a writer only as an own property of the `writers` map. The compiler does not report this change.
 
 The tables in this guide list each change and its replacement.
+
+If your program uses `@svta/cml-drm` or `@svta/cml-c2pa`, update that package in the same step. `@svta/cml-drm` 1.2.0 and `@svta/cml-c2pa` 1.8.1 require version 2 of `@svta/cml-iso-bmff`.
 
 The guide uses two terms:
 
@@ -24,7 +30,7 @@ The guide uses two terms:
 
 ## Unknown box versions
 
-ISO/IEC 14496-12:2026, clause 4.2.2, requires a reader to skip a full box if the reader does not know the version of the box. In version 2 of the package, every built-in reader returns a box object for every box version. A `tfdt` box with a `version` of 2 then gives a decode time from the layout of version 0.
+ISO/IEC 14496-12:2026, clause 4.2.2, requires a reader to skip a full box if the reader does not know the version of the box. In version 2 of the package, every built-in reader reads a box of every version. A `tfdt` box with a `version` of 2 then gives a decode time from the layout of version 0. A read of some boxes with a version that the reader does not know then throws a `RangeError`.
 
 Version 3.0.0 changes 41 built-in readers. Each of the 41 readers now returns `undefined` for an unknown version. [Unknown box versions](reading-boxes.md#unknown-box-versions) in the reading guide defines that term and lists each reader with its known versions. That table also lists `readSsrt`, a new reader with the same rule. `readPssh`, `readTenc`, and the writers do not change.
 
@@ -49,10 +55,11 @@ Test the result of a direct call before you read a field. In a list of boxes, na
 | A call through the `IsoBoxReader` type | The result type is `B \| undefined`. Test the result. |
 | A call through the `IsoUuidBoxReader` type | The result type includes `undefined`. Test the result. |
 | `IsoBoxReaderMap<IsoInt64>` with a `uuid` reader that takes `IsoBoxReadCursor<number>` | The map does not compile. Give the reader the cursor type `IsoBoxReadCursor<IsoInt64>`, as for every other key. |
-| A test of `version` after a read, such as `tfdt.version > 1`, to reject an unknown version | A test of the result for `undefined`, or `isIsoBoxType` in a list |
-| `readEmsg` returns empty strings, zeros, and all bytes in `messageData` for version 2 or above | `readEmsg` returns `undefined`. In a list, the box is a raw box. The bytes of the earlier `messageData` are `box.bytes.subarray(box.headerSize + 4)`. |
+| A test of `version` after a read, such as `tfdt.version > 1`, to reject an unknown version | A test of the result for `undefined`, or `isIsoBoxType` in a list. To report the version, read `cursor.view.getUint8(cursor.pos)` before the call. In a list, the version is `box.bytes.subarray(box.headerSize)[0]` of the raw box. |
+| `readEmsg` returns empty strings, zeros, and all bytes in `messageData` for version 2 or above | `readEmsg` returns `undefined`. In a list, the box is a raw box. The bytes of the earlier `messageData` are `box.bytes.subarray(box.headerSize).subarray(4)`. |
 | `readCtts` returns `entryCount` and an empty `entries` list for version 2 or above | `readCtts` returns `undefined`. In a list, the box is a raw box. |
 | A `tfhd` box of version 1, or another box of the 41 types with an unknown version, is a box object | The box is a raw box |
+| A read of some boxes with an unknown version throws a `RangeError`. An example is a `tfdt` box of version 2 with no bytes after `flags`. | The read throws no error. In a list, the box is a raw box. |
 
 A custom reader of any box type can also return `undefined`. `readIsoBoxes` then returns a raw box for that box.
 
@@ -81,6 +88,7 @@ Test the result of a direct call before you read a field. In a list of boxes, na
 | A custom reader that spreads a built-in result: `{ ...readMp4a(cursor), codec }` | Return `undefined` if the built-in reader returns `undefined` |
 | A test of `entry.type` in `stsd.boxes`, then a read of `entry.channelCount` | `isIsoBoxType("mp4a", entry)`, which returns `false` for a raw box |
 | A sound description of a QuickTime file with an `entry_version` of 1 or 2 is an entry with wrong child boxes | The entry is a raw box. A custom reader returns its fields and its child boxes. See [Reading a field of the parent box](reading-boxes.md#reading-a-field-of-the-parent-box). |
+| With the `truncated` option `'throw'`, a read of that sound description can throw a `RangeError` | The read throws no error |
 | An `AudioSampleEntryV1` in an `stsd` box of version 0 is an entry with its child boxes | The entry is a raw box. To read its child boxes, add a custom reader that reads them after the 28 bytes of fields. |
 
 ## `meta` boxes with the QuickTime layout
@@ -108,12 +116,14 @@ In the table, the column headings name the version of the package. Each other ve
 | Package version 2 | Package version 3.0.0 |
 |---|---|
 | `subsamplePriority`, `discardable`, and `codecSpecificParameters` of a `subs` sub-sample are numbers | The three fields are `number \| undefined` before a test of `version`. After the test `box.version !== 2`, the three fields are numbers. `subsampleSize` and `sampleDelta` need no test. |
-| A read of `presentationTimeDelta` or `presentationTime` of an `emsg` box is `number \| undefined` | No change, so `box.presentationTimeDelta ?? box.presentationTime` still compiles. After a test of `version`, the time field of that version is a number. |
+| A read of `presentationTimeDelta` or `presentationTime` of an `emsg` box is `number \| undefined` | No change before a test of `version`, so `box.presentationTimeDelta ?? box.presentationTime` still compiles. After a test of `version`, the time field of that version is a number. After the test `box.version === 0`, the expression is an error. Read `box.presentationTimeDelta` alone. |
 | An `emsg` box object of version 0 with no `presentationTimeDelta`, or of version 1 with no `presentationTime`, compiles | The box object is an error. Add the time field of the version. |
 | A `subs` or `emsg` box object in a variable needs only a literal `type` at the write call, such as `{ type: "emsg" as const, version: 1, ... }` | The write call is an error, because `version` is a `number` in that variable. Give the variable the box type, or use `satisfies`. See [Type safety](writing-boxes.md#type-safety). |
-| A custom reader for `subs` or `emsg` returns the result of `readUint8` as `version` | The result is an error. Test the value with `!==`, such as `if (version !== 0) { return }`, or use a cast. A test with `>` does not narrow a `number`. |
+| An `emsg` box object with a `version` that the code selects at run time, such as `version: useV1 ? 1 : 0`, compiles | The box object is an error, also with the box type or `satisfies`. Write one box object for each version, such as `useV1 ? { ...fields, version: 1, presentationTime } : { ...fields, version: 0, presentationTimeDelta }`. A `subs` box object needs the same change if one of the versions is 2. A `subs` box object with a `version` of the type `number` is also an error. Give that `version` the type `0 \| 1`, or test that `version` with `!==`. |
+| A custom reader for `subs` or `emsg` returns the result of `readUint8` as `version` | The result is an error. Declare the result type of the reader, such as `EventMessageBox \| undefined`. Then test the value with `!==`, such as `if (version !== 0) { return }`. With an inferred result type, also add a cast, such as `version: version as 0`. A test with `>` does not narrow a `number`. |
 | `readSubs` reads a `subs` box of version 2 with the layout of version 0 | `readSubs` returns a box object with `isSize16Bits`, `isShortRef`, and sub-samples of the type `SubSampleInformationSubsampleV2` |
 | `writeSubs` writes a box object of version 2 with the layout of version 0, or throws a `RangeError` from `writeUint8` | `writeSubs` writes the layout of version 2. The writer throws a `RangeError` for a value that does not fit its field. |
+| `writeSubs` throws a `RangeError` for a `subsamplePriority` that is not an integer from 0 to 255. For a `subs` box object of version 0 or 1, the message names `writeUint8: value`. | The message names `subsamplePriority`, such as `subsamplePriority must be an integer from 0 to 255, received 256` |
 | `FullBox` and `SubSampleInformationEntry` have no type parameter | `FullBox` has a type parameter for `version`, and `SubSampleInformationEntry` has one for the sub-sample. Each parameter has a default, so a use with no type argument does not change. |
 
 ## The `ssrt` box
@@ -126,6 +136,20 @@ Version 3.0.0 has `readSsrt`, `writeSsrt`, and the type `SubSampleReferenceTable
 |---|---|
 | An `ssrt` box with the default readers is a raw box | The box is a box object with `isShortRef` and `entries`. `createDefaultWriterConfig` has `writeSsrt` for that box object. To get a raw box, pass a `readers` map with no `ssrt` key. See [Using specific readers](reading-boxes.md#using-specific-readers). |
 | A program declares `ssrt` in `IsoCustomBoxMap` | The declaration compiles. `IsoBoxMap["ssrt"]` then requires the fields of both types. The compiler reports your reader under the `ssrt` key. The compiler also reports a box object of your type. A read of one of your fields after `isIsoBoxType("ssrt", box)` compiles and returns `undefined`. Delete the declaration. See [Changes in a minor release](reading-boxes.md#changes-in-a-minor-release). |
+
+## The `value` field of the `kind` box
+
+ISO/IEC 14496-12:2026, clause 8.10.4.2, marks the `value` string of the `kind` box as optional. In version 3.0.0, `KindBox` declares `value?: string`. Version 2 declares `value: string`.
+
+With the `strictNullChecks` option, the compiler reports a use of `value` as a `string`, such as `box.value.length`. The compiler does not report `value` in a template literal or in a `+` with a string.
+
+| Package version 2 | Package version 3.0.0 |
+|---|---|
+| `readKind` returns the `value` `""` for a box with no bytes after `schemeUri` | `readKind` returns the `value` `undefined`. Test the value for `undefined`, or read `box.value ?? ""`. |
+| A read and then a write of that box add one null byte | The write returns the source bytes |
+| A box object with no `value` does not compile, and `writeKind` throws a `RangeError` for that box object | `writeKind` writes only `schemeUri`. Pass no `value` to write a box with no bytes after `schemeUri`. |
+
+A box with a null byte after `schemeUri` still has the `value` `""`.
 
 ## Renamed fields
 
@@ -251,7 +275,7 @@ Version 3.0.0 finds a writer only as an own property of the `writers` map. Versi
 | An object literal, or a spread of another map | Finds the writer | Finds the writer |
 | `Object.create(map)` or a class instance, with the writer on the prototype | Finds the writer | Does not find the writer |
 
-A write of a box with no writer, no `bytes` field, and a type outside `CONTAINERS` throws an `Error`. The message starts with "No writer found for box type".
+A write of a box with no writer, no `bytes` field, and a type outside `CONTAINERS` throws an `Error`. The message starts with "No writer found for box type". For a box type in `CONTAINERS`, such as `moof`, the write throws no error. Version 3.0.0 writes the header and the child boxes, and does not call the inherited writer.
 
 To use the writers of another map, copy that map with a spread, such as `{ ...map }`. The example in [The `meco` box](#the-meco-box) copies the default writers in that way.
 

@@ -44,6 +44,16 @@ describe('decodeSampleFlags and encodeSampleFlags', function () {
 		)
 	})
 
+	it('should encode a field with the value null as 0', function () {
+		assert.strictEqual(
+			encodeSampleFlags({
+				sampleDependsOn: null as unknown as undefined,
+				sampleIsNonSyncSample: 1,
+			}),
+			0x00010000,
+		)
+	})
+
 	it('should place each field at its bits', function () {
 		for (const [field, max, bits] of FIELDS) {
 			assert.strictEqual(encodeSampleFlags({ [field]: max }), bits, field)

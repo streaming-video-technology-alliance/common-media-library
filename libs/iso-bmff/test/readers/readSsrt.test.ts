@@ -28,8 +28,10 @@ import { writeWith } from '../util/writeWith.ts'
 describe('readSsrt', function () {
 	it('should read an entry with a priority and codec parameters', function () {
 		// #region example
-		// is_short_ref is 1 and entry_count is 1. The entry has a priority and 2 bytes of codec parameters.
-		const bytes = boxBytes('ssrt', [0, 1], [0, 3], [0x81, 1], [0xe8, 1], [7, 1], [0x1234, 2])
+		// An ssrt box with an is_short_ref of 1 and an entry_count of 1. The entry has a priority and 2 bytes of codec parameters.
+		const bytes = new Uint8Array([
+			0, 0, 0, 17, 0x73, 0x73, 0x72, 0x74, 0, 0, 0, 0, 0x81, 0xe8, 7, 0x12, 0x34,
+		])
 		const [box] = readIsoBoxes(bytes, { readers: { ssrt: readSsrt } })
 
 		assert.ok(isIsoBoxType('ssrt', box))

@@ -12,6 +12,7 @@ import {
 import {
 	CODEC_PARAMETER_CASES,
 	codecParameterBox,
+	VERSION_2_ENTRIES,
 	VERSION_2_LONG,
 	VERSION_2_SHORT,
 } from '../util/subsBoxes.ts'
@@ -149,6 +150,46 @@ describe('readSubs', function () {
 		])
 	})
 
+	it('should read each entry of a version 2 box, and the value 0 of a field', function () {
+		const [box] = readIsoBoxes(VERSION_2_ENTRIES, { readers: { subs: readSubs } })
+
+		assert.deepStrictEqual(box, {
+			type: 'subs',
+			version: 2,
+			flags: 0,
+			isSize16Bits: 1,
+			isShortRef: 0,
+			entries: [
+				{
+					sampleDelta: 0x80000002,
+					subsamples: [
+						{
+							subsampleSize: 6,
+							referenceIdx: 0,
+							discardable: undefined,
+							cspLengthMinus1: undefined,
+							subsamplePriority: undefined,
+							codecSpecificParameters: undefined,
+						},
+					],
+				},
+				{
+					sampleDelta: 3,
+					subsamples: [
+						{
+							subsampleSize: 7,
+							referenceIdx: undefined,
+							discardable: 1,
+							cspLengthMinus1: 0,
+							subsamplePriority: 0,
+							codecSpecificParameters: 0,
+						},
+					],
+				},
+			],
+		})
+	})
+
 	it('should read every key of a version 2 sub-sample in one order', function () {
 		const [box] = readIsoBoxes(VERSION_2_SHORT, { readers: { subs: readSubs } })
 
@@ -182,6 +223,7 @@ describe('readSubs', function () {
 	for (const [name, source] of [
 		['16-bit sizes and a 7-bit reference index', VERSION_2_SHORT],
 		['32-bit sizes and a 15-bit reference index', VERSION_2_LONG],
+		['16-bit sizes and a 15-bit reference index', VERSION_2_ENTRIES],
 	] as const) {
 		it(`should write the source bytes after a read of a version 2 box with ${name}`, function () {
 			const [box] = readIsoBoxes(source, createDefaultReaderConfig())

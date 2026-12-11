@@ -511,7 +511,7 @@ export function iterateChildBoxes<V extends IsoInt64 = number>(cursor: IsoBoxRea
 export type KindBox = FullBox & {
     type: "kind";
     schemeUri: string;
-    value: string;
+    value?: string;
 };
 
 // @public

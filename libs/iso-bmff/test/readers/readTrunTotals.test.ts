@@ -108,6 +108,16 @@ describe('readTrunTotals', function () {
 		assert.strictEqual(count, 7)
 	})
 
+	it('should read a trun box of an unknown version with the layout of versions 0 and 1', function () {
+		const cursor = seekIsoBox(boxBytes('trun', [2, 1], [0x100, 3], [2, 4], [100, 4], [200, 4]), [
+			'trun',
+		])
+
+		assert.ok(cursor)
+		assert.deepStrictEqual(readTrunTotals(cursor), { sampleCount: 2, totalSampleDuration: 300 })
+		assert.strictEqual(cursor.pos, cursor.end)
+	})
+
 	it('should sum uint32 values at and above 2^31 without a sign or a wrap', function () {
 		const bytes = boxBytes(
 			'trun',
