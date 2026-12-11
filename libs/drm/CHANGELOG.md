@@ -8,6 +8,8 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [1.3.0-rc.0] - 2026-12-10
+
 ### Changed
 
 - `ensureEncryptedInit` now skips an `stsd` box of version 2 or above, because `readStsd` of `@svta/cml-iso-bmff` 3.0.0 returns `undefined`. If no `stsd` box of the init segment has version 0 or 1, the function returns the input. Earlier releases add the `enca` or `encv` entry to the first `stsd` box of any version ([#807](https://github.com/streaming-video-technology-alliance/common-media-library/pull/807)).
@@ -162,7 +164,8 @@ and this project adheres to
 - Convert to mono-repo ([#238](https://github.com/streaming-video-technology-alliance/common-media-library/issues/238))
 - Produce single bundled export for each package ([#260](https://github.com/streaming-video-technology-alliance/common-media-library/issues/260))
 
-[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/drm-v1.2.0...HEAD
+[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/drm-v1.3.0-rc.0...HEAD
+[1.3.0-rc.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/drm-v1.2.0...drm-v1.3.0-rc.0
 [1.2.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/drm-v1.1.13...drm-v1.2.0
 [1.1.13]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/drm-v1.1.12...drm-v1.1.13
 [1.1.12]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/drm-v1.1.11...drm-v1.1.12
