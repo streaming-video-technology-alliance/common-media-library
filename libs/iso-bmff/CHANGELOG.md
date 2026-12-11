@@ -8,6 +8,8 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [3.0.0-rc.0] - 2026-12-10
+
 ### Added
 
 - The guide [Migrating to version 3](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/migrating-to-v3.md) lists each change of version 3.0.0 and its replacement ([#807](https://github.com/streaming-video-technology-alliance/common-media-library/pull/807), [#808](https://github.com/streaming-video-technology-alliance/common-media-library/pull/808)).
@@ -595,7 +597,8 @@ Official stable release. No changes since 1.0.0-beta.2.
 - Convert to mono-repo ([#238](https://github.com/streaming-video-technology-alliance/common-media-library/issues/238))
 - Produce single bundled export for each package ([#260](https://github.com/streaming-video-technology-alliance/common-media-library/issues/260))
 
-[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/iso-bmff-v2.2.0...HEAD
+[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/iso-bmff-v3.0.0-rc.0...HEAD
+[3.0.0-rc.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/iso-bmff-v2.2.0...iso-bmff-v3.0.0-rc.0
 [2.2.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/iso-bmff-v2.1.0...iso-bmff-v2.2.0
 [2.1.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/iso-bmff-v2.0.0...iso-bmff-v2.1.0
 [2.0.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/iso-bmff-v1.0.7...iso-bmff-v2.0.0

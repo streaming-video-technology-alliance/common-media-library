@@ -8,6 +8,8 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [1.8.2-rc.0] - 2026-12-10
+
 ### Changed
 
 - The `mdat` check of `validateC2paInitSegment` no longer reads the child boxes of a `meco` box. `@svta/cml-iso-bmff` 3.0.0 returns a `meco` box as a raw box. Earlier releases report `INIT_INVALID` for an `mdat` box inside a `meco` box ([#824](https://github.com/streaming-video-technology-alliance/common-media-library/pull/824)).
@@ -258,7 +260,8 @@ and this project adheres to
 - `validateC2paManifestBoxSegment(bytes, lastId, state?)` — validate manifest-box segment (§19.7.2)
 - All validation results return `isValid` + `errorCodes` with C2PA failure codes
 
-[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/c2pa-v1.8.1...HEAD
+[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/c2pa-v1.8.2-rc.0...HEAD
+[1.8.2-rc.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/c2pa-v1.8.1...c2pa-v1.8.2-rc.0
 [1.8.1]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/c2pa-v1.8.0...c2pa-v1.8.1
 [1.8.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/c2pa-v1.7.0...c2pa-v1.8.0
 [1.7.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/c2pa-v1.6.0...c2pa-v1.7.0
