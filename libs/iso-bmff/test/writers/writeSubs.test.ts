@@ -12,6 +12,7 @@ import {
 import {
 	CODEC_PARAMETER_CASES,
 	codecParameterBox,
+	VERSION_2_ENTRIES,
 	VERSION_2_LONG,
 	VERSION_2_SHORT,
 } from '../util/subsBoxes.ts'
@@ -111,6 +112,10 @@ describe('writeSubs', function () {
 		}
 	}
 
+	function references(count: number): SubSampleInformationSubsampleV2[] {
+		return Array.from({ length: count }, () => ({ subsampleSize: 1, referenceIdx: 0 }))
+	}
+
 	it('should write each form of a sub-sample of a version 2 box', function () {
 		const bytes = writeWith(
 			writeSubs,
@@ -150,6 +155,51 @@ describe('writeSubs', function () {
 		)
 
 		assert.deepStrictEqual(bytes, VERSION_2_LONG)
+	})
+
+	it('should write 32-bit sizes and a 7-bit reference index in a version 2 box', function () {
+		const bytes = writeWith(writeSubs, version2([{ subsampleSize: 70000, referenceIdx: 0 }], 0, 1))
+
+		assert.deepStrictEqual(
+			bytes,
+			boxBytes('subs', [2, 1], [0, 3], [1, 4], [0x40, 1], [1, 4], [1, 2], [70000, 4], [0x80, 1]),
+		)
+	})
+
+	it('should write each entry of a version 2 box, and the value 0 of a field', function () {
+		const bytes = writeWith(writeSubs, {
+			type: 'subs',
+			version: 2,
+			flags: 0,
+			isSize16Bits: 1,
+			isShortRef: 0,
+			entries: [
+				{ sampleDelta: 0x80000002, subsamples: [{ subsampleSize: 6, referenceIdx: 0 }] },
+				{
+					sampleDelta: 3,
+					subsamples: [
+						{
+							subsampleSize: 7,
+							discardable: 1,
+							cspLengthMinus1: 0,
+							subsamplePriority: 0,
+							codecSpecificParameters: 0,
+						},
+					],
+				},
+			],
+		})
+
+		assert.deepStrictEqual(bytes, VERSION_2_ENTRIES)
+	})
+
+	it('should write 65535 sub-samples in one entry of a version 2 box', function () {
+		const bytes = writeWith(writeSubs, version2(references(65535)))
+
+		// A version 2 box with one entry has 23 bytes before the sub-samples.
+		// A reference with a 16-bit size and a 7-bit reference index has 3 bytes.
+		assert.strictEqual(bytes.length, 23 + 65535 * 3)
+		assert.strictEqual(new DataView(bytes.buffer).getUint16(21), 65535)
 	})
 
 	for (const [length, value] of CODEC_PARAMETER_CASES) {
@@ -234,6 +284,11 @@ describe('writeSubs', function () {
 				{ subsampleSize: 6, discardable: 0, cspLengthMinus1: 1, codecSpecificParameters: 65536 },
 			]),
 			'codecSpecificParameters must be an integer from 0 to 65535, received 65536',
+		],
+		[
+			'more than 65535 sub-samples in one entry',
+			version2(references(65536)),
+			'subs subsamples.length must be an integer from 0 to 65535, received 65536',
 		],
 	] as const) {
 		it(`should throw a RangeError for a version 2 box object with ${name}`, function () {

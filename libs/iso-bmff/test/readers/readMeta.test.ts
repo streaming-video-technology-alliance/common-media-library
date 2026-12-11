@@ -48,7 +48,10 @@ function readMetaOfBothLayouts<V extends IsoInt64>(
 describe('readMeta', function () {
 	it('should read the child boxes of a meta box', function () {
 		// #region example
-		const bytes = boxBytes('meta', [0, 1], [0, 3], boxBytes('free', new Uint8Array(4)))
+		// A meta box of version 0 that holds a free box with no data.
+		const bytes = new Uint8Array([
+			0, 0, 0, 20, 0x6d, 0x65, 0x74, 0x61, 0, 0, 0, 0, 0, 0, 0, 8, 0x66, 0x72, 0x65, 0x65,
+		])
 		const [box] = readIsoBoxes(bytes, { readers: { meta: readMeta } })
 
 		assert.ok(isIsoBoxType('meta', box))
@@ -94,6 +97,18 @@ describe('readMeta', function () {
 			assert.deepStrictEqual(writeIsoBoxes(boxes, createDefaultWriterConfig()), bytes)
 		})
 	}
+
+	it('should return a raw box for flags 1 and a child box 1 byte too large for the body', function () {
+		// The body has 12 bytes. The largest child box that fits after the version and flags has 8 bytes.
+		const bytes = boxBytes('meta', [0, 1], [1, 3], [9, 4], [0x66726565, 4])
+		const expected = [{ type: 'meta', bytes, headerSize: 8 }]
+
+		assert.deepStrictEqual(readIsoBoxes(bytes, { readers: { meta: readMeta } }), expected)
+		assert.deepStrictEqual(
+			readIsoBoxes(bytes, { readers: { meta: readMeta }, truncated: 'throw' }),
+			expected,
+		)
+	})
 
 	it('should return a raw box for the QuickTime layout in a parent box', function () {
 		const bytes = boxBytes(

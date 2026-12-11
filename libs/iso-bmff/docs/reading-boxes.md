@@ -150,12 +150,14 @@ A built-in reader of a box that is not a full box has no version to test. That r
 
 `readMeta` has a second cause for a result of `undefined`, a `meta` box with the QuickTime layout. See [`meta` boxes with the QuickTime layout](#meta-boxes-with-the-quicktime-layout).
 
-In a list of boxes, a box with an unknown version is a raw box. `isIsoBoxType` returns `false` for a raw box, so code that narrows with `isIsoBoxType` skips the box. A write of the list returns the source bytes of the box:
+In a list of boxes, a box with an unknown version is a raw box. A write of the list returns the source bytes of the box. `isIsoBoxType` returns `false` for a raw box, so code that narrows with `isIsoBoxType` skips the box:
 
 ```typescript
-import { isIsoBoxType, readIsoBoxes, readTfdt } from "@svta/cml-iso-bmff";
+import { isIsoBoxType, readIsoBoxes, readTfdt, traverseIsoBoxes } from "@svta/cml-iso-bmff";
 
-for (const box of readIsoBoxes(buffer, { readers: { tfdt: readTfdt } })) {
+const boxes = readIsoBoxes(buffer, { readers: { tfdt: readTfdt } });
+
+for (const box of traverseIsoBoxes(boxes)) {
 	if (isIsoBoxType("tfdt", box)) {
 		// The version is 0 or 1.
 		console.log(box.baseMediaDecodeTime);
@@ -705,6 +707,7 @@ import {
 	readUint24,
 	readUint8,
 	readWideUint,
+	traverseIsoBoxes,
 	type IsoBoxReadCursor,
 } from "@svta/cml-iso-bmff";
 
@@ -751,7 +754,7 @@ const boxes = readIsoBoxes(buffer, {
 	readers: { tfdt: readTfdt, uuid: createUuidReader({ [TFXD]: readTfxd }) },
 });
 
-for (const box of boxes) {
+for (const box of traverseIsoBoxes(boxes)) {
 	// The guard excludes a raw box, and the test of `userType` narrows the box to `TfxdBox`.
 	if (isIsoBoxType("uuid", box) && box.userType === TFXD) {
 		console.log(box.fragmentDuration);
@@ -798,7 +801,7 @@ The list of a cursor from `createIsoBoxReadCursor` is a top-level list, even if 
 
 Some QuickTime files have 4 zero bytes after the last child box of a `udta` box. Other QuickTime files have those bytes at the end of an `avc1` or `hvc1` sample entry. A box header has at least 8 bytes, so the reader stops before those bytes. The box object has the child boxes and no field for those bytes.
 
-A writer builds a container or a sample entry from the child boxes of the box object. A write therefore omits those bytes. The written box is shorter than the source box by those bytes. If the `moov` box precedes the `mdat` box, the chunk offsets of the written file then address other bytes. The `parentSize` field of an `mfro` box has the same limit. See [Writing a changed `mfra` box](writing-boxes.md#writing-a-changed-mfra-box).
+A writer builds a container or a sample entry from the child boxes of the box object. A write therefore omits those bytes. The written box is shorter than the source box by those bytes. If the `moov` box precedes the `mdat` box, the chunk offsets of the written file then address other bytes. The `parentSize` field of an `mfro` box has the same limit. See [Writing a changed `mfra` box](writing-boxes.md#writing-a-changed-mfra-box). A write of a box object also omits the `largesize` field of the source box. See [Writing a source box with a `largesize` field](writing-boxes.md#writing-a-source-box-with-a-largesize-field).
 
 ### Throwing for an incomplete box
 
@@ -924,7 +927,7 @@ if (traf && fragmentDefaults && trackDefaults) {
 }
 ```
 
-The total uses only the values of the sample records. `totalSampleDuration` is `undefined` for a box with no flag 0x000100. In that case, your code applies the default of the `tfhd` box. If the `tfhd` box has no default, your code applies the default of the `trex` box. The `trex` box is the one with the `trackId` of the `tfhd` box. `readTfhd` and `readTrex` return `undefined` for an unknown box version. The example then calculates no duration, because that box gives no default. The result is not a box object, so the function is not a reader of the `readers` map. To read a field of one sample, use `readTrun` and `resolveTrunSamples`.
+The total uses only the values of the sample records. `totalSampleDuration` is `undefined` for a box with no flag 0x000100. In that case, your code applies the default of the `tfhd` box. If the `tfhd` box has no default, your code applies the default of the `trex` box. The `trex` box is the one with the `trackId` of the `tfhd` box. `readTfhd` and `readTrex` return `undefined` for an unknown box version. The example then calculates no duration, because that box gives no default. `readTrunTotals` reads a `trun` box of every version, with the layout of versions 0 and 1. The result is not a box object, so the function is not a reader of the `readers` map. To read a field of one sample, use `readTrun` and `resolveTrunSamples`.
 
 ## Reading 64-bit fields
 
@@ -1136,6 +1139,7 @@ import {
 	readUint32,
 	readUint64,
 	readUint8,
+	traverseIsoBoxes,
 	type IsoBoxReadCursor,
 } from "@svta/cml-iso-bmff";
 
@@ -1166,7 +1170,7 @@ const boxes = readIsoBoxes(buffer, {
 
 type TfdtExact = NonNullable<ReturnType<typeof readTfdtExact>>;
 
-for (const box of boxes) {
+for (const box of traverseIsoBoxes(boxes)) {
 	if (isIsoBoxType("tfdt", box)) {
 		console.log((box as TfdtExact).exactTime);
 	}

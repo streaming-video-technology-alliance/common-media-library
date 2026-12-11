@@ -4,7 +4,7 @@ import type { SampleFlags } from './decodeSampleFlags.ts'
 /**
  * Encodes the fields of the sample flags of a movie fragment to a 32-bit number.
  *
- * A missing field is 0. A field with the value `undefined` is a missing field. The 4 reserved bits are 0.
+ * A missing field is 0. A field with the value `undefined` or `null` is a missing field. The 4 reserved bits are 0.
  *
  * @param flags - The fields of the sample flags.
  * @returns The sample flags, for `defaultSampleFlags`, `firstSampleFlags`, or `sampleFlags`.

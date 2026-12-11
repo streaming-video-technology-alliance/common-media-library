@@ -422,6 +422,10 @@ endIsoBox(cursor, start);
 const tfdt = cursor.bytes.slice(0, cursor.pos);
 ```
 
+## Writing a source box with a `largesize` field
+
+The write functions write no `largesize` field for a box object. For a box object from a source box with that field, the written header is 8 bytes shorter. A chunk offset to a position after the header of that box then addresses other bytes. To keep the header, write a raw box with the bytes of the complete source box, such as `{ type: "mdat", bytes }`.
+
 ## Writing a changed `mfra` box
 
 The `parentSize` field of an `mfro` box is the size in bytes of the enclosing `mfra` box. `writeMfro` writes the stored value, and `writeMfra` does not change it. After a change to the children of an `mfra` box, set `parentSize` to the new size of the `mfra` box.

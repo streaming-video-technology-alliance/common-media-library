@@ -26,14 +26,15 @@ describe('readAudioSampleEntry', function () {
 		})
 
 		const stsd = findIsoBox(boxes, box => isIsoBoxType('stsd', box))
+		const entry = stsd?.boxes[0]
 
-		// `stsd.boxes` can hold any sample entry, so give the entry its type.
-		const entry = stsd?.boxes[0] as AudioSampleEntry<'ac-4'> | undefined
+		// `stsd.boxes` can hold any sample entry or a raw box, so narrow the entry to its type.
+		assert.ok(isIsoBoxType('ac-4', entry))
+		assert.strictEqual(entry.channelCount, 6)
 		// #endregion example
 
-		assert.ok(entry)
+		expectType<Equal<typeof entry, AudioSampleEntry<'ac-4', number>>>(true)
 		assert.strictEqual(entry.type, 'ac-4')
-		assert.strictEqual(entry.channelCount, 6)
 		assert.strictEqual(entry.sampleRate, 48000)
 		assert.strictEqual(entry.sampleSize, 16)
 	})

@@ -50,10 +50,10 @@ describe('writeSsrt', function () {
 		}
 		const bytes = writeIsoBoxes([box], { writers: { ssrt: writeSsrt } })
 
-		// is_short_ref is 1 and entry_count is 1. The entry has a priority and 2 bytes of codec parameters.
+		// An ssrt box with an is_short_ref of 1 and an entry_count of 1. The entry has a priority and 2 bytes of codec parameters.
 		assert.deepStrictEqual(
 			bytes,
-			boxBytes('ssrt', [0, 1], [0, 3], [0x81, 1], [0xe8, 1], [7, 1], [0x1234, 2]),
+			new Uint8Array([0, 0, 0, 17, 0x73, 0x73, 0x72, 0x74, 0, 0, 0, 0, 0x81, 0xe8, 7, 0x12, 0x34]),
 		)
 		// #endregion example
 	})

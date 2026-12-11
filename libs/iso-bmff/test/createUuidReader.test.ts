@@ -12,6 +12,7 @@ import {
 	readUint24,
 	readUint8,
 	readWideUint,
+	traverseIsoBoxes,
 	writeIsoBoxes,
 	writeUint24,
 	writeUint8,
@@ -86,7 +87,7 @@ function readFragmentDurations(segment: Uint8Array): number[] {
 	})
 	const durations: number[] = []
 
-	for (const box of boxes) {
+	for (const box of traverseIsoBoxes(boxes)) {
 		// The guard excludes a raw box, and the test of `userType` narrows the box to `TfxdBox`.
 		if (isIsoBoxType('uuid', box) && box.userType === TFXD) {
 			durations.push(box.fragmentDuration)
@@ -138,7 +139,7 @@ describe('createUuidReader', function () {
 
 	it('should read the example', function () {
 		assert.deepStrictEqual(
-			readFragmentDurations(new Uint8Array([...TFXD_BOX, ...TFDT, ...TFXD_BOX])),
+			readFragmentDurations(boxBytes('moof', boxBytes('traf', TFXD_BOX, TFDT, TFXD_BOX))),
 			[20, 20],
 		)
 	})

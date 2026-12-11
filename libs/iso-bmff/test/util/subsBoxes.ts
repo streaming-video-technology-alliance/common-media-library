@@ -44,6 +44,29 @@ export const VERSION_2_LONG: Uint8Array<ArrayBuffer> = boxBytes(
 	[255, 1],
 )
 
+/**
+ * A `subs` box of version 2 with 16-bit sizes, a 15-bit reference index, and two entries.
+ * The first entry has a `sample_delta` above 2^31 and a reference with the index 0.
+ * The second entry has properties with the value 0 in both optional fields.
+ */
+export const VERSION_2_ENTRIES: Uint8Array<ArrayBuffer> = boxBytes(
+	'subs',
+	[2, 1],
+	[0, 3],
+	[2, 4],
+	[0x80, 1],
+	[0x80000002, 4],
+	[1, 2],
+	[6, 2],
+	[0x8000, 2],
+	[3, 4],
+	[1, 2],
+	[7, 2],
+	[0x70, 1],
+	[0, 1],
+	[0, 1],
+)
+
 /** The byte count and the value of `codecSpecificParameters` for each `cspLengthMinus1`. */
 export const CODEC_PARAMETER_CASES = [
 	[1, 0xab],

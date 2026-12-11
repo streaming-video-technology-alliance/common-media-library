@@ -17,7 +17,7 @@ export const TKHD_TRACK_ENABLED = 0x000001
 export const TKHD_TRACK_IN_MOVIE = 0x000002
 
 /**
- * The `track_in_preview` flag (0x000004) of the `tkhd` box. The flag has no assigned meaning. A reader should ignore the flag. A writer should write the value of `TKHD_TRACK_IN_MOVIE`.
+ * The `track_in_preview` flag (0x000004) of the `tkhd` box. The flag has no assigned meaning. A reader should ignore the flag. If no other guidance exists, a writer should give the flag the same state as the `track_in_movie` flag.
  *
  * ISO/IEC 14496-12:2026 - 8.3.2.3
  *
