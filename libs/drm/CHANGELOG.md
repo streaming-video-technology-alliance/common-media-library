@@ -17,7 +17,7 @@ and this project adheres to
 ### Fixed
 
 - `ensureEncryptedInit` now returns the source init segment if no sample entry gets an encrypted entry. Earlier releases return the source bytes two times with the default options. An init segment with only an `av01` sample entry is one example ([#811](https://github.com/streaming-video-technology-alliance/common-media-library/pull/811)).
-- The TSDoc of `ensureEncryptedInit` now states that the function skips an audio sample entry that is a raw box. The `@returns` text now names an init segment with no `stsd` box of version 0 or 1 ([#0000](https://github.com/streaming-video-technology-alliance/common-media-library/pull/0000)).
+- The TSDoc of `ensureEncryptedInit` now states that the function skips an audio sample entry that is a raw box. The `@returns` text now names an init segment with no `stsd` box of version 0 or 1 ([#824](https://github.com/streaming-video-technology-alliance/common-media-library/pull/824)).
 
 ## [1.2.0] - 2026-11-29
 
