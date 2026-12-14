@@ -401,8 +401,9 @@ Rules:
 6. `writeEsds` writes an SLConfigDescriptor with the value 2. The reference software of MPEG names that value `SLConfigPredefinedMP4`.
 7. `writeEsds` throws a `RangeError` for a value that does not fit its field.
 8. Neither function reads the content of `decoderSpecificInfo`.
+9. `writeEsds` writes 1 for the reserved bit of the DecoderConfigDescriptor. `readEsds` accepts both values of that bit and does not return it.
 
-A read and then a write can change the length fields of the descriptors. No other byte changes.
+A read and then a write can change the length fields of the descriptors and the reserved bit. No other byte changes.
 
 ### Specification sources
 
@@ -610,7 +611,7 @@ Differences:
 
 ## Unresolved questions
 
-The maintainer decided questions 3 and 4 on 2026-12-11, and questions 1, 2, and 5 to 11 on 2026-12-14. Questions 12 and 13 are open.
+The maintainer decided questions 3 and 4 on 2026-12-11, and questions 1, 2, and 5 to 12 on 2026-12-14. Question 13 is open.
 
 1. **Who reads the three documents?** No one has a copy of ISO/IEC 14496-15, 14496-14, or 14496-1. **Decision:** the reference software of MPEG is the source. The RFC keeps the statement that no one read the documents. The acceptance does not wait for a reader.
 2. **Does `writeAvcC` throw for a High profile with no last four fields?** Neither hls.js nor Shaka Player writes such fields for any profile. **Decision:** `writeAvcC` throws for the profiles 100, 110, 122, and 144. `readAvcC` accepts such a box.
@@ -623,7 +624,7 @@ The maintainer decided questions 3 and 4 on 2026-12-11, and questions 1, 2, and 
 9. **Does the `trun` box always have four fields for each sample?** **Decision:** no. The `tfhd` box has a default value for each field that is equal in every sample. The `trun` box always has version 1.
 10. **Does a target need the `sdtp` box?** **Decision:** the writer writes no `sdtp` box. The trial build tests such a segment on Chrome 53 and on the TV.
 11. **Is an unknown duration 0 or all 1s?** **Decision:** 0, with no input for a duration.
-12. **Which value has the reserved bit of the DecoderConfigDescriptor?** The reference software of MPEG writes 0. Both hls.js and FFmpeg write 1. Recommendation: `writeEsds` writes 1, and `readEsds` accepts both values.
+12. **Which value has the reserved bit of the DecoderConfigDescriptor?** The reference software of MPEG writes 0. Both hls.js and FFmpeg write 1. **Decision:** `writeEsds` writes 1, and `readEsds` accepts both values.
 13. **Does the next major release add the new readers and writers to the default configurations?** That change removes the exception of question 5. Code that reads `bytes` of an `avcC` box then breaks. No recommendation yet.
 
 ## Future possibilities
