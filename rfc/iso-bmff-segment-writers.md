@@ -9,7 +9,7 @@ status: draft
 | **Author** | Casey Occhialini |
 | **Date** | 2026-12-11 |
 | **Package** | `@svta/cml-iso-bmff` |
-| **Breaking change** | No. See [Compatibility](#compatibility). |
+| **Breaking change** | No at run time. One compiler error is possible. See [Compatibility](#compatibility). |
 | **Issue** | None yet |
 
 ## Summary
@@ -90,7 +90,7 @@ const media = writeMediaSegment({
 
 Each segment writer returns a `Uint8Array<ArrayBuffer>` that owns its buffer. The input types have no field of a transport format, such as MPEG-2 TS. The boxes `hvcC`, `dac3`, and `dec3` are a later addition.
 
-No one read ISO/IEC 14496-15, 14496-14, or 14496-1 for this RFC. [Specification sources](#specification-sources) lists each fact that needs a check.
+No one read ISO/IEC 14496-15, 14496-14, or 14496-1 for this RFC. The reference software of MPEG is the source for the layouts of `avcC` and `esds`. [Specification sources](#specification-sources) lists each fact.
 
 ## Motivation
 
@@ -113,7 +113,7 @@ The maintainer ruled on 2026-12-11 that the segment writers belong in this packa
 
 The author did not ask the maintainers of hls.js, Shaka Player, or moq-playa. The table shows the code of each project that has the same task.
 
-moq-playa builds its media segment with a layout that its draft defines. That layout differs from the layout of this RFC. See [Prior art](#prior-art).
+moq-playa builds its media segment with a layout that its draft defines. That layout differs from the layout of this RFC. See [Prior art](#prior-art). moq-playa also keeps its own reader for an `esds` box that `EsdBox` cannot hold.
 
 ## Guide-level explanation
 
@@ -159,6 +159,8 @@ const init = writeInitSegment(
 
 `writeInitSegment` writes every other box of the tree. The `writers` map needs only the writer of the sample entry and the writers of its child boxes.
 
+The `ftyp` box has the brand `iso6`. Pass `majorBrand` and `compatibleBrands` for another list of brands.
+
 A sample entry or a child box can be a raw box. A caller that has the bytes of an `avcC` box passes `{ type: 'avcC', bytes }` and needs no writer for that box.
 
 ### Write a media segment
@@ -166,6 +168,8 @@ A sample entry or a child box can be a raw box. A caller that has the bytes of a
 A sample has a duration, flags, and data. `sampleCompositionTimeOffset` is the composition time minus the decode time. The value can be negative, and the default is 0.
 
 `data` is one byte array or a list of byte arrays. The writer copies each byte array one time, into the `mdat` box.
+
+If every sample has the same duration, size, or flags, the writer stores that value one time in the `tfhd` box.
 
 With `nalUnitLengthSize`, the writer writes the length of each byte array before that byte array. A demuxer can then pass each NAL unit as a view of its input. For audio, pass each frame as `data` and omit `nalUnitLengthSize`.
 
@@ -212,6 +216,10 @@ type InitSegmentTrack = {
 	trackId: number
 	/** The timescale of the `mvhd` box and the `mdhd` box. An integer from 1 to 2^32 - 1. */
 	timescale: number
+	/** The `major_brand` of the `ftyp` box. The default is `iso6`. */
+	majorBrand?: string
+	/** The `compatible_brands` of the `ftyp` box. The default is a list with the major brand. */
+	compatibleBrands?: readonly string[]
 } & (
 	| {
 		handlerType: 'vide'
@@ -259,7 +267,7 @@ The field names of a sample are the field names of `TrackRunSample`. The size of
 
 | Box | Values |
 |---|---|
-| `ftyp` | `major_brand` is `iso6`. `minor_version` is 0. `compatible_brands` has `iso6`. |
+| `ftyp` | `major_brand` is `majorBrand`. `minor_version` is 0. `compatible_brands` is `compatibleBrands`. |
 | `mvhd` | Version 0. `timescale` of the track. `duration` is 0. `next_track_ID` is `trackId` + 1. |
 | `tkhd` | Version 0. The flags are 0x000007, the three track flags of clause 8.3.2.3. `duration` is 0. `volume` is 1 for audio and 0 for video. |
 | `mdhd` | Version 0. `timescale` of the track. `duration` is 0. `language` is `und`. |
@@ -274,23 +282,32 @@ Rules:
 
 1. `writeInitSegment` handles the sample entry by the rules of `writeChildBoxes`. The function copies a raw box. For any other sample entry, the function calls the writer in `config.writers`. If the map has no writer for the type, the function throws the `Error` of `writeChildBoxes`.
 2. The function does not test that a raw box is a sample entry of the handler type.
-3. The three `duration` fields are 0, because the `moov` box has no sample. Clauses 7.5.1, 7.5.4, and 7.5.5 of ISO/IEC 23000-19:2020 give the same value for a CMAF track. See [Unresolved questions](#unresolved-questions), question 11.
+3. The three `duration` fields are 0, because the `moov` box has no sample. Clauses 7.5.1, 7.5.4, and 7.5.5 of ISO/IEC 23000-19:2020 give the same value for a CMAF track. The caller has no input for a duration.
 4. The `stts`, `stsc`, `stsz`, and `stco` boxes have no entry. Clause 8.5.1.1 of ISO/IEC 14496-12:2026 requires the `stsc`, `stsz`, and `stco` boxes for a track that references data.
 5. The function throws a `RangeError` for a `trackId` or a `timescale` outside its range. The message has the format of the other writers.
 6. The function writes into a write cursor and returns a copy with the exact size, as `writeIsoBoxes` does.
 7. The function needs `TextEncoder`, as `writeHdlr` does.
+8. The default of `majorBrand` is `iso6`. The default of `compatibleBrands` is a list with the major brand.
+9. The function throws a `RangeError` if a brand is `isom`, `avc1`, `iso2`, `iso3`, or `iso4`. `writeMediaSegment` sets the `default-base-is-moof` flag. Clause 8.8.7.1 of ISO/IEC 14496-12:2026 forbids that flag with these five brands.
 
 ### The media segment
 
 | Box | Values |
 |---|---|
 | `mfhd` | `sequence_number` is `sequenceNumber`. |
-| `tfhd` | The flags are 0x020000, `default-base-is-moof`. `track_ID` is `trackId`. No other field. |
+| `tfhd` | The flags have 0x020000, `default-base-is-moof`. `track_ID` is `trackId`. One default value for each field that is equal in every sample. |
 | `tfdt` | Version 1. `baseMediaDecodeTime` as 64 bits. |
-| `trun` | Version 1. The flags are 0x000F01. `data_offset` is the size of the `moof` box plus 8. |
+| `trun` | Version 1. `data_offset` is the size of the `moof` box plus 8. One field for each value that the `tfhd` box does not have. |
 | `mdat` | The data of each sample, in the order of `samples` |
 
-The `moof` box has one `traf` box, and the `traf` box has one `trun` box. The `trun` box has four fields for each sample: the duration, the size, the flags, and the signed composition time offset.
+The `moof` box has one `traf` box, and the `traf` box has one `trun` box. The function writes no `sdtp` box. The table shows the box that has each value of a sample.
+
+| Value | `tfhd` box | `trun` box |
+|---|---|---|
+| Duration | `default_sample_duration`, if every sample has the same duration | `sample_duration` of each sample, in every other case |
+| Size | `default_sample_size`, if every sample has the same size | `sample_size` of each sample, in every other case |
+| Flags | `default_sample_flags`, if every sample has the same flags, or only the first sample differs | `first_sample_flags`, if only the first sample differs. `sample_flags` of each sample, in every other case. |
+| Composition time offset | Never | The signed `sample_composition_time_offset` of each sample, if one sample has an offset other than 0 |
 
 Rules:
 
@@ -299,8 +316,8 @@ Rules:
 3. The function throws a `RangeError` for a `baseMediaDecodeTime` that is not an integer from 0 to 2^53 - 1.
 4. The function throws a `RangeError` for any other value that does not fit its field. The message has the format of the other writers.
 5. The function throws a `RangeError` for an `mdat` box of more than 2^32 - 1 bytes. The function does not write `largesize`.
-6. An empty `samples` list is valid. The `trun` box then has `sample_count` 0, and the `mdat` box has no payload.
-7. The function calculates the size of the media segment first. The size is `96 + 16 * samples.length` bytes plus the bytes of the `mdat` payload.
+6. An empty `samples` list is valid. The `tfhd` box then has no default value. The `trun` box has `sample_count` 0 and the flags 0x000001. The `mdat` box has no payload.
+7. The function reads every sample first. That pass calculates the size of each sample and selects the fields. The size of the `moof` box is `88 + 4 * d + 4 * f + 4 * n * samples.length` bytes. `d` is the number of default values in the `tfhd` box. `f` is 1 if the `trun` box has `first_sample_flags`. `n` is the number of fields for each sample. The media segment has 8 more bytes for the header of the `mdat` box, plus the payload.
 8. The function then calls `createIsoBoxWriteCursor` with that size as `capacity`, and returns `bytes` of the cursor. The media segment is one allocation.
 
 ### Rules for both segment writers
@@ -339,10 +356,11 @@ Rules:
 
 1. `readAvcC` returns `undefined` if `configurationVersion` is not 1. The functions that read a list of boxes then keep the box as a raw box. The [unknown box version RFC](iso-bmff-unknown-box-version.md) has the same rule for a full box.
 2. Each parameter set of the result is a view of the input.
-3. `readAvcC` reads the last four fields only if the box has bytes after the picture parameter sets. If the box has no such bytes, the four fields are `undefined`.
-4. `writeAvcC` writes the last four fields only if `chromaFormat` is not `undefined`.
-5. `writeAvcC` throws a `RangeError` for a value that does not fit its field, and for a list that is too long for its count field.
-6. Neither function reads the content of a parameter set. The caller supplies the profile fields and the level field.
+3. `readAvcC` reads the last four fields only if the box has bytes after the picture parameter sets. If the box has no such bytes, the four fields are `undefined`. That rule applies to every profile. Both hls.js and Shaka Player write a High profile box with no such fields.
+4. `writeAvcC` writes the last four fields only if `chromaFormat` is not `undefined`. The two bit depth fields are then required. The default of `sequenceParameterSetExts` is an empty list.
+5. `writeAvcC` throws a `RangeError` if `avcProfileIndication` is 100, 110, 122, or 144 and `chromaFormat` is `undefined`. The reference software of MPEG writes the four fields for these profiles. A caller that copies such a box from a file keeps it as a raw box.
+6. `writeAvcC` throws a `RangeError` for a value that does not fit its field, and for a list that is too long for its count field.
+7. Neither function reads the content of a parameter set. The caller supplies the profile fields and the level field.
 
 ### The `esds` box
 
@@ -373,14 +391,14 @@ The box holds one ES_Descriptor. The ES_Descriptor holds one DecoderConfigDescri
 Rules:
 
 1. `readEsds` returns `undefined` for a version other than 0.
-2. `readEsds` returns `undefined` for a box that `EsdBox` cannot hold. The functions that read a list of boxes then keep the box as a raw box, with every byte.
+2. `readEsds` returns `undefined` for a box that `EsdBox` cannot hold. The functions that read a list of boxes then keep the box as a raw box, with every byte. A caller that needs `decoderSpecificInfo` of such a box reads the raw bytes.
 3. `EsdBox` cannot hold these boxes:
    - An ES_Descriptor with the flag for a dependent stream, for a URL, or for an OCR stream
    - A descriptor other than the four descriptors of this section
    - An SLConfigDescriptor that is missing or has a value other than 2
 4. `readEsds` accepts a descriptor length of 1 to 4 bytes. `writeEsds` writes the shortest length.
 5. `decoderSpecificInfo` of the result is a view of the input.
-6. `writeEsds` writes an SLConfigDescriptor with the value 2, as hls.js does.
+6. `writeEsds` writes an SLConfigDescriptor with the value 2. The reference software of MPEG names that value `SLConfigPredefinedMP4`.
 7. `writeEsds` throws a `RangeError` for a value that does not fit its field.
 8. Neither function reads the content of `decoderSpecificInfo`.
 
@@ -395,26 +413,31 @@ A read and then a write can change the length fields of the descriptors. No othe
 | ISO/IEC 14496-15 (`avcC`) | No | Not read |
 | ISO/IEC 14496-14 (`esds`) | No | Not read |
 | ISO/IEC 14496-1 (descriptors) | No | Not read |
+| Reference software of MPEG, `MPEGGroup/isobmff`, commit 689ac096a | Public | `VCConfigAtom.c` for `avcC`. `ESDAtom.c` and the descriptor files for `esds`. |
+| Conformance repository of MPEG, `MPEGGroup/FileFormatConformance` | Public | The class name `AVCConfigurationBox` |
 
-The layouts of `avcC` and `esds` in this RFC come from the code of the surveyed libraries. These facts need a check against the documents before the status changes to `accepted`:
+The maintainer ruled on 2026-12-14 that the reference software is the source for the layouts of `avcC` and `esds`. No one checked a fact of this table against the three documents.
 
-| Fact | Source today |
+| Fact | Source |
 |---|---|
-| The fields of `avcC` from `configurationVersion` to the picture parameter sets | The writers of hls.js and Shaka Player |
-| The last four fields of `avcC`, and the profiles that have them | No surveyed code writes or reads them. The author wrote the fields from memory. |
-| The valid values of `lengthSizeMinusOne` | Both writers use the value 3 |
-| The class name of the `esds` box, for the type name `EsdBox` | None |
-| The fields and the tags of the three descriptors | The writer of hls.js and the reader of moq-playa |
-| The descriptor length of 1 to 4 bytes, with 7 bits in each byte | The reader of moq-playa, which names ISO/IEC 14496-1 clause 8.3.3 |
-| The SLConfigDescriptor value 2 | The writer of hls.js |
-| Other descriptors that a DecoderConfigDescriptor can hold | None |
+| The fields of `avcC` from `configurationVersion` to the picture parameter sets | `VCConfigAtom.c`, and the writers of hls.js and Shaka Player |
+| The last four fields of `avcC`, and the profiles that have them | `VCConfigAtom.c` reads and writes the fields for the profiles 100, 110, 122, and 144. FFmpeg writes the fields for every profile other than 66, 77, and 88. |
+| The valid values of `lengthSizeMinusOne` | `VCConfigAtom.c` reads two bits and accepts each value from 0 to 3 |
+| The class name of the `esds` box, for the type name `EsdBox` | `ESDAtom.c` names the box `ESD`. The conformance repository has no box list for ISO/IEC 14496-14. |
+| The fields and the tags of the four descriptors | `MP4ESDescriptor.c`, `MP4DecoderConfigDescriptor.c`, and `MP4Descriptors.h` |
+| The descriptor length, with 7 bits in each byte | `MP4Descriptors.c` reads each byte until a byte has no high bit. `BaseDescriptor.c` always writes 4 bytes. The writer of hls.js writes 1 byte. |
+| The SLConfigDescriptor value 2 | `MP4Descriptors.h` names the value `SLConfigPredefinedMP4` |
+| Other descriptors that an ES_Descriptor can hold | `MP4ESDescriptor.c` accepts six more tags. `EsdBox` holds none of them. |
+| Other descriptors that a DecoderConfigDescriptor can hold | `MP4DecoderConfigDescriptor.c` reads one more descriptor and keeps it only with the tag 5 |
+| The reserved bit of the DecoderConfigDescriptor | The reference software writes 0. Both hls.js and FFmpeg write 1. See [Unresolved questions](#unresolved-questions), question 12. |
 
 ### Compatibility
 
 - Every export is new. No existing export changes its signature or its result.
 - `readIsoBoxes` with `createDefaultReaderConfig` still returns `avcC` and `esds` as raw boxes.
 - `isIsoBoxType('avcC', box)` and `isIsoBoxType('esds', box)` now compile.
-- An adopter can have `avcC` or `esds` in `IsoCustomBoxMap` today. The new keys of `IsoBuiltInBoxMap` then change the type of that key in `IsoBoxMap`. This RFC did not test that case with the compiler.
+- An adopter can have `avcC` or `esds` in `IsoCustomBoxMap` today. That adopter gets the compiler error TS2322 on the reader of that key. A test with the compiler showed the error. The adopter then removes the key.
+- The author found no such key in moq-playa or in the other CML packages.
 
 ### Costs
 
@@ -436,6 +459,22 @@ This RFC has no implementation. The table shows the size of the existing exports
 - Rows E and F are two implementations of `writeMediaSegment`. The implementation of row E builds box objects and calls the box writers. The implementation of row F writes each field at the write cursor.
 - A bundle that imports none of the new exports does not change.
 
+A prototype of `writeMediaSegment` gives the next two tables. The prototype is not part of this RFC. Each size includes the existing exports of row F.
+
+| Prototype | Minified | gzip |
+|---|---|---|
+| Four fields for each sample in the `trun` box | 3,900 | 1,681 |
+| Default values in the `tfhd` box, the layout of this RFC | 4,364 | 1,877 |
+| Both layouts, with a caller option | 4,757 | 1,977 |
+| Default values, and `trun` version 0 unless an offset is negative | 4,414 | 1,891 |
+
+| Input | Four fields, microseconds | Default values, microseconds | Size of the output |
+|---|---|---|---|
+| Video, 180 samples, 0.9 MB | 61.3 | 60.6 | 1,428 bytes smaller with default values |
+| Audio, 281 samples, 115 kB | 15.2 | 15.0 | 3,364 bytes smaller with default values |
+
+- Method of the time measurement: Node 24 on Apple silicon. Each number is the median of five processes. No measurement ran on Chrome 53 or on a TV.
+
 ### Trial build
 
 The Final Decision needs these measurements.
@@ -444,17 +483,19 @@ The Final Decision needs these measurements.
 |---|---|
 | Bundle size of each new function | The method of [Costs](#costs), for both implementations of rows E and F |
 | Time and allocated bytes for one media segment | The trial build, `MP4.moof` of hls.js, and `segmentData` of Shaka Player. Node, Chrome 53, and an LG webOS TV. |
-| The output plays | Chrome, Firefox, Safari, Chrome 53, and the TV. The test includes the `iso6` brand and a segment with no `sdtp` box. |
+| The output plays | Chrome, Firefox, Safari, Chrome 53, and the TV. The test includes the `iso6` brand, the duration 0, and a segment with no `sdtp` box. |
 | `readAvcC` and `readEsds` return the correct fields | The conformance files of MPEG for the file format, against the output of a second parser |
 
 ## Drawbacks
 
 - **The package fixes a layout for the first time.** Every other writer writes the box that the caller describes. A later change of the tree changes the output of every caller.
-- **Three documents are not read.** A wrong fact in [Specification sources](#specification-sources) can change a type after the first release.
+- **Three documents are not read.** The reference software can differ from the documents. A wrong fact in [Specification sources](#specification-sources) can change a type after the first release.
 - **hls.js and Shaka Player may not adopt the exports.** Each has a generator that works.
-- **The `trun` box has 16 bytes for each sample.** An audio segment with one duration and one set of flags needs 4 bytes for each sample.
+- **A caller cannot write the brands of hls.js or Shaka Player.** Both write `isom` and `avc1`, and `writeInitSegment` throws for these brands.
+- **`writeAvcC` rejects a box that players write.** Both hls.js and Shaka Player write a High profile box with no last four fields. A caller of `writeAvcC` must read three values from the SPS.
+- **Two built-in readers are outside the default configuration.** Every other built-in reader of a box with no child box is in `createDefaultReaderConfig`.
 - **The sample entry of a video track is long.** The caller writes seven fields that have the same value in most files.
-- **`readEsds` returns no fields for some valid boxes.** A caller that needs `decoderSpecificInfo` of such a box must read the raw box.
+- **`readEsds` returns no fields for some valid boxes.** A caller that needs `decoderSpecificInfo` of such a box must read the raw box. moq-playa keeps its own reader for that case.
 - **The API grows.** The API report gets 11 exports. [Exports](#exports) lists them.
 
 ## Rationale and alternatives
@@ -484,17 +525,25 @@ A box also accepts a raw box, a protected sample entry, and any child box. The e
 
 ### Why `tfdt` and `trun` always have version 1
 
-One layout needs no test of the values and has one formula for the size. At a 90 kHz timescale, a `tfdt` box of version 0 holds about 13 hours. A `trun` box of version 0 cannot hold a composition time before the decode time.
+One version needs no test of the values. At a 90 kHz timescale, a `tfdt` box of version 0 holds about 13 hours. A `trun` box of version 0 cannot hold a composition time before the decode time.
 
 Annex E.9 of ISO/IEC 14496-12:2026 requires support for the `tfdt` box and for `trun` version 1 under the `iso6` brand. Both hls.js and Shaka Player write `tfdt` with version 1 for every track. Both write `trun` with version 1 for video and version 0 for audio.
 
+Clause 7.7.3 of ISO/IEC 23000-19:2020 requires `trun` version 1 for a video track with the `cmf2` brand. Clause 7.5.17 allows both versions with the `cmfc` brand. A caller that adds `cmf2` to the brands therefore needs version 1 for video.
+
+### Why the `tfhd` box has the default values
+
+The alternative writes four fields for each sample in the `trun` box, as hls.js and Shaka Player do. With default values, the output is smaller and the bundle is larger. The time is equal within 2 percent in Node. [Costs](#costs) has the numbers of a prototype for both layouts.
+
+Clause 7.7.3 of ISO/IEC 23000-19:2020 requires these values in the `tfhd` box or the `trun` box of each chunk. Both layouts follow that rule. moq-playa also writes default values in the `tfhd` box.
+
 ### Why `default-base-is-moof` and the `iso6` brand
 
-Clause 7.5.16 of ISO/IEC 23000-19:2020 requires the `default-base-is-moof` flag for a CMAF track. Clause 8.8.7.1 of ISO/IEC 14496-12:2026 forbids the flag with a brand earlier than `iso5`. Annex E.9 lists the `tfdt` box under the `iso6` brand. So the `ftyp` box has `iso6` and no earlier brand.
+Clause 7.5.16 of ISO/IEC 23000-19:2020 requires the `default-base-is-moof` flag for a CMAF track. Clause 8.8.7.1 of ISO/IEC 14496-12:2026 forbids the flag with a brand earlier than `iso5`. Note 2 of that clause names `isom`, `avc1`, `iso2`, `iso3`, and `iso4`. Annex E.9 lists the `tfdt` box under the `iso6` brand. So the default brand is `iso6`, and `writeInitSegment` throws for the five brands.
 
-For a `moof` box with one `traf` box, the data origin is the same with and without the flag. Table 6 of clause 8.8.7.1 shows both cases.
+For a `moof` box with one `traf` box, the data origin is the same with and without the flag. Table 6 of clause 8.8.7.1 shows both cases. An option for the flag is therefore possible, and that option adds a second layout. `writeMediaSegment` does not get the brands, so only `writeInitSegment` can check them.
 
-Both hls.js and Shaka Player write the brands `isom` and `avc1`. hls.js does not set the flag. This RFC does not state that the output is a CMAF track, and the writer does not write the `cmfc` brand.
+Both hls.js and Shaka Player write the brands `isom` and `avc1`, and neither sets the flag. This RFC does not state that the output is a CMAF track. The writer adds no CMAF brand. A caller adds `cmfc` or `cmf2` with `compatibleBrands`.
 
 ### Why the writer writes the NAL unit lengths
 
@@ -522,6 +571,14 @@ The package reads no content of a parameter set and no content of an AudioSpecif
 | The payload of `avcC` as bytes only, as in Shaka Player | A raw box does that today. A caller that builds the box needs the fields. |
 | The codec configuration boxes in `@svta/cml-transmux` | A caller with no TS code needs them too. |
 | Fields for every descriptor of ISO/IEC 14496-1 in `EsdBox` | No surveyed code reads or writes them, and the document is not read. |
+| `readEsds` returns the known fields of every box | A read and then a write drops the other descriptors, with no error. |
+| `trun` version 0 unless an offset is negative, as in moq-playa | Clause 7.7.3 of CMAF forbids version 0 for `cmf2` video. The bundle is larger. |
+| A duration of the track as input | The `moov` box has no sample. CMAF puts a known duration in the `mehd` box. |
+| All 1s for the three duration fields | Clause 7.5.4 of CMAF requires 0 in the `tkhd` box. |
+| An `sdtp` box in the `traf` box | The sample flags hold the same four values. |
+| An option for the `default-base-is-moof` flag | A second layout, and no check that the two calls agree. |
+| `writeAvcC` writes a High profile box with no last four fields | The reference software of MPEG has no such box. |
+| The new readers and writers in the default configurations | Code for 3.0.0 that reads `bytes` of an `avcC` box then breaks in a minor release. |
 
 ## Prior art
 
@@ -536,36 +593,50 @@ Designs that this RFC takes:
 - The exact size before the write, then one buffer (moq-playa).
 - The data of a sample stays a view until the one copy into the result (Shaka Player).
 - `tfdt` with version 1 for every track (all three).
+- Default values in the `tfhd` box (moq-playa).
 
 Differences:
 
-- hls.js and Shaka Player write an `sdtp` box in the `traf` box. Neither file states the reason. The sample flags of the `trun` box hold the same three values. This RFC writes no `sdtp` box.
+- Both hls.js and Shaka Player write an `sdtp` box in the `traf` box. The box is in hls.js since its first commit in 2015. Shaka Player has the box since 2023. Neither file states the reason. The sample flags hold the same four values. This RFC writes no `sdtp` box.
+- Both hls.js and Shaka Player write four fields for each sample in the `trun` box. This RFC writes default values in the `tfhd` box.
+- Shaka Player writes the duration of the stream in the `mvhd`, `tkhd`, and `mdhd` boxes. The generator of hls.js writes the duration of the track, and uses 0xFFFFFFFF for a missing duration. This RFC writes 0.
 - hls.js writes `btrt` and `pasp` boxes in the `avc1` entry. With this RFC, the caller adds such a box to `boxes` of the sample entry, as a raw box.
-- moq-playa writes the layout of its draft. That layout has default values in the `tfhd` box, and `trun` version 0 unless an offset is negative. That layout also has `sequence_number` 0 and the boxes of an encrypted track. `writeMediaSegment` does not write that layout.
+- moq-playa writes the layout of `draft-einarsson-moq-locmaf-01`, section 15. `writeMediaSegment` does not write that layout. The draft requires that layout for conformance tests and not for playback. The layout differs in five points:
+  - A default value is absent if it is equal to the default of the `trex` box.
+  - The `trun` box has version 0 unless an offset is negative. The draft states no reason.
+  - `sequence_number` is 0.
+  - Boxes of the sender are before the `moof` box.
+  - An encrypted track has the `saiz`, `saio`, and `senc` boxes.
 
 ## Unresolved questions
 
-1. **Who reads the three documents?** [Specification sources](#specification-sources) lists eight facts with no check against ISO/IEC 14496-15, 14496-14, or 14496-1. Recommendation: a reviewer with the documents checks each fact before the status changes to `accepted`.
-2. **Does `writeAvcC` throw for a High profile with no last four fields?** The answer depends on the text of ISO/IEC 14496-15. Neither hls.js nor Shaka Player writes such fields for any profile. Recommendation: decide after question 1.
-3. **Which brands does the `ftyp` box have?** The proposal is `iso6` only. Both hls.js and Shaka Player write `isom` and `avc1`. No test ran on Chrome 53 or on a TV with `iso6`. Recommendation: `iso6`, if the trial build plays on every target.
-4. **Is the sample entry a box, or does the track have flat fields?** [Why the caller passes the sample entry as a box](#why-the-caller-passes-the-sample-entry-as-a-box) compares the two designs. Recommendation: a box.
-5. **Do the default configurations get the new readers and writers?** With the readers, `readIsoBoxes` returns typed boxes where 3.0.0 returns raw boxes. Code that reads `bytes` of an `avcC` box then breaks. Recommendation: no.
-6. **Which release has the exports?** The additions break no code. The release candidate of 3.0.0 is published. Recommendation: 3.1.0. The first release of `@svta/cml-transmux` waits for it.
-7. **Are the names correct?** `writeInitSegment`, `writeMediaSegment`, `nalUnitLengthSize`, and `EsdBox` are working names. `writeInitializationSegment` is the alternative with no abbreviation.
-8. **Does `readEsds` read a box with other descriptors?** The proposal keeps such a box as a raw box. The alternative returns the known fields, and a write then drops the other descriptors. Recommendation: the raw box.
-9. **Does the `trun` box always have four fields for each sample?** The alternative writes a default value in the `tfhd` box when every sample has the same value. That layout is smaller and needs one more pass over the samples. Recommendation: four fields in the first release.
-10. **Does a target need the `sdtp` box?** Both hls.js and Shaka Player write it. Recommendation: the trial build tests a segment with no `sdtp` box on Chrome 53 and on the TV.
-11. **Is an unknown duration 0 or all 1s?** Clause 8.2.2.3 of ISO/IEC 14496-12:2026 gives all 1s for a duration that cannot be determined. ISO/IEC 23000-19:2020 gives 0 for a CMAF track. hls.js sets a missing duration of a track to 0xFFFFFFFF before it writes the `tkhd` box. Recommendation: 0, if the trial build plays on every target.
+The maintainer decided questions 3 and 4 on 2026-12-11, and questions 1, 2, and 5 to 11 on 2026-12-14. Questions 12 and 13 are open.
+
+1. **Who reads the three documents?** No one has a copy of ISO/IEC 14496-15, 14496-14, or 14496-1. **Decision:** the reference software of MPEG is the source. The RFC keeps the statement that no one read the documents. The acceptance does not wait for a reader.
+2. **Does `writeAvcC` throw for a High profile with no last four fields?** Neither hls.js nor Shaka Player writes such fields for any profile. **Decision:** `writeAvcC` throws for the profiles 100, 110, 122, and 144. `readAvcC` accepts such a box.
+3. **Which brands does the `ftyp` box have?** Both hls.js and Shaka Player write `isom` and `avc1`. **Decision:** the brands are a caller option, and the default is `iso6`. `writeInitSegment` throws for a brand earlier than `iso5`, and the flag of the `tfhd` box has no option.
+4. **Is the sample entry a box, or does the track have flat fields?** **Decision:** a box.
+5. **Do the default configurations get the new readers and writers?** **Decision:** no.
+6. **Which release has the exports?** **Decision:** 3.1.0. The first release of `@svta/cml-transmux` waits for it.
+7. **Are the names correct?** `writeInitializationSegment` is the alternative with no abbreviation. **Decision:** `writeInitSegment`, `writeMediaSegment`, `nalUnitLengthSize`, and `EsdBox` stay. `@svta/cml-c2pa` already exports `InitSegmentValidation`.
+8. **Does `readEsds` read a box with other descriptors?** **Decision:** no. Such a box stays a raw box.
+9. **Does the `trun` box always have four fields for each sample?** **Decision:** no. The `tfhd` box has a default value for each field that is equal in every sample. The `trun` box always has version 1.
+10. **Does a target need the `sdtp` box?** **Decision:** the writer writes no `sdtp` box. The trial build tests such a segment on Chrome 53 and on the TV.
+11. **Is an unknown duration 0 or all 1s?** **Decision:** 0, with no input for a duration.
+12. **Which value has the reserved bit of the DecoderConfigDescriptor?** The reference software of MPEG writes 0. Both hls.js and FFmpeg write 1. Recommendation: `writeEsds` writes 1, and `readEsds` accepts both values.
+13. **Does the next major release add the new readers and writers to the default configurations?** That change removes the exception of question 5. Code that reads `bytes` of an `avcC` box then breaks. No recommendation yet.
 
 ## Future possibilities
 
 - `hvcC`, `dac3`, and `dec3`, with the same rules. The second release of `@svta/cml-transmux` needs them.
-- An initialization segment with more than one track. `writeInitSegment` can accept a list of tracks with no breaking change.
+- An initialization segment with more than one track. `writeInitSegment` can accept a list of tracks with no breaking change. The brands then need a place outside the track.
 - The boxes of an encrypted track: `senc`, `saiz`, `saio`, and `pssh` in the `moov` box.
 - Boxes before the `moof` box: `styp`, `sidx`, `emsg`, and `prft`.
 - A duration of the track in an `mehd` box.
 - A text track, with the `sthd` box.
-- A layout with default values in the `tfhd` box.
+- An option for the `sdtp` box, if a target needs the box.
+- An option for the `default-base-is-moof` flag, if a target needs a brand earlier than `iso5`.
+- Fields in `EsdBox` for the other descriptors and for the three optional fields of the ES_Descriptor.
 
 ## Final Decision
 
