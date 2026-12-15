@@ -106,7 +106,7 @@ The package writes each box of a segment, and it has no export that writes a seg
 |---|---|---|---|
 | `@svta/cml-transmux` | None. Its [RFC](https://github.com/streaming-video-technology-alliance/common-media-library/pull/826) waits for these exports. | All six functions | `hvcC`, `dac3`, and `dec3`, for its second release |
 | hls.js | `src/remux/mp4-generator.ts`, 1,302 lines | `writeInitSegment`, `writeMediaSegment`, `writeAvcC`, `writeEsds` | `hvcC`, `dac3`, the `.mp3` sample entry, `sdtp` |
-| Shaka Player | `lib/util/mp4_generator.js`, 1,482 lines | `writeInitSegment`, `writeMediaSegment`, `writeAvcC`, `writeEsds` | `hvcC`, `dac3`, `dec3`, `dOps`, `sdtp`, `pssh` in `moov` |
+| Shaka Player | `lib/util/mp4_generator.js`, 1,465 lines | `writeInitSegment`, `writeMediaSegment`, `writeAvcC`, `writeEsds` | `hvcC`, `av1C`, `vpcC`, `dvcC`, `dvvC`, `dac3`, `dec3`, `dOps`, `dfLa`, the `.mp3` sample entry, `sdtp`, `sinf`, `pssh` in `moov` |
 | moq-playa | `decoderSpecificInfo` in `packages/locmaf/src/frame.ts` | `readEsds` | The media segment of `packages/locmaf/src/reconstruct.ts` |
 
 The maintainer ruled on 2026-12-11 that the segment writers belong in this package. `@svta/cml-transmux` is the first caller, and its first release waits for these exports.
@@ -269,7 +269,7 @@ The field names of a sample are the field names of `TrackRunSample`. The size of
 |---|---|
 | `ftyp` | `major_brand` is `majorBrand`. `minor_version` is 0. `compatible_brands` is `compatibleBrands`. |
 | `mvhd` | Version 0. `timescale` of the track. `duration` is 0. `next_track_ID` is `trackId` + 1. |
-| `tkhd` | Version 0. The flags are 0x000007, the three track flags of clause 8.3.2.3. `duration` is 0. `volume` is 1 for audio and 0 for video. |
+| `tkhd` | Version 0. The flags are 0x000007: `track_enabled`, `track_in_movie`, and `track_in_preview` of clause 8.3.2.3. `duration` is 0. `volume` is 1 for audio and 0 for video. |
 | `mdhd` | Version 0. `timescale` of the track. `duration` is 0. `language` is `und`. |
 | `hdlr` | `handler_type` is `handlerType`. `name` is an empty string. |
 | `vmhd` or `smhd` | The default values of ISO/IEC 14496-12. `handlerType` selects the box. |
@@ -283,7 +283,7 @@ Rules:
 1. `writeInitSegment` handles the sample entry by the rules of `writeChildBoxes`. The function copies a raw box. For any other sample entry, the function calls the writer in `config.writers`. If the map has no writer for the type, the function throws the `Error` of `writeChildBoxes`.
 2. The function does not test that a raw box is a sample entry of the handler type.
 3. The three `duration` fields are 0, because the `moov` box has no sample. Clauses 7.5.1, 7.5.4, and 7.5.5 of ISO/IEC 23000-19:2020 give the same value for a CMAF track. The caller has no input for a duration.
-4. The `stts`, `stsc`, `stsz`, and `stco` boxes have no entry. Clause 8.5.1.1 of ISO/IEC 14496-12:2026 requires the `stsc`, `stsz`, and `stco` boxes for a track that references data.
+4. The `stts`, `stsc`, `stsz`, and `stco` boxes have no entry. Clause 8.5.1.1 of ISO/IEC 14496-12:2026 requires the `stsc`, `stsz`, and `stco` boxes for a track that references data. Clause 8.6.1.2.1 marks the `stts` box as mandatory.
 5. The function throws a `RangeError` for a `trackId` or a `timescale` outside its range. The message has the format of the other writers.
 6. The function writes into a write cursor and returns a copy with the exact size, as `writeIsoBoxes` does.
 7. The function needs `TextEncoder`, as `writeHdlr` does.
@@ -409,8 +409,8 @@ A read and then a write can change the length fields of the descriptors and the 
 
 | Document | Local copy | Use in this RFC |
 |---|---|---|
-| ISO/IEC 14496-12:2026 | Yes | Clauses 8.2.2.3, 8.3.2.3, 8.5.1.1, 8.8.1, 8.8.3.1, 8.8.5, 8.8.7.1, 8.8.8, 8.8.12, and E.9 |
-| ISO/IEC 23000-19:2020 (CMAF) | Yes | Clauses 7.5.1, 7.5.4, 7.5.5, and 7.5.16 |
+| ISO/IEC 14496-12:2026 | Yes | Clauses 8.2.2.3, 8.3.2.3, 8.5.1.1, 8.6.1.2.1, 8.8.1, 8.8.3.1, 8.8.5, 8.8.7.1, 8.8.8, 8.8.12, and E.9 |
+| ISO/IEC 23000-19:2020 (CMAF) | Yes | Clauses 7.5.1, 7.5.4, 7.5.5, 7.5.16, 7.5.17, and 7.7.3 |
 | ISO/IEC 14496-15 (`avcC`) | No | Not read |
 | ISO/IEC 14496-14 (`esds`) | No | Not read |
 | ISO/IEC 14496-1 (descriptors) | No | Not read |
@@ -428,16 +428,17 @@ The maintainer ruled on 2026-12-14 that the reference software is the source for
 | The fields and the tags of the four descriptors | `MP4ESDescriptor.c`, `MP4DecoderConfigDescriptor.c`, and `MP4Descriptors.h` |
 | The descriptor length, with 7 bits in each byte | `MP4Descriptors.c` reads each byte until a byte has no high bit. `BaseDescriptor.c` always writes 4 bytes. The writer of hls.js writes 1 byte. |
 | The SLConfigDescriptor value 2 | `MP4Descriptors.h` names the value `SLConfigPredefinedMP4` |
-| Other descriptors that an ES_Descriptor can hold | `MP4ESDescriptor.c` accepts six more tags. `EsdBox` holds none of them. |
+| Other descriptors that an ES_Descriptor can hold | `MP4ESDescriptor.c` has a case for six more tags. The file keeps any other tag as an extension descriptor. `EsdBox` holds none of them. |
 | Other descriptors that a DecoderConfigDescriptor can hold | `MP4DecoderConfigDescriptor.c` reads one more descriptor and keeps it only with the tag 5 |
-| The reserved bit of the DecoderConfigDescriptor | The reference software writes 0. Both hls.js and FFmpeg write 1. See [Unresolved questions](#unresolved-questions), question 12. |
+| The reserved bit of the DecoderConfigDescriptor | The reference software, hls.js, and FFmpeg write 1. The reader of the reference software ignores the bit. See [Unresolved questions](#unresolved-questions), question 12. |
 
 ### Compatibility
 
-- Every export is new. No existing export changes its signature or its result.
+- Every function is new. No existing function changes its signature or its result.
+- One existing type changes. `IsoBuiltInBoxMap` gets the keys `avcC` and `esds`, and the types that use that map change with it.
 - `readIsoBoxes` with `createDefaultReaderConfig` still returns `avcC` and `esds` as raw boxes.
 - `isIsoBoxType('avcC', box)` and `isIsoBoxType('esds', box)` now compile.
-- An adopter can have `avcC` or `esds` in `IsoCustomBoxMap` today. That adopter gets the compiler error TS2322 on the reader of that key. A test with the compiler showed the error. The adopter then removes the key.
+- An adopter can have `avcC` or `esds` in `IsoCustomBoxMap` today. That adopter gets the compiler error TS2322 on the reader of that key. A box object of that type gets the same error. A test with the compiler showed the error. The adopter then removes the key.
 - The author found no such key in moq-playa or in the other CML packages.
 
 ### Costs
@@ -495,7 +496,7 @@ The Final Decision needs these measurements.
 - **A caller cannot write the brands of hls.js or Shaka Player.** Both write `isom` and `avc1`, and `writeInitSegment` throws for these brands.
 - **`writeAvcC` rejects a box that players write.** Both hls.js and Shaka Player write a High profile box with no last four fields. A caller of `writeAvcC` must read three values from the SPS.
 - **Two built-in readers are outside the default configuration.** Every other built-in reader of a box with no child box is in `createDefaultReaderConfig`.
-- **The sample entry of a video track is long.** The caller writes seven fields that have the same value in most files.
+- **The sample entry of a video track is long.** The caller writes six fields that have the same value in most files.
 - **`readEsds` returns no fields for some valid boxes.** A caller that needs `decoderSpecificInfo` of such a box must read the raw box. moq-playa keeps its own reader for that case.
 - **The API grows.** The API report gets 11 exports. [Exports](#exports) lists them.
 
@@ -507,7 +508,7 @@ The maintainer ruled on this question on 2026-12-11. A segment writer has no TS 
 
 ### Why the tree is fixed
 
-A fixed tree has a size that the function can calculate before the write. The function then allocates one buffer and has the value of `data_offset`. Both hls.js and Shaka Player calculate `data_offset` from a sum of constant box sizes.
+A fixed tree has a size that the function can calculate before the write. The function then allocates one buffer and has the value of `data_offset`. Both hls.js and Shaka Player calculate `data_offset` before the write, from constant box sizes and the sample count.
 
 A caller that needs another tree calls `writeIsoBoxes` with its own boxes.
 
@@ -530,7 +531,7 @@ One version needs no test of the values. At a 90 kHz timescale, a `tfdt` box of 
 
 Annex E.9 of ISO/IEC 14496-12:2026 requires support for the `tfdt` box and for `trun` version 1 under the `iso6` brand. Both hls.js and Shaka Player write `tfdt` with version 1 for every track. Both write `trun` with version 1 for video and version 0 for audio.
 
-Clause 7.7.3 of ISO/IEC 23000-19:2020 requires `trun` version 1 for a video track with the `cmf2` brand. Clause 7.5.17 allows both versions with the `cmfc` brand. A caller that adds `cmf2` to the brands therefore needs version 1 for video.
+Clause 7.7.3 of ISO/IEC 23000-19:2020 requires `trun` version 1 for a video track with the `cmf2` brand. The clause excludes a video track in a CMAF track file. Clause 7.5.17 allows both versions with the `cmfc` brand. A caller that adds `cmf2` to the brands therefore needs version 1 for video.
 
 ### Why the `tfhd` box has the default values
 
@@ -573,7 +574,7 @@ The package reads no content of a parameter set and no content of an AudioSpecif
 | The codec configuration boxes in `@svta/cml-transmux` | A caller with no TS code needs them too. |
 | Fields for every descriptor of ISO/IEC 14496-1 in `EsdBox` | No surveyed code reads or writes them, and the document is not read. |
 | `readEsds` returns the known fields of every box | A read and then a write drops the other descriptors, with no error. |
-| `trun` version 0 unless an offset is negative, as in moq-playa | Clause 7.7.3 of CMAF forbids version 0 for `cmf2` video. The bundle is larger. |
+| `trun` version 0 unless an offset is negative, as in moq-playa | Clause 7.7.3 of CMAF forbids version 0 for `cmf2` video outside a CMAF track file. The bundle is larger. |
 | A duration of the track as input | The `moov` box has no sample. CMAF puts a known duration in the `mehd` box. |
 | All 1s for the three duration fields | Clause 7.5.4 of CMAF requires 0 in the `tkhd` box. |
 | An `sdtp` box in the `traf` box | The sample flags hold the same four values. |
@@ -592,7 +593,7 @@ The package reads no content of a parameter set and no content of an AudioSpecif
 Designs that this RFC takes:
 
 - The exact size before the write, then one buffer (moq-playa).
-- The data of a sample stays a view until the one copy into the result (Shaka Player).
+- The data of a sample stays a view until the one copy into the result (Shaka Player, for audio).
 - `tfdt` with version 1 for every track (all three).
 - Default values in the `tfhd` box (moq-playa).
 
@@ -600,7 +601,7 @@ Differences:
 
 - Both hls.js and Shaka Player write an `sdtp` box in the `traf` box. The box is in hls.js since its first commit in 2015. Shaka Player has the box since 2023. Neither file states the reason. The sample flags hold the same four values. This RFC writes no `sdtp` box.
 - Both hls.js and Shaka Player write four fields for each sample in the `trun` box. This RFC writes default values in the `tfhd` box.
-- Shaka Player writes the duration of the stream in the `mvhd`, `tkhd`, and `mdhd` boxes. The generator of hls.js writes the duration of the track, and uses 0xFFFFFFFF for a missing duration. This RFC writes 0.
+- Shaka Player writes the duration of the stream in the `mvhd`, `tkhd`, and `mdhd` boxes. The generator of hls.js writes the duration of the track. For a missing duration, the generator uses 0xFFFFFFFF seconds, in timescale units. This RFC writes 0.
 - hls.js writes `btrt` and `pasp` boxes in the `avc1` entry. With this RFC, the caller adds such a box to `boxes` of the sample entry, as a raw box.
 - moq-playa writes the layout of `draft-einarsson-moq-locmaf-01`, section 15. `writeMediaSegment` does not write that layout. The draft requires that layout for conformance tests and not for playback. The layout differs in five points:
   - A default value is absent if it is equal to the default of the `trex` box.
@@ -624,7 +625,7 @@ The maintainer decided questions 3 and 4 on 2026-12-11, and questions 1, 2, and 
 9. **Does the `trun` box always have four fields for each sample?** **Decision:** no. The `tfhd` box has a default value for each field that is equal in every sample. The `trun` box always has version 1.
 10. **Does a target need the `sdtp` box?** **Decision:** the writer writes no `sdtp` box. The trial build tests such a segment on Chrome 53 and on the TV.
 11. **Is an unknown duration 0 or all 1s?** **Decision:** 0, with no input for a duration.
-12. **Which value has the reserved bit of the DecoderConfigDescriptor?** The reference software of MPEG writes 0. Both hls.js and FFmpeg write 1. **Decision:** `writeEsds` writes 1, and `readEsds` accepts both values.
+12. **Which value has the reserved bit of the DecoderConfigDescriptor?** The reference software of MPEG, hls.js, and FFmpeg write 1. **Decision:** `writeEsds` writes 1, and `readEsds` accepts both values.
 13. **Does the next major release add the new readers and writers to the default configurations?** That change removes the exception of question 5. Code that reads `bytes` of an `avcC` box then breaks. No recommendation yet.
 
 ## Future possibilities
