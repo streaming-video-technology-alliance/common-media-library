@@ -72,6 +72,8 @@ No surveyed library offers one import for each codec, a typed API without player
 
 A track of the result has `init` only when the codec configuration is new. The first result has `init` for each track. A later result has `init` again after a change of the parameter sets, such as a change of rendition.
 
+A parameter set can also change inside a segment. The changed set then stays in its sample, and the result reports a `PARAMETER_SET_CHANGE` defect. See [Why `avc1` and where the parameter sets are](#why-avc1-and-where-the-parameter-sets-are).
+
 ### Convert chunks
 
 `push(chunk)` accepts a chunk of any size. A chunk can end inside a packet or inside a frame. The result contains the samples that are complete. `flush()` returns the remaining samples.
@@ -303,8 +305,8 @@ Output:
 
 13. Each track has its own initialization segment with one `trak` box. Video has `track_ID` 1 and audio has `track_ID` 2.
 14. One result has at most one `moof` and one `mdat` for each track. A track with no complete sample is absent from `tracks`.
-15. `init` is present when the bytes of the codec configuration differ from the bytes of the last `init` of that track.
-16. The H.264 sample entry is `avc1`. The parameter sets are in the `avcC` box only. The transmuxer removes them from the samples. Every other NAL unit stays in the sample, with a 4-byte length.
+15. The first result of a track has `init`, and so does the first result after `reset()`. A later result has `init` when the codec configuration at its first sample differs from the last `init`. For a video track, that first sample must also be a sync sample.
+16. The H.264 sample entry is `avc1`. The `avcC` box of each `init` has the parameter sets. The transmuxer removes a parameter set from a sample if the set equals a set of the last `init`. The last `init` can be the `init` of the same result. A parameter set that differs stays in its sample, and the result reports `PARAMETER_SET_CHANGE`. Every other NAL unit stays in the sample, with a 4-byte length.
 17. Every allocated result is a `Uint8Array<ArrayBuffer>` that owns its buffer. A caller in a Worker can transfer it.
 
 Runtime:
@@ -325,6 +327,7 @@ A defect has a defined output. The package writes the output and reports the def
 | `AUDIO_GAP` | The first PTS of a frame is later than the end of the previous frame | Unchanged. The caller sees `duration`. |
 | `AUDIO_OVERLAP` | The first PTS of a frame is earlier than the end of the previous frame | Unchanged |
 | `NO_SYNC_AT_START` | The first video sample after `reset` is not a sync sample | Unchanged |
+| `PARAMETER_SET_CHANGE` | A parameter set differs from the sets of the last `init` | The set stays in its sample |
 | `PARTIAL_FRAME_DROPPED` | `reset` removed a partial frame | The frame is absent |
 | `PES_WITHOUT_PTS` | An audio PES packet has no PTS | The packet is absent |
 | `PTS_BEFORE_DTS` | A PTS is less than its DTS | Unchanged. The offset in the `trun` box is negative. |
@@ -368,6 +371,7 @@ The Final Decision needs these measurements. The RFC has no numbers yet.
 | Allocated bytes for one segment | One process for each variant |
 | Bundle size | H.264 and AAC only, then each added codec. Rollup and tsdown. |
 | Output | The output plays in Chrome, Firefox, and Safari. `ffprobe` reads the same timestamps from the input and the output. |
+| Parameter set change | A stream with a changed set inside a segment, with and without a key frame. Chrome, Firefox, Safari, Chrome 53, and the TV. |
 
 ## Drawbacks
 
@@ -375,6 +379,7 @@ The Final Decision needs these measurements. The RFC has no numbers yet.
 - **No repair in the first release.** hls.js contains 19 corrective behaviours. A stream that plays in hls.js can show a gap with this package. Shaka Player contains no repair between segments, which suggests that the cost may be acceptable. This RFC did not test that claim.
 - **Defective streams are the main maintenance cost.** The remuxer of hls.js has about 1,300 lines, and most of them handle defects. Reports for a stream that does not play will arrive at CML.
 - **hls.js and Shaka Player may not adopt the package.** Each has a working transmuxer with years of fixes.
+- **A fragment with a changed parameter set may not conform.** See [Why `avc1` and where the parameter sets are](#why-avc1-and-where-the-parameter-sets-are).
 - **Codec parsers are new in CML.** The package needs readers for SPS, ADTS, and MPEG audio headers. No CML package has them today.
 - **The package needs a new release of `@svta/cml-iso-bmff`.** The segment writers need their own RFC first. An adopter on version 1 or 2 must migrate.
 
@@ -388,11 +393,20 @@ A repair hides a defect from the party that can correct it. A repair also depend
 
 The package throws only when the demuxer cannot read the input or the output cannot hold it. A DTS that does not increase needs a negative sample duration, and the `trun` box has none. A PTS before its DTS fits in a `trun` box of version 1, so that condition is a defect.
 
-### Why `avc1` without parameter sets in the samples
+### Why `avc1` and where the parameter sets are
 
-hls.js and Shaka Player write `avc1`. Both put the parameter sets in `avcC` and also leave them in the samples. ISO/IEC 14496-15 may permit parameter sets in the samples of `avc3` only. Nobody read the clause again for this RFC. Output with the parameter sets in `avcC` only is valid under both readings, and it is smaller.
+hls.js and Shaka Player write `avc1`. Both put the parameter sets in `avcC` and also leave them in the samples. ISO/IEC 14496-15 may permit parameter sets in the samples of `avc3` only. Nobody read the clause again for this RFC.
 
-The cost is a new initialization segment for each change of a parameter set. `avc3` avoids that cost. The tested TV reports support for `avc3`. Tizen and a TV with Chrome 53 were not tested, and neither player writes it.
+The transmuxer removes each parameter set that is equal to a set of the last `init`. A stream can change its parameter sets only at the first sample of a result. The samples of such a stream then contain no parameter set. That output is valid under both readings, and it is smaller.
+
+A parameter set can also change inside a call, or at a sample that is not a sync sample. A new initialization segment cannot carry that change. After each initialization segment, MSE drops every frame until the next random access point. Sections 5.5.7 and 5.5.8 of the Working Draft of 2026-11-09 have that rule. The changed set therefore stays in its sample, as in both players, and the result reports the defect.
+
+That choice has two costs:
+
+- A fragment with a changed set in a sample may not conform to ISO/IEC 14496-15, by the reading above.
+- No test for this RFC appended such a fragment to a browser or a TV. hls.js depends on the behaviour for every change other than width, height, and pixel ratio. Shaka Player depends on it for every change inside one stream and one discontinuity sequence.
+
+`avc1` needs a new initialization segment for each change at the first sample of a result. `avc3` avoids that cost. The tested TV reports support for `avc3`. Tizen and a TV with Chrome 53 were not tested, and neither player writes it.
 
 ### Why codecs are imports
 
@@ -417,6 +431,9 @@ A factory function returns a plain object. A minifier can shorten its internals,
 | Put the code in `@svta/cml-mse` | The package works without MSE, in a Worker and in Node |
 | Put all the code in `@svta/cml-iso-bmff` | TS is ISO/IEC 13818-1. That package gains a peer dependency on `@svta/cml-id3`. A breaking change of the new API is a major version of a stable package. |
 | The name `@svta/cml-mpeg-ts` | Packed audio is not TS |
+| An error for a parameter set that changes inside a call | Both players play such a stream |
+| More than one fragment for a track in one result | Every caller must handle a list. A change without a key frame still loses frames, by the MSE rule. |
+| Every parameter set stays in the samples, as in both players | Every fragment then has the conformance risk, not only a fragment with a change |
 | `push(data)` and `flush()` with no argument | A whole segment needs two calls and produces two fragments for each track. The second fragment has one video frame. |
 | One object that owns the video transmuxer and the audio transmuxer | A player loads the two renditions independently. `reset(expectedTime)` gives both the same timeline. |
 | Two reset functions, as in hls.js | hls.js separates a segment that is not contiguous from a discontinuity. No state of this design survives either event. |
@@ -444,7 +461,7 @@ Designs that this RFC takes from the two players:
 1. **Do Tizen and a TV with Chrome 53 accept TS in MSE?** The tested TV does not. No test ran on the other targets of the first adopter.
 2. **Is the packed audio transmuxer necessary in the first release?** Chrome reports support for `audio/aac`. The tested TV played a packed AAC segment from an `audio/aac` buffer. The player then sets `timestampOffset` from the ID3 timestamp. Firefox does not accept `audio/aac`. Recommendation: keep the export, because one output format for all platforms is simpler for a player.
 3. **Which output does MP3 need?** The tested TV reports no support for MP3 in MP4. It reports support for `audio/mpeg`. A player on that TV can pass the frames of `createTsDemuxer` to an `audio/mpeg` buffer. The alternative is an output option of the transmuxer.
-4. **Does a production stream change a parameter set without a key frame?** Such a stream needs an initialization segment inside a group of pictures. The trial build must test the sample streams for this case.
+4. **Does each target read a changed parameter set from a sample of an `avc1` track?** hls.js and Shaka Player depend on that behaviour. The trial build must test a stream with such a change on each target. A second point is open. A caller that uses only `push` can get many results that do not start with a sync sample. The next `init` is then late.
 
 ## Future possibilities
 

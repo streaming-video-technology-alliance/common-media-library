@@ -185,7 +185,7 @@ The maintainer decided these points. The RFC has the reasons.
 | Thrown errors | A DTS that does not increase throws. A PTS before its DTS is a defect, and the `trun` box holds a negative offset. |
 | Codec configuration boxes | `@svta/cml-iso-bmff` gains exported readers and writers. |
 | Segment writers | `@svta/cml-iso-bmff` gains them. The new package has the demuxer, the codec parsers, and the two transmuxers. |
-| H.264 sample entry | `avc1`, with the parameter sets in `avcC` only |
+| H.264 sample entry | `avc1`. A parameter set equal to a set of the last `init` is in `avcC` only. A changed set stays in its sample (revised 2026-12-15). |
 | Call form | `flush(data?)` |
 | Reset form | `reset(expectedTime?)`, and one reset function |
 | Package name | `@svta/cml-transmux` |
