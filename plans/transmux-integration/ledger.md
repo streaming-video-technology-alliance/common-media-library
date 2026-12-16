@@ -90,7 +90,7 @@ Facts that the lead checked:
 - `hls-ts-h264/fileSequence0.ts` of Shaka Player has 282,376 bytes. The survey reports the same size for the first segment of the Apple example. That file has 180 `GA94` marks.
 - The TS and packed audio files of Shaka Player have 44 MB in total. Step B3 selects a small set.
 
-No source has these cases: a segment that does not start with a key frame, a changed SPS or PPS, an audio gap, and SAMPLE-AES in TS. The tests make these cases from `ffmpeg` files and byte edits.
+No source has four cases. The cases are a segment that does not start with a key frame, a changed SPS or PPS, an audio gap, and SAMPLE-AES in TS. The tests make the first three cases from `ffmpeg` files and byte edits. SAMPLE-AES is not part of the first release.
 
 Before a download, step B3 reports each file with its URL and its size.
 
