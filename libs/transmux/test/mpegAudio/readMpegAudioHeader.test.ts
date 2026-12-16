@@ -112,8 +112,14 @@ describe('readMpegAudioHeader', () => {
 		throws(code([0xff, 0xfb, 0xf0, 0x00]), isInvalid)
 	})
 
-	it('throws for the free format (bitrate index 0)', () => {
-		throws(code([0xff, 0xfb, 0x00, 0x00]), isInvalid)
+	it('throws UNSUPPORTED_AUDIO_FORMAT for the free format (bitrate index 0)', () => {
+		throws(
+			code([0xff, 0xfb, 0x00, 0x00]),
+			(error: unknown) =>
+				error instanceof TransmuxError &&
+				error.code === 'UNSUPPORTED_AUDIO_FORMAT' &&
+				/bitrate_index: expected 1 to 14, received 0/.test(error.message),
+		)
 	})
 
 	it('throws for sample rate index 3', () => {

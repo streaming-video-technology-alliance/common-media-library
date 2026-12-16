@@ -3,6 +3,7 @@ import { describe, it } from 'vite-plus/test'
 import { getAdtsAudioSpecificConfig } from '../../src/aac/getAdtsAudioSpecificConfig.ts'
 import { buildHeader } from './buildAdtsHeader.ts'
 import { readAdtsHeader } from '../../src/aac/readAdtsHeader.ts'
+import { TransmuxError } from '../../src/TransmuxError.ts'
 
 function codeOf(fn: () => unknown): unknown {
 	try {
@@ -11,6 +12,13 @@ function codeOf(fn: () => unknown): unknown {
 		return (error as { code?: unknown }).code
 	}
 	return undefined
+}
+
+function isUnsupported(message: RegExp): (error: unknown) => boolean {
+	return error =>
+		error instanceof TransmuxError &&
+		error.code === 'UNSUPPORTED_AUDIO_FORMAT' &&
+		message.test(error.message)
 }
 
 describe('readAdtsHeader', () => {
@@ -48,11 +56,18 @@ describe('readAdtsHeader', () => {
 		assert.strictEqual(header.headerLength, 9)
 	})
 
-	it('returns the raw data block count and channel configuration 0 without change', () => {
-		const header = readAdtsHeader(buildHeader({ blocks: 3, channels: 0 }), 0)
+	it('throws UNSUPPORTED_AUDIO_FORMAT for more than one raw data block', () => {
+		assert.throws(
+			() => readAdtsHeader(buildHeader({ blocks: 3 }), 0),
+			isUnsupported(/number_of_raw_data_blocks_in_frame: expected 0, received 3/),
+		)
+	})
 
-		assert.strictEqual(header.rawDataBlocks, 3)
-		assert.strictEqual(header.channelConfiguration, 0)
+	it('throws UNSUPPORTED_AUDIO_FORMAT for channel configuration 0', () => {
+		assert.throws(
+			() => readAdtsHeader(buildHeader({ channels: 0 }), 0),
+			isUnsupported(/channel_configuration: expected 1 to 7, received 0/),
+		)
 	})
 
 	it('reads channel configuration 7', () => {

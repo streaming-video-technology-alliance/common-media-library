@@ -1,5 +1,8 @@
 import { TransmuxError } from '../TransmuxError.ts'
-import { TRANSMUX_ERROR_CODE_INVALID_AUDIO_HEADER } from '../TransmuxErrorCode.ts'
+import {
+	TRANSMUX_ERROR_CODE_INVALID_AUDIO_HEADER,
+	TRANSMUX_ERROR_CODE_UNSUPPORTED_AUDIO_FORMAT,
+} from '../TransmuxErrorCode.ts'
 import type { MpegAudioHeader } from './MpegAudioHeader.ts'
 
 // Bitrate tables in kbit/s, indexed by the bitrate index (0 is the free format, 15 is bad).
@@ -19,13 +22,13 @@ const SAMPLE_RATES_V25 = [11025, 12000, 8000]
  *
  * The layout follows http://www.mp3-tech.org/programmer/frame_header.html and
  * https://www.datavoyage.com/mpgscript/mpeghdr.htm. ISO/IEC 11172-3 was not read.
- * The free format (bitrate index 0) throws, because the header does not hold the frame length.
+ * The free format (bitrate index 0) throws `UNSUPPORTED_AUDIO_FORMAT`, because the header does not hold the frame length.
  *
  * @param data - The bytes that hold the header.
  * @param offset - The offset of the first header byte.
  * @returns The parsed header.
- * @throws A `TransmuxError` with the code `INVALID_AUDIO_HEADER` for a field that is missing,
- * reserved, or not supported.
+ * @throws A `TransmuxError` with the code `INVALID_AUDIO_HEADER` for a field that is missing or reserved,
+ * and with the code `UNSUPPORTED_AUDIO_FORMAT` for the free format.
  *
  * @internal
  */
@@ -73,8 +76,8 @@ export function readMpegAudioHeader(data: Uint8Array, offset: number): MpegAudio
 	}
 	if (bitrateIndex === 0) {
 		throw new TransmuxError(
-			TRANSMUX_ERROR_CODE_INVALID_AUDIO_HEADER,
-			'MPEG audio bitrate_index: expected 1 to 14, received 0 (free format is not supported)',
+			TRANSMUX_ERROR_CODE_UNSUPPORTED_AUDIO_FORMAT,
+			'MPEG audio bitrate_index: expected 1 to 14, received 0 (the free format, with no frame length in the header)',
 		)
 	}
 

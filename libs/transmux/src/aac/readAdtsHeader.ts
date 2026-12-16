@@ -1,5 +1,8 @@
 import { TransmuxError } from '../TransmuxError.ts'
-import { TRANSMUX_ERROR_CODE_INVALID_AUDIO_HEADER } from '../TransmuxErrorCode.ts'
+import {
+	TRANSMUX_ERROR_CODE_INVALID_AUDIO_HEADER,
+	TRANSMUX_ERROR_CODE_UNSUPPORTED_AUDIO_FORMAT,
+} from '../TransmuxErrorCode.ts'
 import type { AdtsHeader } from './AdtsHeader.ts'
 
 // The sample rates of sampling_frequency_index 0 to 12. Source: https://wiki.multimedia.cx/index.php/MPEG-4_Audio
@@ -15,7 +18,8 @@ const SAMPLE_RATES = [
  * @returns The fields of the header.
  * @throws A `TransmuxError` with the code `INVALID_AUDIO_HEADER` if the header is short, has no syncword,
  * has a layer that is not 0, has a sampling_frequency_index above 12, or has an aac_frame_length
- * below the header length.
+ * below the header length. Throws a `TransmuxError` with the code `UNSUPPORTED_AUDIO_FORMAT` if the frame has
+ * more than one raw data block, or if the channel_configuration is 0, so the frame holds the channel layout.
  *
  * @internal
  */
@@ -69,15 +73,31 @@ export function readAdtsHeader(data: Uint8Array, offset: number): AdtsHeader {
 		)
 	}
 
+	const rawDataBlocks = b6 & 3
+	if (rawDataBlocks > 0) {
+		throw new TransmuxError(
+			TRANSMUX_ERROR_CODE_UNSUPPORTED_AUDIO_FORMAT,
+			`ADTS number_of_raw_data_blocks_in_frame: expected 0, received ${rawDataBlocks}`,
+		)
+	}
+
+	const channelConfiguration = ((b2 & 1) << 2) | (b3 >> 6)
+	if (channelConfiguration === 0) {
+		throw new TransmuxError(
+			TRANSMUX_ERROR_CODE_UNSUPPORTED_AUDIO_FORMAT,
+			'ADTS channel_configuration: expected 1 to 7, received 0',
+		)
+	}
+
 	return {
 		id: (b1 >> 3) & 1,
 		protectionAbsent,
 		profile: b2 >> 6,
 		samplingFrequencyIndex,
 		sampleRate: SAMPLE_RATES[samplingFrequencyIndex],
-		channelConfiguration: ((b2 & 1) << 2) | (b3 >> 6),
+		channelConfiguration,
 		frameLength,
 		headerLength,
-		rawDataBlocks: b6 & 3,
+		rawDataBlocks,
 	}
 }
