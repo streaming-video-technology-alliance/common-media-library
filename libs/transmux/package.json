@@ -53,6 +53,7 @@
 		}
 	},
 	"peerDependencies": {
-		"@svta/cml-iso-bmff": "*"
+		"@svta/cml-iso-bmff": "*",
+		"@svta/cml-utils": "*"
 	}
 }
