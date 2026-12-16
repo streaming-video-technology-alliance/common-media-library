@@ -8,7 +8,7 @@ import type { ValueOf } from '@svta/cml-utils'
 export const STREAM_DEFECT_CODE_UNSUPPORTED_STREAM = 'UNSUPPORTED_STREAM' as const
 
 /**
- * Stream defect `CONTINUITY_ERROR`: A continuity counter that is not the expected value. The output is unchanged.
+ * Stream defect `CONTINUITY_ERROR`: A continuity counter that is not the expected counter, on a packet that is not a duplicate packet. The output is unchanged.
  *
  * @public
  */
@@ -72,6 +72,27 @@ export const STREAM_DEFECT_CODE_PES_WITHOUT_PTS = 'PES_WITHOUT_PTS' as const
 export const STREAM_DEFECT_CODE_PTS_BEFORE_DTS = 'PTS_BEFORE_DTS' as const
 
 /**
+ * Stream defect `INVALID_ADAPTATION_FIELD`: The adaptation field of a packet is longer than the packet. The packet is absent.
+ *
+ * @public
+ */
+export const STREAM_DEFECT_CODE_INVALID_ADAPTATION_FIELD = 'INVALID_ADAPTATION_FIELD' as const
+
+/**
+ * Stream defect `INVALID_PES_PACKET`: A PES packet does not start with the start code prefix. The PES packet is absent.
+ *
+ * @public
+ */
+export const STREAM_DEFECT_CODE_INVALID_PES_PACKET = 'INVALID_PES_PACKET' as const
+
+/**
+ * Stream defect `PARTIAL_PES_PACKET`: A PES packet has no start in the input since the last `reset`, or is not complete at `flush`. The bytes of the PES packet are absent.
+ *
+ * @public
+ */
+export const STREAM_DEFECT_CODE_PARTIAL_PES_PACKET = 'PARTIAL_PES_PACKET' as const
+
+/**
  * The codes of a stream defect. The package writes the defined output of the defect and reports the defect.
  *
  * @enum
@@ -86,7 +107,7 @@ export const StreamDefectCode = {
 		STREAM_DEFECT_CODE_UNSUPPORTED_STREAM as typeof STREAM_DEFECT_CODE_UNSUPPORTED_STREAM,
 
 	/**
-	 * A continuity counter that is not the expected value. The output is unchanged.
+	 * A continuity counter that is not the expected counter, on a packet that is not a duplicate packet. The output is unchanged.
 	 */
 	CONTINUITY_ERROR:
 		STREAM_DEFECT_CODE_CONTINUITY_ERROR as typeof STREAM_DEFECT_CODE_CONTINUITY_ERROR,
@@ -134,6 +155,24 @@ export const StreamDefectCode = {
 	 * A PTS is less than its DTS. The output is unchanged. The offset in the `trun` box is negative.
 	 */
 	PTS_BEFORE_DTS: STREAM_DEFECT_CODE_PTS_BEFORE_DTS as typeof STREAM_DEFECT_CODE_PTS_BEFORE_DTS,
+
+	/**
+	 * The adaptation field of a packet is longer than the packet. The packet is absent.
+	 */
+	INVALID_ADAPTATION_FIELD:
+		STREAM_DEFECT_CODE_INVALID_ADAPTATION_FIELD as typeof STREAM_DEFECT_CODE_INVALID_ADAPTATION_FIELD,
+
+	/**
+	 * A PES packet does not start with the start code prefix. The PES packet is absent.
+	 */
+	INVALID_PES_PACKET:
+		STREAM_DEFECT_CODE_INVALID_PES_PACKET as typeof STREAM_DEFECT_CODE_INVALID_PES_PACKET,
+
+	/**
+	 * A PES packet has no start in the input since the last `reset`, or is not complete at `flush`. The bytes of the PES packet are absent.
+	 */
+	PARTIAL_PES_PACKET:
+		STREAM_DEFECT_CODE_PARTIAL_PES_PACKET as typeof STREAM_DEFECT_CODE_PARTIAL_PES_PACKET,
 } as const
 
 /**

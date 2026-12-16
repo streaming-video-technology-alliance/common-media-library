@@ -29,6 +29,13 @@ export const TRANSMUX_ERROR_CODE_NO_SUPPORTED_STREAM = 'NO_SUPPORTED_STREAM' as 
 export const TRANSMUX_ERROR_CODE_INVALID_AUDIO_HEADER = 'INVALID_AUDIO_HEADER' as const
 
 /**
+ * Transmux error `UNSUPPORTED_AUDIO_FORMAT`: An audio frame is valid, and the package cannot convert it.
+ *
+ * @public
+ */
+export const TRANSMUX_ERROR_CODE_UNSUPPORTED_AUDIO_FORMAT = 'UNSUPPORTED_AUDIO_FORMAT' as const
+
+/**
  * Transmux error `DTS_NOT_INCREASING`: A video DTS is not greater than the previous DTS of the stream.
  *
  * @public
@@ -73,6 +80,12 @@ export const TransmuxErrorCode = {
 	 */
 	INVALID_AUDIO_HEADER:
 		TRANSMUX_ERROR_CODE_INVALID_AUDIO_HEADER as typeof TRANSMUX_ERROR_CODE_INVALID_AUDIO_HEADER,
+
+	/**
+	 * An audio frame is valid, and the package cannot convert it.
+	 */
+	UNSUPPORTED_AUDIO_FORMAT:
+		TRANSMUX_ERROR_CODE_UNSUPPORTED_AUDIO_FORMAT as typeof TRANSMUX_ERROR_CODE_UNSUPPORTED_AUDIO_FORMAT,
 
 	/**
 	 * A video DTS is not greater than the previous DTS of the stream.
