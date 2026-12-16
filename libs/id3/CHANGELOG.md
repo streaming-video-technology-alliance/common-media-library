@@ -18,6 +18,10 @@ and this project adheres to
 
 - The published package includes `NOTICE.md`.
 
+### Security
+
+- `getId3Frames` and `getId3Timestamp` stop at the end of the data when the size in the tag header is larger than the data ([GHSA-f2r7-rp6p-m9jw](https://github.com/streaming-video-technology-alliance/common-media-library/security/advisories/GHSA-f2r7-rp6p-m9jw)).
+
 ## [1.0.10] - 2026-10-18
 
 ### Changed
