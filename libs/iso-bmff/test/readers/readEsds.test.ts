@@ -223,8 +223,33 @@ describe('readEsds', function () {
 		})
 	}
 
-	it('should throw a RangeError for a box that ends inside the ES_Descriptor fields', function () {
+	it('rule 10: should throw a RangeError for a box that ends inside the ES_Descriptor fields', function () {
 		assert.throws(() => readIsoBoxes(esdsBox(3, 1, 0), READERS), RangeError)
+	})
+
+	it('rule 10: should throw a RangeError for a box that ends inside the DecoderConfigDescriptor fields', function () {
+		assert.throws(() => readIsoBoxes(esdsBox(3, 7, 0, 1, 0, 4, 2, 0x40, 0x15), READERS), RangeError)
+	})
+
+	it('rule 10: should return a raw box with every byte for a box that ends right after the flags', function () {
+		const bytes = esdsBox()
+		const cursor = createIsoBoxReadCursor(bytes)
+
+		cursor.pos = 8
+
+		assert.strictEqual(bytes.length, 12)
+		assert.strictEqual(readEsds(cursor), undefined)
+		assertRaw(bytes)
+	})
+
+	it('rule 10: should return a raw box with every byte for an ES_Descriptor length that passes the end of the box', function () {
+		const bytes = esdsBox(3, 0x7f, 0, 1, 0)
+		const cursor = createIsoBoxReadCursor(bytes)
+
+		cursor.pos = 8
+
+		assert.strictEqual(readEsds(cursor), undefined)
+		assertRaw(bytes)
 	})
 
 	it('rule 3: should read a box with each of the four descriptors', function () {

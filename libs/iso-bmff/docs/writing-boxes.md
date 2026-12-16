@@ -206,6 +206,8 @@ Neither writer reads the content of a parameter set or of `decoderSpecificInfo`.
 
 `writeAvcC` writes `chromaFormat`, the two bit depth fields, and `sequenceParameterSetExts` only if `chromaFormat` is not `undefined`. The two bit depth fields are then required. For the profiles 100, 110, 122, and 144, `writeAvcC` throws a `RangeError` if `chromaFormat` is `undefined`. hls.js and Shaka Player write a box of these profiles with no such fields. To copy such a box from a file, keep it as a raw box.
 
+`writeAvcC` writes 1 in each reserved bit. `readAvcC` accepts a reserved bit of 0 or 1. A read and then a write can therefore change the reserved bits of a box, and no other byte changes.
+
 `writeEsds` writes one ES_Descriptor with a DecoderConfigDescriptor and an SLConfigDescriptor with the value 2. The writer writes a DecoderSpecificInfo only if `decoderSpecificInfo` is not `undefined`:
 
 ```typescript

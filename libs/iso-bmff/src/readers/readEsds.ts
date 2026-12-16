@@ -47,6 +47,9 @@ function readDescriptor(cursor: IsoBoxReadCursor<IsoInt64>, tag: number, end: nu
  * - A descriptor other than the ES_Descriptor, the DecoderConfigDescriptor, the DecoderSpecificInfo, and the SLConfigDescriptor
  * - An SLConfigDescriptor that is missing or has a value other than 2
  * - A box in which the descriptors have another order, or a length that does not match their content
+ * - A box with bytes after the last descriptor
+ * - A box with no ES_Descriptor, such as a box that ends right after `flags`
+ * - A box with an ES_Descriptor length that passes the end of the box
  *
  * `createDefaultReaderConfig` has no reader for `esds`. Add `readEsds` to the `readers` map.
  *
@@ -54,7 +57,7 @@ function readDescriptor(cursor: IsoBoxReadCursor<IsoInt64>, tag: number, end: nu
  *
  * @returns A parsed `EsdBox`, or `undefined` for a version other than 0 and for a box that `EsdBox` cannot hold
  *
- * @throws RangeError if a field passes the end of the box.
+ * @throws RangeError if a fixed field of a descriptor passes the end of the box.
  *
  * @example
  * {@includeCode ../../test/readers/readEsds.test.ts#example}

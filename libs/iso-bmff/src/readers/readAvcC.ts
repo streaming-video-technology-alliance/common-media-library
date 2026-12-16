@@ -24,11 +24,14 @@ function readNalUnits(cursor: IsoBoxReadCursor<IsoInt64>, count: number): Uint8A
  * bytes after the picture parameter sets. The rule applies to every profile. Each parameter set is a view of the input.
  * The reader does not read the content of a parameter set.
  *
+ * The reader accepts both values of each reserved bit. `writeAvcC` writes 1 in each reserved bit.
+ *
  * `createDefaultReaderConfig` has no reader for `avcC`. Add `readAvcC` to the `readers` map.
  *
  * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `AvcConfigurationBox`, or `undefined` if `configurationVersion` is not 1
+ * @returns A parsed `AvcConfigurationBox`, or `undefined` if `configurationVersion` is not 1 or the box has bytes after
+ * `sequenceParameterSetExts`
  *
  * @throws RangeError if a field passes the end of the box.
  *
@@ -70,6 +73,10 @@ export function readAvcC(cursor: IsoBoxReadCursor<IsoInt64>): AvcConfigurationBo
 		box.bitDepthLumaMinus8 = readUint8(cursor) & 7
 		box.bitDepthChromaMinus8 = readUint8(cursor) & 7
 		box.sequenceParameterSetExts = readNalUnits(cursor, readUint8(cursor))
+
+		if (cursor.pos < cursor.end) {
+			return
+		}
 	}
 
 	return box
