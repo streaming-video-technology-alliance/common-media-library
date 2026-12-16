@@ -1,5 +1,8 @@
 import {
 	STREAM_DEFECT_CODE_AUDIO_GAP,
+	STREAM_DEFECT_CODE_INVALID_ADAPTATION_FIELD,
+	STREAM_DEFECT_CODE_INVALID_PES_PACKET,
+	STREAM_DEFECT_CODE_PARTIAL_PES_PACKET,
 	StreamDefectCode,
 	type StreamDefect,
 } from '@svta/cml-transmux'
@@ -18,6 +21,9 @@ const RFC_CODES = [
 	'PARTIAL_FRAME_DROPPED',
 	'PES_WITHOUT_PTS',
 	'PTS_BEFORE_DTS',
+	'INVALID_ADAPTATION_FIELD',
+	'INVALID_PES_PACKET',
+	'PARTIAL_PES_PACKET',
 ]
 
 // #region example
@@ -28,6 +34,7 @@ function isAudioGap(defect: StreamDefect): boolean {
 
 describe('StreamDefectCode', () => {
 	it('has every code of the RFC table, with the code as the key', () => {
+		equal(RFC_CODES.length, 13)
 		deepEqual(Object.keys(StreamDefectCode), RFC_CODES)
 		deepEqual(Object.values(StreamDefectCode), RFC_CODES)
 	})
@@ -35,11 +42,15 @@ describe('StreamDefectCode', () => {
 	it('has a constant for each code', () => {
 		equal(STREAM_DEFECT_CODE_AUDIO_GAP, 'AUDIO_GAP')
 		equal(StreamDefectCode.AUDIO_GAP, STREAM_DEFECT_CODE_AUDIO_GAP)
+		equal(STREAM_DEFECT_CODE_INVALID_ADAPTATION_FIELD, 'INVALID_ADAPTATION_FIELD')
+		equal(STREAM_DEFECT_CODE_INVALID_PES_PACKET, 'INVALID_PES_PACKET')
+		equal(STREAM_DEFECT_CODE_PARTIAL_PES_PACKET, 'PARTIAL_PES_PACKET')
 	})
 
 	it('accepts a string literal as the type', () => {
 		const code: StreamDefectCode = 'AUDIO_GAP'
 		equal(isAudioGap({ code }), true)
 		equal(isAudioGap({ code: 'AUDIO_OVERLAP' }), false)
+		equal(isAudioGap({ code: 'PARTIAL_PES_PACKET' }), false)
 	})
 })
