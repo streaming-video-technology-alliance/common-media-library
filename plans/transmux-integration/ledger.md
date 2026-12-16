@@ -19,13 +19,13 @@ States: `todo`, `in progress`, `in review`, `merged`, `done`, `blocked`. A step 
 | Step | State | Branch | Pull request | Merge commit | Note |
 |---|---|---|---|---|---|
 | R1 | done | `feat/transmux` | 826, 827 | | The branch is pushed. Both RFC pull requests have the new base (2026-12-16). |
-| R2 | done | Both RFC branches | 826, 827 | | Rulings 1 to 3 and 13 to 14 are in RFC 826 at 084fd5ba4. Rulings 9 to 12 are in RFC 827 at c07c92d1f. |
+| R2 | done | Both RFC branches | 826, 827 | | Rulings 1 to 3 and 13 to 14 are in RFC 826 at 084fd5ba4. Rulings 9 to 12 are in RFC 827 at c07c92d1f. Rulings 15 to 20 are in the local commit 96c870e6e of RFC 826, which is not pushed. |
 | F1 | done | | | | The survey is in "Fixture sources". Ruling 8 has the decision. |
-| A1 | in progress | `worktree/iso-bmff-codec-config-boxes-d4b75b` | | | Head fdfa65b1a. The session adds the changes of rulings 9 to 12, then starts A2. |
-| A2 | todo | | | | The contract is RFC 827 at 919ca034a, with the `pssh` input of `writeInitSegment`. |
-| B1 | in progress | `worktree/transmux-package-types-526fdb` | | | Head d76af7781. The session adds the constants of ruling 13 after B2. |
-| B2 | in review | `worktree/transmux-internal-readers` | | | Head 27a607c37, pushed 2026-12-16. No pull request yet. The session merges the constants of ruling 13 into this branch. Nine points for step B3 are open. |
-| B3 | todo | | | | Needs A1 and B2 |
+| A1 | in progress | `worktree/iso-bmff-codec-config-boxes-d4b75b` | | | Head ec94456e5, pushed. The commit has the changes of rulings 9 to 12. The lead did not review that commit yet. No pull request yet. |
+| A2 | in progress | `worktree/iso-bmff-segment-writers` | | | The contract is RFC 827 at 919ca034a, with the `pssh` input of `writeInitSegment`. |
+| B1 | in review | `worktree/transmux-package-types-526fdb` | | | Head 1011770dd, pushed. The commit has the constants of ruling 13. No pull request yet. |
+| B2 | in review | `worktree/transmux-internal-readers` | | | Head 394a1a0be, pushed. The branch has a merge of step B1. No pull request yet. |
+| B3 | todo | | | | Needs A1 and B2. Rulings 15 to 20 and the table in "Points of step B2" apply. |
 | B4 | todo | | | | Needs A2 |
 | B5 | todo | | | | |
 | B6 | todo | | | | |
@@ -63,6 +63,12 @@ The maintainer ruled on each row. The words in quotation marks are the selected 
 | 12 | 2026-12-16 | `writeAvcC` writes 1 in each reserved bit, and `readAvcC` accepts both values. | "Accept both, write 1" | RFC 827, A1 |
 | 13 | 2026-12-16 | Each code has a constant. An object collects the constants, and the type is the type of its values. | "Full repo pattern" | RFC 826, B1 |
 | 14 | 2026-12-16 | A video sample starts at each access unit delimiter. If the demuxer found no access unit delimiter since the last reset, a sample starts at each PES packet. The sample has the PTS and the DTS of that PES packet. | "AUD, else PES packet" | RFC 826, B3 |
+| 15 | 2026-12-16 | The caller must not change a buffer of `push` before the next `flush` or `reset` returns. The code does not change. | "Caller must not change it" | RFC 826, B3 |
+| 16 | 2026-12-16 | An invalid adaptation field gives the defect `INVALID_ADAPTATION_FIELD`, and the packet is absent. A PES packet with no start code prefix gives the defect `INVALID_PES_PACKET`, and the PES packet is absent. | "Defect, data absent" | RFC 826, B1, B3 |
+| 17 | 2026-12-16 | A PES packet with no start in the input, or one that is not complete at `flush`, gives the defect `PARTIAL_PES_PACKET`. The bytes are absent. | "Defect, data absent" | RFC 826, B1, B3 |
+| 18 | 2026-12-16 | The expected continuity counter is the rule of hls.js. The demuxer removes one duplicate packet after each original packet, with no report. Every other difference is a `CONTINUITY_ERROR`. | "Drop one duplicate" | RFC 826, B3 |
+| 19 | 2026-12-16 | Valid audio that the package cannot convert throws the new error code `UNSUPPORTED_AUDIO_FORMAT`. The cases are the free format of MP3, an ADTS frame with more than one raw data block, and a `channel_configuration` of 0. | "Throw a new code" | RFC 826, B1, B3 |
+| 20 | 2026-12-16 | The demuxer reads the pixel aspect ratio of the SPS. The transmuxer writes a `pasp` box if the ratio is present and is not 1:1. | "Read it, write pasp" | RFC 826, B3 |
 
 Additions of the lead that have no ruling:
 
@@ -71,6 +77,12 @@ Additions of the lead that have no ruling:
 - Ruling 6: step F1 lists the licence statement of each source, and the maintainer decides for each source.
 - Ruling 13: the names of the constants are `STREAM_DEFECT_CODE_` and `TRANSMUX_ERROR_CODE_` plus the code, after the pattern of `libs/error-codes`.
 - The largest `decoderSpecificInfo` of `writeEsds` has 2^28 - 30 bytes. That number follows from rules 4 and 7 of the `esds` box, so it had no question.
+- Ruling 18: the condition was a read of the clause. The lead found the sentences only in patent texts that quote ISO/IEC 13818-1. Those sentences agree with the ruling. Nobody read the standard itself.
+- Ruling 20: `DemuxedTrack` gets the fields `hSpacing` and `vSpacing`, after the field names of the `pasp` box. The trial build table gets a row for an anamorphic stream.
+- Contract rule 26: the demuxer does not check the `CRC_32` field of a PAT or a PMT.
+- An SPS that the demuxer cannot read counts as no SPS for `SAMPLE_WITHOUT_PARAMETER_SET`.
+- A width or a height above 16 bits is a fourth case of `VALUE_OUT_OF_RANGE`.
+- Contract rule 7 now says "more than 2^32". A difference of exactly 2^32 changes no timestamp.
 
 ## Evidence for ruling 2
 
@@ -130,21 +142,28 @@ No file has MPEG audio layer 1. The B2 session wrote the TS and PES readers from
 
 One point of the A1 review has no ruling: the error message of `avcC` rule 5 names `chromaFormat` and does not name the profile.
 
-Step B2 reported these points for step B3. The RFC text states none of them.
+Two points of rule 23 of RFC 826 have no ruling:
 
-| Number | Point | Behaviour of the readers today |
-|---|---|---|
-| 1 | The readers keep views of the input between calls. The RFC does not say that the caller must not change a buffer after `push`. | Views of a partial packet and of a partial PES payload |
-| 2 | Invalid input with no code: an invalid adaptation field, a PES packet that the input cuts short, a PES packet with no start code prefix, an invalid SPS | A flag or `undefined`. No defect and no error. |
-| 3 | A repeated continuity counter on a packet with a payload | An error value for `CONTINUITY_ERROR`, as in hls.js |
-| 4 | The PSI reader does not check the CRC_32 and reads one section for each packet | No report |
-| 5 | A payload before the first PES packet start, such as a segment that starts inside a PES packet | Skipped with no report |
-| 6 | Audio: a free format MP3 frame, lost sync, an ADTS frame with more than one raw data block, `channel_configuration` 0, an ID3 tag between frames | The first two and the last throw `INVALID_AUDIO_HEADER`. The others give one frame. |
-| 7 | H.264: no pixel aspect ratio, no range check of the width and the height, profiles 134, 135, and 139 not in the list for the chroma format | Not read |
-| 8 | Contract rule 3: where the demuxer keeps the packets before the PMT | Not written. A choice of step B3. |
-| 9 | Contract rule 7 for a difference of exactly 2^32 | No change of the timestamp |
+- `MediaSample.units` and `TimedMetadataSample.data` are views over "the PES buffer". The RFC does not say if that buffer can be an input buffer. If it can, the caller must also not change the buffer while it reads a result of the demuxer.
+- Rule 6 keeps a partial audio frame after `flush`. Step B3 must copy that frame, or rule 23 needs another end.
 
 The questions of both RFCs are part of step R3.
+
+## Points of step B2
+
+Step B2 reported nine points for step B3. Each point now has a result.
+
+| Number | Point | Result |
+|---|---|---|
+| 1 | The readers keep views of the input between calls | Ruling 15 |
+| 2 | Invalid input with no code | Rulings 16 and 17. An SPS that the demuxer cannot read counts as no SPS. |
+| 3 | A repeated continuity counter on a packet with a payload | Ruling 18 |
+| 4 | The PSI reader does not check the CRC_32 and reads one section for each packet | No check, by contract rule 26. One section for each packet stays. |
+| 5 | A payload before the first PES packet start | Ruling 17 |
+| 6 | Audio that is valid and not supported | Ruling 19. Lost sync throws `INVALID_AUDIO_HEADER`. An ID3 tag between frames belongs to step B5. |
+| 7 | H.264: pixel aspect ratio, range of the width and the height, profile list for the chroma format | Ruling 20. `VALUE_OUT_OF_RANGE` for the width and the height. Step B3 checks the profile list against hls.js and FFmpeg. |
+| 8 | Contract rule 3: where the demuxer keeps the packets before the PMT | A design choice of step B3 |
+| 9 | Contract rule 7 for a difference of exactly 2^32 | The rule now says "more than 2^32" |
 
 ## Changes of a recorded RFC commit
 
