@@ -170,6 +170,17 @@ The session kept the `writeMediaSegment` variant that writes the fields at the w
 
 The times are from Node only. No run on Chrome 53 or a TV exists.
 
+A `code-reviewer` subagent reviewed commit 1330f71db. It found no wrong byte in the output. The lead checked each finding of this table against the code. No fix is sent yet.
+
+| Number | Finding | State |
+|---|---|---|
+| 1 | `nalUnitLengthSize: 0` at run time gives no error and no length field. The type excludes 0. | Confirmed. A fix is one condition. |
+| 2 | `writeMediaSegment` checks `sequenceNumber`, `trackId`, and the sample fields after it allocates the buffer. | Confirmed. The RFC does not state the order. The cost is one allocation before an error. |
+| 3 | An empty `compatibleBrands` list gives an `ftyp` box with no compatible brand. | Confirmed. Clause 4.3 of ISO/IEC 14496-12:2026 says "should be repeated", so the output breaks no "shall". The reviewer reported a "shall". |
+| 4 | Seven of the nine layout tests of media rule 7 do not check `data_offset`. | Confirmed. Two other tests check it. |
+| 5 | `data` accepts any typed array at run time. The type excludes it. | Not checked by the lead |
+| 6 | The brand check allocates one array for each call. `sizes` grows with `push`. | Read, not measured |
+
 ## Points of step B2
 
 Step B2 reported nine points for step B3. Each point now has a result.
