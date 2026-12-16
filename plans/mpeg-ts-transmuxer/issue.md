@@ -20,7 +20,7 @@ Add a package, `@svta/cml-transmux`, with these properties:
 - TS segments and packed audio segments as input, in whole segments or in chunks.
 - No player type in the API. The functions run on the main thread, in a Worker, and in Node.
 - No API newer than Chrome 53, for smart TVs.
-- No change to a timestamp by default. The result reports each defect of the stream.
+- No repair by default. The result reports each defect of the stream.
 - `@svta/cml-iso-bmff` writes the boxes and the segments. That package needs new exports, which a separate RFC proposes. `@svta/cml-id3` and `@svta/cml-608` decode metadata and captions.
 
 ## Not in scope for the first release

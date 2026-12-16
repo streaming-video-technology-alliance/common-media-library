@@ -69,8 +69,8 @@ The first release needs the codec interface that C5 to C7 use. The second releas
 | O3 | Return one initialization segment for each track. Return it again only when the codec configuration changes. |
 | O4 | Return the tracks as separate byte arrays, for one `SourceBuffer` each. |
 | O5 | Return the timed metadata samples (ID3) with their timestamps. `@svta/cml-id3` decodes them. |
-| O6 | Keep the SEI NAL units in the video samples. `extractCta608DataFromSample` of `@svta/cml-608` then reads the captions from the output. The package contains no caption code. |
-| O7 | Return the first and last timestamps of each track. The caller uses them for `timestampOffset`. |
+| O6 | Keep the SEI NAL units in the video samples. `extractCta608DataFromSample` of `@svta/cml-608` then reads the caption bytes of each sample of the output. The caller finds each sample with the `tfhd` and `trun` boxes, and sorts the caption bytes by PTS. The package contains no caption code. |
+| O7 | Return the start times and the end times of each track. An end time includes the duration of a sample. The caller uses them for `timestampOffset`. |
 | O8 | Write boxes with the writers of `@svta/cml-iso-bmff`. The package contains no second box writer. |
 
 ### Timestamps
@@ -95,11 +95,11 @@ The first release needs the codec interface that C5 to C7 use. The second releas
 
 | ID | Requirement |
 |---|---|
-| D1 | The default does no repair. The output shows the timestamps of the input. |
+| D1 | The default does no repair. The result reports each defect of the stream. |
 | D2 | Report each defect in the result, with a code and a position. Defects include an audio gap, an audio overlap, a continuity counter error, and a segment that does not start with a key frame. |
 | D3 | Each repair is a separate export that the adopter enables. No repair runs from a user agent check. |
 | D4 | Expose the samples between the read step and the write step. An adopter can then apply its own repair. |
-| D5 | Throw an error with a code when the specification defines no output. Examples are a lost sync byte, a missing PAT or PMT, an invalid ADTS header, and a DTS that goes backward. |
+| D5 | Throw an error with a code when the specification defines no output. Examples are a lost sync byte, a missing PAT or PMT, and an invalid ADTS header. A DTS that does not increase is another example. |
 
 ### Not in scope
 
@@ -164,6 +164,24 @@ Effects on the design:
 
 - The stream needs two transmuxers: one for the TS video and one for the packed audio. Both must put their timestamps on one timeline. T6 exists for this case.
 - The stream does not use O2 (audio and video in one TS segment). The tests need another stream for O2.
+
+### Second production sample
+
+The playlists and three segments of a second production live stream were read on 2026-12-15. The segments are not encrypted.
+
+| Property | Value | Requirement |
+|---|---|---|
+| Playlist | HLS version 5, live, segments of 4.004 s, `EXT-X-INDEPENDENT-SEGMENTS`, no `EXT-X-MAP` | O3 |
+| Container | One TS segment with H.264, ADTS AAC, and ID3. Each segment has a PAT and a PMT. | O2, O5 |
+| First video sample | AUD, SPS, PPS, SEI, and IDR NAL units | C1 |
+| Captions | `CLOSED-CAPTIONS` with `INSTREAM-ID="CC1"`. Each of the 120 video frames of a segment has a SEI message with CEA-608 bytes. | O6 |
+| Frame order | 116 of 120 PES packets have a DTS. The caption bytes are in decode order. | O6 |
+
+Effects on the design:
+
+- The stream is a sample for O2 and for O6.
+- The text of field 1 is correct only after a sort of the caption bytes by PTS.
+- Field 2 and the CEA-708 bytes are present. Nobody decoded them.
 - The first release (C1 to C4, E1) covers this stream.
 
 ## Work in other packages
@@ -189,6 +207,22 @@ The maintainer decided these points. The RFC has the reasons.
 | Call form | `flush(data?)` |
 | Reset form | `reset(expectedTime?)`, and one reset function |
 | Package name | `@svta/cml-transmux` |
+
+## Decisions of 2026-12-15
+
+The maintainer decided these points after a review of the RFC. The RFC has the reasons.
+
+| Point | Decision |
+|---|---|
+| Audio sample time | Each audio sample has the frame size as its duration. A gap or an overlap of one frame or more is a defect. |
+| Video sample before its parameter sets | The sample is absent, with a defect. No error. |
+| Unit of time | Every PTS and DTS of the API is in 90 kHz units. |
+| Captions | The package has no caption code. The RFC has an example that reads the caption bytes from the output. |
+| Demuxer result | `config` is an `IsoRawBox`. The RFC has an example that passes the result to the segment writers. |
+| Range of a track | `startPts` is the lowest PTS. An end time includes the duration of a sample. |
+| Packed audio codec | The codec type has a media type. A video codec is a compile error. |
+| Equal video DTS | An error, by clause 8.6.1.1 of ISO/IEC 14496-12:2026. |
+| Value outside the range of a field | A `TransmuxError` with the code `VALUE_OUT_OF_RANGE`. No error of `@svta/cml-iso-bmff` reaches the caller. |
 
 The LG TV with webOS 22 does not accept `video/mp2t` in MSE. See `research.md`.
 

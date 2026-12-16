@@ -39,7 +39,7 @@ The package differs from the existing transmuxers in four ways.
 
 - Each codec is one import. A bundle for H.264 and AAC contains no HEVC code.
 - The signatures contain no player type.
-- The default changes no timestamp. The result reports each defect of the stream.
+- The default repairs nothing. The result reports each defect of the stream.
 - `@svta/cml-iso-bmff` writes the boxes. `@svta/cml-id3` and `@svta/cml-608` decode metadata and captions.
 
 ## Motivation
@@ -103,13 +103,13 @@ export async function transmuxStream(
 
 ### Set the timestamp offset
 
-The `tfdt` box of the output holds the time of the stream. The package does not move the timeline to zero. Each track reports its first timestamps in the units of its timescale.
+The `tfdt` box of the output holds the time of the stream. The package does not move the timeline to zero. Each track reports its start times and its end times in 90 kHz units. Every PTS and DTS of the API has that unit.
 
 ```ts
 import type { TransmuxedTrack } from '@svta/cml-transmux'
 
 export function getTimestampOffset(track: TransmuxedTrack, segmentStart: number): number {
-	return segmentStart - track.startPts / track.timescale
+	return segmentStart - track.startPts / 90000
 }
 ```
 
@@ -117,7 +117,7 @@ export function getTimestampOffset(track: TransmuxedTrack, segmentStart: number)
 
 Call `reset()` before a segment that does not follow the previous segment. Examples are a seek, an `EXT-X-DISCONTINUITY` tag, and the first segment after a gap. `reset()` removes the partial data, the parameter sets, and the reference time for the rollover. The next result has `init` again.
 
-A stream with a separate audio rendition needs two transmuxers. Both must extend their timestamps to one timeline. Pass the time of one track to the other transmuxer: `audio.reset(videoTrack.startPts)`. The value is in 90 kHz units. The same call corrects a seek that passes a rollover.
+A stream with a separate audio rendition needs two transmuxers. Both must extend their timestamps to one timeline. Pass the time of one track to the other transmuxer: `audio.reset(videoTrack.startPts)`. The call in the other direction, `video.reset(audioTrack.startPts)`, is also correct. The same call corrects a seek that passes a rollover.
 
 A change of rendition at the next segment needs no `reset()`.
 
@@ -133,13 +133,81 @@ export function hasAudioGap(result: TransmuxResult): boolean {
 }
 ```
 
-An adopter that needs a repair uses the two steps of the transmuxer separately. `createTsDemuxer` returns the samples. The adopter changes the samples and then calls the segment writers of `@svta/cml-iso-bmff`.
+An adopter that needs a repair uses the two steps of the transmuxer separately. `createTsDemuxer` returns the samples. The adopter changes the samples and then calls the segment writers of `@svta/cml-iso-bmff`. See [The demuxer](#the-demuxer) for an example.
 
 ### Read metadata and captions
 
 `result.metadata` has one entry for each ID3 PES packet, with its PTS. `getId3Frames` of `@svta/cml-id3` decodes the bytes.
 
-The video samples keep their SEI NAL units. `extractCta608DataFromSample` of `@svta/cml-608` reads the captions from the `mdat` box of the output.
+The video samples keep their SEI NAL units, and the package has no caption code. `extractCta608DataFromSample` of `@svta/cml-608` reads the caption bytes of one sample. The function needs the position and the size of that sample. The `tfdt`, `tfhd`, and `trun` boxes of the output give those values and the PTS.
+
+The `data` of a track starts with its `moof` box. So `dataOffset` of the `trun` box is the position of the first sample in `data`.
+
+```ts
+import { Cta608Parser, extractCta608DataFromSample, type CaptionScreen } from '@svta/cml-608'
+import {
+	findIsoBox,
+	isIsoBoxType,
+	readIsoBoxes,
+	readTfdt,
+	readTfhd,
+	readTrun,
+	resolveTrunSamples,
+} from '@svta/cml-iso-bmff'
+import type { TransmuxedTrack } from '@svta/cml-transmux'
+
+const readers = { tfdt: readTfdt, tfhd: readTfhd, trun: readTrun }
+
+const parser = new Cta608Parser(
+	1,
+	{
+		newCue(startTime: number, endTime: number, screen: CaptionScreen) {
+			console.log(startTime, endTime, screen.getDisplayText())
+		},
+	},
+	null,
+)
+
+export function readCaptions(track: TransmuxedTrack): void {
+	const { data } = track
+	const boxes = readIsoBoxes(data, { readers })
+	const tfdt = findIsoBox(boxes, box => isIsoBoxType('tfdt', box))
+	const tfhd = findIsoBox(boxes, box => isIsoBoxType('tfhd', box))
+	const trun = findIsoBox(boxes, box => isIsoBoxType('trun', box))
+
+	if (!tfdt || !trun) {
+		return
+	}
+
+	const view = new DataView(data.buffer, data.byteOffset, data.byteLength)
+	const captions: { time: number; field1: number[] }[] = []
+	let position = trun.dataOffset ?? 0
+	let dts = tfdt.baseMediaDecodeTime
+
+	for (const sample of resolveTrunSamples(trun, tfhd)) {
+		const size = sample.sampleSize ?? 0
+		const [field1] = extractCta608DataFromSample(view, position, size)
+
+		if (field1.length) {
+			const pts = dts + (sample.sampleCompositionTimeOffset ?? 0)
+			captions.push({ time: pts / track.timescale, field1 })
+		}
+
+		position += size
+		dts += sample.sampleDuration ?? 0
+	}
+
+	captions.sort((a, b) => a.time - b.time)
+
+	for (const { time, field1 } of captions) {
+		parser.addData(time, field1)
+	}
+}
+```
+
+The samples are in decode order, and a caption decoder needs presentation order. The example sorts the caption bytes by PTS. The sort covers one result, and that is correct for a whole segment. With `push`, sort the caption bytes of every result of the segment together.
+
+The example reads field 1 of CEA-608 only, for the channel CC1.
 
 ### Convert packed audio
 
@@ -151,6 +219,8 @@ import { aacCodec, createPackedAudioTransmuxer } from '@svta/cml-transmux'
 const transmuxer = createPackedAudioTransmuxer({ codec: aacCodec })
 ```
 
+The `codec` must be an audio codec. A video codec is a compile error.
+
 ## Reference-level explanation
 
 ### Exports of the first release
@@ -160,7 +230,7 @@ const transmuxer = createPackedAudioTransmuxer({ codec: aacCodec })
 | `createTsTransmuxer` | function | TS to fragmented MP4 |
 | `createPackedAudioTransmuxer` | function | Packed audio to fragmented MP4 |
 | `createTsDemuxer` | function | TS to samples |
-| `avcCodec`, `aacCodec`, `mpegAudioCodec` | constant | One codec each |
+| `avcCodec`, `aacCodec`, `mpegAudioCodec` | constant | One codec each. `avcCodec` is a video codec. The other two are audio codecs. |
 | `TransmuxError` | class | The error of the package, with a `code` |
 
 The segment writers are not in this package. See [Use of other packages](#use-of-other-packages). HEVC, AC-3, and E-AC-3 are later additions. See [Future possibilities](#future-possibilities).
@@ -171,6 +241,16 @@ The segment writers are not in this package. See [Use of other packages](#use-of
 export type TsTransmuxerConfig = {
 	/** The codecs that the transmuxer reads. A stream of another type produces an `UNSUPPORTED_STREAM` defect. */
 	codecs: readonly TransmuxCodec[]
+}
+
+export type PackedAudioTransmuxerConfig = {
+	/** The codec of the segments. */
+	codec: TransmuxCodec<'audio'>
+}
+
+export type TransmuxCodec<T extends 'video' | 'audio' = 'video' | 'audio'> = {
+	/** The media type of the codec. */
+	readonly type: T
 }
 
 export type TsTransmuxer = {
@@ -197,17 +277,20 @@ export type TransmuxedTrack = {
 	type: 'video' | 'audio'
 	/** The codec string of RFC 6381, such as `avc1.64001f`. */
 	codec: string
-	/** 90000 for video. The sample rate for audio. */
+	/** The unit of the `tfdt` box and of the sample durations. 90000 for video. The sample rate for audio. */
 	timescale: number
 	/** `ftyp` and `moov`. Present when the codec configuration is new. */
 	init?: Uint8Array<ArrayBuffer>
 	/** `moof` and `mdat`. */
 	data: Uint8Array<ArrayBuffer>
 	sampleCount: number
-	/** The timestamps of the first and last samples, in `timescale` units, after the rollover extension. */
+	/** The DTS of the first sample. Each of the four times is in 90 kHz units, after the rollover extension. */
 	startDts: number
+	/** The lowest PTS of the samples. */
 	startPts: number
+	/** The DTS of the last sample plus the duration of that sample. */
 	endDts: number
+	/** The highest PTS of the samples plus the duration of that sample. */
 	endPts: number
 	/** `true` when the first sample is a sync sample. */
 	startsWithSync: boolean
@@ -231,7 +314,9 @@ export type StreamDefect = {
 }
 ```
 
-A `TransmuxCodec` is an opaque object. An adopter passes it in `codecs` and does not call its members. Its members are not part of the public contract, so a later release can change them.
+An end time includes the duration of a sample. So `endPts` is the end of the time range that the track adds to a buffer. An end time of an audio track can have a fraction of a unit.
+
+A `TransmuxCodec` has one public member, `type`. An adopter passes the object in `codecs` or in `codec` and does not call its other members. Those members are not part of the public contract, so a later release can change them.
 
 ### The demuxer
 
@@ -253,8 +338,8 @@ export type DemuxedTrack = {
 	type: 'video' | 'audio'
 	codec: string
 	timescale: number
-	/** The codec configuration box of the sample entry, such as `avcC` or `esds`, as a raw box. */
-	config: { type: string, bytes: Uint8Array<ArrayBuffer> }
+	/** The codec configuration box of the sample entry, such as `avcC` or `esds`. `IsoRawBox` is a type of `@svta/cml-iso-bmff`. */
+	config: IsoRawBox
 	width?: number
 	height?: number
 	channelCount?: number
@@ -269,14 +354,69 @@ export type MediaSample = {
 	/** In `timescale` units of the track. */
 	duration: number
 	sync: boolean
-	/** The NAL units of a video sample, or the one frame of an audio sample. Views over the PES buffer. */
+	/**
+	 * The NAL units of a video sample, or the one frame of an audio sample. Views over the PES buffer.
+	 * The demuxer removes no parameter set.
+	 */
 	units: Uint8Array[]
 }
 ```
 
-`createTsTransmuxer` calls the demuxer and the segment writers of `@svta/cml-iso-bmff`. It adds two things: the sequence number, and the comparison that decides when `init` is present.
+`createTsTransmuxer` calls the demuxer and the segment writers of `@svta/cml-iso-bmff`. It adds the sequence number and the comparison that decides when `init` is present. It also removes a parameter set by rule 16.
 
-The type of `config` follows the box types of the RFC for `@svta/cml-iso-bmff`.
+`config` is a raw box. `writeInitSegment` copies a raw box, so the caller needs no writer for it. `readAvcC` and `readEsds` return its fields.
+
+This example writes a track of the demuxer with the segment writers. An adopter changes `track.samples` before the call of `writeMedia`.
+
+```ts
+import { encodeSampleFlags, writeAvc1, writeInitSegment, writeMediaSegment } from '@svta/cml-iso-bmff'
+import type { DemuxedTrack } from '@svta/cml-transmux'
+
+const SYNC = encodeSampleFlags({ sampleDependsOn: 2 })
+const NON_SYNC = encodeSampleFlags({ sampleDependsOn: 1, sampleIsNonSyncSample: 1 })
+
+export function writeVideoInit(track: DemuxedTrack): Uint8Array<ArrayBuffer> {
+	return writeInitSegment(
+		{
+			trackId: 1,
+			timescale: track.timescale,
+			handlerType: 'vide',
+			sampleEntry: {
+				type: 'avc1',
+				dataReferenceIndex: 1,
+				width: track.width ?? 0,
+				height: track.height ?? 0,
+				horizResolution: 72,
+				vertResolution: 72,
+				frameCount: 1,
+				compressorName: '',
+				depth: 24,
+				boxes: [track.config],
+			},
+		},
+		{ writers: { avc1: writeAvc1 } },
+	)
+}
+
+export function writeMedia(track: DemuxedTrack, sequenceNumber: number): Uint8Array<ArrayBuffer> {
+	const toTimescale = (time: number): number => Math.round((time * track.timescale) / 90000)
+
+	return writeMediaSegment({
+		trackId: 1,
+		sequenceNumber,
+		baseMediaDecodeTime: toTimescale(track.samples[0].dts),
+		nalUnitLengthSize: track.type === 'video' ? 4 : undefined,
+		samples: track.samples.map(sample => ({
+			sampleDuration: sample.duration,
+			sampleFlags: sample.sync ? SYNC : NON_SYNC,
+			sampleCompositionTimeOffset: toTimescale(sample.pts - sample.dts),
+			data: sample.units,
+		})),
+	})
+}
+```
+
+The times of a sample are in 90 kHz units, and `baseMediaDecodeTime` is in `timescale` units. `writeMediaSegment` throws a `RangeError` for a value that is not an integer, so the example rounds. `writeMedia` needs a track with one sample or more.
 
 ### Contract
 
@@ -284,7 +424,7 @@ Input:
 
 1. A TS segment has 188-byte packets and one program. The demuxer reads the first program of the PAT.
 2. The demuxer reads the first video stream and the first audio stream of the PMT that have a codec in `codecs`.
-3. A PMT can arrive after the first media packet. The demuxer keeps the packets until it has the PMT.
+3. A PMT can arrive after the first media packet. The demuxer keeps the packets until it has the PMT. The first release does not support a TS playlist with an `EXT-X-MAP` tag. RFC 8216 permits a segment of such a playlist to have no PAT and no PMT.
 4. The caller decrypts an encrypted segment before the call.
 
 State:
@@ -296,7 +436,7 @@ Timestamps:
 
 7. The demuxer extends each 33-bit PTS and DTS. It adds or subtracts 2^33 until the value is within 2^32 of the previous timestamp of the same stream. After `reset(expectedTime)`, the first timestamp uses `expectedTime` in place of the previous timestamp. After `reset()` with no argument, the first timestamp stays as it is.
 8. The `tfdt` box has version 1 and holds the first DTS of the fragment in `timescale` units.
-9. The duration of an audio sample is the frame size of the codec, such as 1024 for AAC-LC.
+9. The duration of an audio sample is the frame size of the codec, such as 1024 for AAC-LC. The time of an audio sample is the `tfdt` time plus the durations of the earlier samples. The PTS of a later PES packet does not change that time.
 10. The duration of a video sample is the DTS of the next sample minus its own DTS. `push` therefore keeps the last video sample until the next sample arrives.
 11. At `flush`, the last video sample takes the duration of the sample before it. This value is the one estimate in the output.
 12. The `trun` box has version 1. A sample with a PTS before its DTS has a negative composition time offset.
@@ -324,24 +464,37 @@ A defect has a defined output. The package writes the output and reports the def
 |---|---|---|
 | `UNSUPPORTED_STREAM` | A `stream_type` with no codec in `codecs` | The stream is absent |
 | `CONTINUITY_ERROR` | A continuity counter that is not the expected value | Unchanged |
-| `AUDIO_GAP` | The first PTS of a frame is later than the end of the previous frame | Unchanged. The caller sees `duration`. |
-| `AUDIO_OVERLAP` | The first PTS of a frame is earlier than the end of the previous frame | Unchanged |
+| `AUDIO_GAP` | The PTS of a PES packet is later than the end of the previous frame, by one frame or more | The later samples of the fragment are earlier than their PTS, by `duration` |
+| `AUDIO_OVERLAP` | The PTS of a PES packet is earlier than the end of the previous frame, by one frame or more | The later samples of the fragment are later than their PTS, by `duration` |
 | `NO_SYNC_AT_START` | The first video sample after `reset` is not a sync sample | Unchanged |
+| `SAMPLE_WITHOUT_PARAMETER_SET` | A video sample arrived before any SPS and PPS | The sample is absent |
 | `PARAMETER_SET_CHANGE` | A parameter set differs from the sets of the last `init` | The set stays in its sample |
 | `PARTIAL_FRAME_DROPPED` | `reset` removed a partial frame | The frame is absent |
 | `PES_WITHOUT_PTS` | An audio PES packet has no PTS | The packet is absent |
 | `PTS_BEFORE_DTS` | A PTS is less than its DTS | Unchanged. The offset in the `trun` box is negative. |
 
-An error is an input that the demuxer cannot read or that the output cannot hold. The package throws a `TransmuxError`.
+The two audio defects follow these rules:
+
+- The end of a frame is the PTS of its PES packet plus the frame sizes to that end.
+- A difference of less than one frame has no report, as in hls.js. At 44.1 kHz, a frame is not a whole number of 90 kHz units. Most PES packets then have a small difference.
+- A difference does not pass to the next result. Each result takes the time of its `tfdt` box from its own first PTS. After an `AUDIO_GAP`, the buffer has the gap at the join of the two results.
+
+An error is an input that the demuxer cannot read or that the output cannot hold. The package throws a `TransmuxError`. An error of `@svta/cml-iso-bmff` for a value of the input does not reach the caller.
 
 | `TransmuxError.code` | Meaning |
 |---|---|
 | `SYNC_BYTE_MISSING` | A packet does not start with 0x47 |
 | `PROGRAM_TABLE_MISSING` | The input ended and has no PAT or no PMT |
 | `NO_SUPPORTED_STREAM` | The PMT has no stream with a codec in `codecs` |
-| `PARAMETER_SET_MISSING` | A video sample arrived before any SPS and PPS |
 | `INVALID_AUDIO_HEADER` | An audio frame header has a reserved or invalid value |
-| `DTS_NOT_INCREASING` | A DTS is not greater than the previous DTS of the stream. A `trun` box cannot hold a negative duration. |
+| `DTS_NOT_INCREASING` | A video DTS is not greater than the previous DTS of the stream. See [Why few conditions throw](#why-few-conditions-throw). |
+| `VALUE_OUT_OF_RANGE` | A value of the stream does not fit its field of the output |
+
+`VALUE_OUT_OF_RANGE` has three cases:
+
+- A time below 0. `reset(expectedTime)` can extend the first timestamp below 0.
+- A composition time offset outside a signed 32-bit value.
+- A sample duration above 32 bits.
 
 After an error, the state of the transmuxer is not defined. The caller calls `reset()`.
 
@@ -353,9 +506,9 @@ After an error, the state of the transmuxer is not defined. The caller calls `re
 | `@svta/cml-id3` | `getId3Timestamp` for packed audio |
 | `@svta/cml-utils` | Shared helpers |
 
-This RFC depends on a second RFC for `@svta/cml-iso-bmff`. That package has no segment writer and no codec configuration box today. The second RFC adds these exports:
+This RFC depends on the [RFC for the segment writers](https://github.com/streaming-video-technology-alliance/common-media-library/pull/827) of `@svta/cml-iso-bmff`. That package has no segment writer and no codec configuration box today. That RFC adds these exports in release 3.1.0:
 
-- A writer for an initialization segment and a writer for a media segment. The working names are `writeInitSegment` and `writeMediaSegment`.
+- `writeInitSegment` for an initialization segment and `writeMediaSegment` for a media segment.
 - Readers and writers for `avcC` and `esds`. The second release of this package needs `hvcC`, `dac3`, and `dec3`.
 
 Other callers can use these exports without TS code, such as a packager that converts LOC objects to CMAF. The first release of this package waits for that release of `@svta/cml-iso-bmff`.
@@ -372,6 +525,8 @@ The Final Decision needs these measurements. The RFC has no numbers yet.
 | Bundle size | H.264 and AAC only, then each added codec. Rollup and tsdown. |
 | Output | The output plays in Chrome, Firefox, and Safari. `ffprobe` reads the same timestamps from the input and the output. |
 | Parameter set change | A stream with a changed set inside a segment, with and without a key frame. Chrome, Firefox, Safari, Chrome 53, and the TV. |
+| Range errors | A check of each value, and a `catch` around the call of the segment writer. Bundle size and time for one segment. |
+| Captions | A stream with CEA-608 captions through the caption example of the guide. The text of the cues equals the text from hls.js for the same segments. |
 
 ## Drawbacks
 
@@ -380,6 +535,7 @@ The Final Decision needs these measurements. The RFC has no numbers yet.
 - **Defective streams are the main maintenance cost.** The remuxer of hls.js has about 1,300 lines, and most of them handle defects. Reports for a stream that does not play will arrive at CML.
 - **hls.js and Shaka Player may not adopt the package.** Each has a working transmuxer with years of fixes.
 - **A fragment with a changed parameter set may not conform.** See [Why `avc1` and where the parameter sets are](#why-avc1-and-where-the-parameter-sets-are).
+- **An equal DTS is an error.** hls.js and Shaka Player write a duration of 0 for that sample. A stream with an equal DTS plays in those players and fails in this package.
 - **Codec parsers are new in CML.** The package needs readers for SPS, ADTS, and MPEG audio headers. No CML package has them today.
 - **The package needs a new release of `@svta/cml-iso-bmff`.** The segment writers need their own RFC first. An adopter on version 1 or 2 must migrate.
 
@@ -391,7 +547,9 @@ A repair hides a defect from the party that can correct it. A repair also depend
 
 ### Why few conditions throw
 
-The package throws only when the demuxer cannot read the input or the output cannot hold it. A DTS that does not increase needs a negative sample duration, and the `trun` box has none. A PTS before its DTS fits in a `trun` box of version 1, so that condition is a defect.
+The package throws only when the demuxer cannot read the input or the output cannot hold it. A lower DTS needs a negative sample duration, and the `trun` box has none. An equal DTS gives two samples with the same decoding timestamp. Clause 8.6.1.1 of ISO/IEC 14496-12:2026 forbids that case. A PTS before its DTS fits in a `trun` box of version 1, so that condition is a defect.
+
+A video sample before the first SPS and PPS is absent, with a defect. Section 3 of RFC 8216 says that a segment SHOULD contain an IDR. It also says that a client can discard the frames before the first IDR. An error loses the whole segment. With the defect, the output starts at the first sample that has its parameter sets.
 
 ### Why `avc1` and where the parameter sets are
 
@@ -436,6 +594,12 @@ A factory function returns a plain object. A minifier can shorten its internals,
 | Every parameter set stays in the samples, as in both players | Every fragment then has the conformance risk, not only a fragment with a change |
 | `push(data)` and `flush()` with no argument | A whole segment needs two calls and produces two fragments for each track. The second fragment has one video frame. |
 | One object that owns the video transmuxer and the audio transmuxer | A player loads the two renditions independently. `reset(expectedTime)` gives both the same timeline. |
+| A time below 0 set to 0, as in hls.js | That change is a repair, and the default repairs nothing |
+| A `RangeError` of `@svta/cml-iso-bmff` for a value of the stream | The adopter then catches two error classes |
+| A check of the codec at the call of `createPackedAudioTransmuxer` | The mistake then shows only at run time. A type shows it at compile time. |
+| `endPts` as the PTS of the last sample | With B-frames, the last sample does not have the highest PTS. The caller must also add a duration that the result does not have. |
+| The PTS difference as the duration of an audio sample | A small PTS error then changes a duration by one sample. hls.js uses that design for MP3 and AC-3 only. Shaka Player writes the frame size. |
+| `reset(expectedTime, timescale)`, with the track times in `timescale` units | Two units for time stay on the API. A call with the wrong pair compiles. |
 | Two reset functions, as in hls.js | hls.js separates a segment that is not contiguous from a discontinuity. No state of this design survives either event. |
 
 ## Prior art
