@@ -22,7 +22,7 @@ States: `todo`, `in progress`, `in review`, `merged`, `done`, `blocked`. A step 
 | R2 | done | Both RFC branches | 826, 827 | | Rulings 1 to 3 and 13 to 20 are in RFC 826 at 96c870e6e. Rulings 9 to 12 are in RFC 827 at c07c92d1f. |
 | F1 | done | | | | The survey is in "Fixture sources". Ruling 8 has the decision. |
 | A1 | in review | `worktree/iso-bmff-codec-config-boxes-d4b75b` | | | Head ec94456e5, pushed. The commit has the changes of rulings 9 to 12. The lead read its two source files and found no defect. No pull request yet. |
-| A2 | in review | `worktree/iso-bmff-segment-writers` | | | Head 1330f71db, pushed. The branch starts at the A1 head. Five gaps need a ruling, see "Gaps of step A2". No pull request yet. The contract is RFC 827 at 919ca034a, with the `pssh` input of `writeInitSegment`. |
+| A2 | in review | `worktree/iso-bmff-segment-writers` | | | Head 1330f71db, pushed. The branch starts at the A1 head. Rulings 21 to 26 have the gaps. The session adds the changes of those rulings. No pull request yet. The contract is RFC 827 at 919ca034a, with the `pssh` input of `writeInitSegment`. |
 | B1 | in review | `worktree/transmux-package-types-526fdb` | | | Head 1011770dd, pushed. The commit has the constants of ruling 13. No pull request yet. |
 | B2 | in review | `worktree/transmux-internal-readers` | | | Head 394a1a0be, pushed. The branch has a merge of step B1. No pull request yet. |
 | B3 | todo | | | | Needs A1 and B2. Rulings 15 to 20 and the table in "Points of step B2" apply. |
@@ -69,6 +69,12 @@ The maintainer ruled on each row. The words in quotation marks are the selected 
 | 18 | 2026-12-16 | The expected continuity counter is the rule of hls.js. The demuxer removes one duplicate packet after each original packet, with no report. Every other difference is a `CONTINUITY_ERROR`. | "Drop one duplicate" | RFC 826, B3 |
 | 19 | 2026-12-16 | Valid audio that the package cannot convert throws the new error code `UNSUPPORTED_AUDIO_FORMAT`. The cases are the free format of MP3, an ADTS frame with more than one raw data block, and a `channel_configuration` of 0. | "Throw a new code" | RFC 826, B1, B3 |
 | 20 | 2026-12-16 | The demuxer reads the pixel aspect ratio of the SPS. The transmuxer writes a `pasp` box if the ratio is present and is not 1:1. | "Read it, write pasp" | RFC 826, B3 |
+| 21 | 2026-12-16 | `creation_time` and `modification_time` of the initialization segment are 0. The RFC table states the value. | "0, stated in the table" | RFC 827, A2 |
+| 22 | 2026-12-16 | `writeInitSegment` throws a `RangeError` for a `handlerType` other than `vide` and `soun`. | "Throw, stated as a rule" | RFC 827, A2 |
+| 23 | 2026-12-16 | `writeMediaSegment` throws a `RangeError` for a `nalUnitLengthSize` other than 1, 2, 4, and `undefined`. The value 0 throws. | "Throw, 0 included" | RFC 827, A2 |
+| 24 | 2026-12-16 | `trackId` of a media segment is an integer from 1 to 2^32 - 1. | "1 to 2^32 - 1" | RFC 827, A2 |
+| 25 | 2026-12-16 | `sequenceNumber` gets a check with its name before the allocation. A sample field keeps the message of its field function. The three other message texts stay. | "Segment fields only" | RFC 827, A2 |
+| 26 | 2026-12-16 | `writeInitSegment` writes a `compatibleBrands` list of the caller as it is, also with no major brand. | "Write the list as it is" | RFC 827, A2 |
 
 Additions of the lead that have no ruling:
 
@@ -151,15 +157,17 @@ The questions of both RFCs are part of step R3.
 
 ## Gaps of step A2
 
-RFC 827 does not state these behaviours. The A2 session selected a behaviour for each gap. Each gap needs a ruling.
+RFC 827 did not state these behaviours. The A2 session selected a behaviour for each gap. Each gap now has a ruling.
 
-| Number | Gap | Behaviour of commit 1330f71db |
-|---|---|---|
-| 1 | `creation_time` and `modification_time` of `mvhd`, `tkhd`, and `mdhd` | 0 |
-| 2 | A `handlerType` other than `vide` and `soun` at run time | A `RangeError`. The type excludes the value. |
-| 3 | A `nalUnitLengthSize` other than 1, 2, 4, or `undefined` at run time | A `RangeError` |
-| 4 | The range of `trackId` of a media segment | 0 to 2^32 - 1. The RFC states 1 to 2^32 - 2 for the initialization segment only. |
-| 5 | The text of four error messages | The session report has each text |
+| Number | Gap | Behaviour of commit 1330f71db | Ruling |
+|---|---|---|---|
+| 1 | `creation_time` and `modification_time` of `mvhd`, `tkhd`, and `mdhd` | 0 | 21 |
+| 2 | A `handlerType` other than `vide` and `soun` at run time | A `RangeError`. The type excludes the value. | 22 |
+| 3 | A `nalUnitLengthSize` other than 1, 2, 4, or `undefined` at run time | A `RangeError`, but not for 0 | 23 |
+| 4 | The range of `trackId` of a media segment | 0 to 2^32 - 1 | 24 |
+| 5 | The text of four error messages | The session report has each text | 25 |
+
+The rulings are in the local commit bc3613fbf of RFC 827, which is not pushed.
 
 The session kept the `writeMediaSegment` variant that writes the fields at the write cursor. The session measured both variants, with these sizes for `writeMediaSegment`:
 
@@ -174,10 +182,10 @@ A `code-reviewer` subagent reviewed commit 1330f71db. It found no wrong byte in 
 
 | Number | Finding | State |
 |---|---|---|
-| 1 | `nalUnitLengthSize: 0` at run time gives no error and no length field. The type excludes 0. | Confirmed. A fix is one condition. |
-| 2 | `writeMediaSegment` checks `sequenceNumber`, `trackId`, and the sample fields after it allocates the buffer. | Confirmed. The RFC does not state the order. The cost is one allocation before an error. |
-| 3 | An empty `compatibleBrands` list gives an `ftyp` box with no compatible brand. | Confirmed. Clause 4.3 of ISO/IEC 14496-12:2026 says "should be repeated", so the output breaks no "shall". The reviewer reported a "shall". |
-| 4 | Seven of the nine layout tests of media rule 7 do not check `data_offset`. | Confirmed. Two other tests check it. |
+| 1 | `nalUnitLengthSize: 0` at run time gives no error and no length field. The type excludes 0. | Confirmed. Ruling 23. |
+| 2 | `writeMediaSegment` checks `sequenceNumber`, `trackId`, and the sample fields after it allocates the buffer. | Confirmed. Ruling 25 moves the checks of the segment fields before the allocation. |
+| 3 | An empty `compatibleBrands` list gives an `ftyp` box with no compatible brand. | Confirmed. Clause 4.3 of ISO/IEC 14496-12:2026 says "should be repeated", so the output breaks no "shall". The reviewer reported a "shall". Ruling 26. |
+| 4 | Seven of the nine layout tests of media rule 7 do not check `data_offset`. | Confirmed. Two other tests check it. The session adds the check to each layout test. |
 | 5 | `data` accepts any typed array at run time. The type excludes it. | Not checked by the lead |
 | 6 | The brand check allocates one array for each call. `sizes` grows with `push`. | Read, not measured |
 
