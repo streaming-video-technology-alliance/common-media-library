@@ -106,12 +106,13 @@ The package writes each box of a segment, and it has no export that writes a seg
 |---|---|---|---|
 | `@svta/cml-transmux` | None. Its [RFC](https://github.com/streaming-video-technology-alliance/common-media-library/pull/826) waits for these exports. | All six functions | `hvcC`, `dac3`, and `dec3`, for its second release |
 | hls.js | `src/remux/mp4-generator.ts`, 1,302 lines | `writeInitSegment`, `writeMediaSegment`, `writeAvcC`, `writeEsds` | `hvcC`, `dac3`, the `.mp3` sample entry, `sdtp` |
-| Shaka Player | `lib/util/mp4_generator.js`, 1,465 lines | `writeInitSegment`, `writeMediaSegment`, `writeAvcC`, `writeEsds` | `hvcC`, `av1C`, `vpcC`, `dvcC`, `dvvC`, `dac3`, `dec3`, `dOps`, `dfLa`, the `.mp3` sample entry, `sdtp`, `sinf`, `pssh` in `moov` |
+| Shaka Player | `lib/util/mp4_generator.js`, 1,465 lines | `writeInitSegment`, `writeMediaSegment`, `writeAvcC`, `writeEsds` | `hvcC`, `av1C`, `vpcC`, `dvcC`, `dvvC`, `dac3`, `dec3`, `dOps`, `dfLa`, the `.mp3` sample entry, `sdtp`, `sinf` |
+| dash.js | `src/mss/MssFragmentMoovProcessor.js`, 657 lines, for Smooth Streaming | `writeInitSegment`, `writeAvcC`, `writeEsds` | The duration of the stream, the language of the `mdhd` box, the `isom` brand |
 | moq-playa | `decoderSpecificInfo` in `packages/locmaf/src/frame.ts` | `readEsds` | The media segment of `packages/locmaf/src/reconstruct.ts` |
 
 The maintainer ruled on 2026-12-11 that the segment writers belong in this package. `@svta/cml-transmux` is the first caller, and its first release waits for these exports.
 
-The author did not ask the maintainers of hls.js, Shaka Player, or moq-playa. The table shows the code of each project that has the same task.
+The author did not ask the maintainers of hls.js, Shaka Player, dash.js, or moq-playa. The table shows the code of each project that has the same task.
 
 moq-playa builds its media segment with a layout that its draft defines. That layout differs from the layout of this RFC. See [Prior art](#prior-art). moq-playa also keeps its own reader for an `esds` box that `EsdBox` cannot hold.
 
@@ -162,6 +163,8 @@ const init = writeInitSegment(
 The `ftyp` box has the brand `iso6`. Pass `majorBrand` and `compatibleBrands` for another list of brands.
 
 A sample entry or a child box can be a raw box. A caller that has the bytes of an `avcC` box passes `{ type: 'avcC', bytes }` and needs no writer for that box.
+
+For a protected track, pass the `pssh` boxes in `pssh`. `writeInitSegment` writes the boxes at the end of the `moov` box. A raw `pssh` box needs no writer.
 
 ### Write a media segment
 
@@ -220,6 +223,8 @@ type InitSegmentTrack = {
 	majorBrand?: string
 	/** The `compatible_brands` of the `ftyp` box. The default is a list with the major brand. */
 	compatibleBrands?: readonly string[]
+	/** The `pssh` boxes of the `moov` box, in order. The default is no `pssh` box. */
+	pssh?: readonly (ProtectionSystemSpecificHeaderBox | IsoRawBox)[]
 } & (
 	| {
 		handlerType: 'vide'
@@ -277,6 +282,7 @@ The field names of a sample are the field names of `TrackRunSample`. The size of
 | `stsd` | The sample entry |
 | `stts`, `stsc`, `stsz`, `stco` | No entry |
 | `mvex`, `trex` | `default_sample_description_index` is 1. The other default values are 0. |
+| `pssh` | The boxes of `pssh`, after the `mvex` box. If the list is absent or empty, the `moov` box has no `pssh` box. |
 
 Rules:
 
@@ -289,6 +295,7 @@ Rules:
 7. The function needs `TextEncoder`, as `writeHdlr` does.
 8. The default of `majorBrand` is `iso6`. The default of `compatibleBrands` is a list with the major brand.
 9. The function throws a `RangeError` if a brand is `isom`, `avc1`, `iso2`, `iso3`, or `iso4`. `writeMediaSegment` sets the `default-base-is-moof` flag. Clause 8.8.7.1 of ISO/IEC 14496-12:2026 forbids that flag with these five brands.
+10. The function handles each box of `pssh` by rule 1. The function does not test that a raw box is a `pssh` box. Clause 8.1.1 of ISO/IEC 23001-7:2016 names the `moov` box as a container of the `pssh` box. Table 3 of ISO/IEC 23000-19:2020 lists the `pssh` box after the `mvex` box.
 
 ### The media segment
 
@@ -459,6 +466,7 @@ This RFC has no implementation. The table shows the size of the existing exports
 - Row E: `createIsoBoxWriteCursor`, `writeChildBoxes`, `beginIsoBox`, `endIsoBox`, `writeBytes`, `writeUint32`, and the writers of `mfhd`, `tfhd`, `tfdt`, and `trun`.
 - Row F: `createIsoBoxWriteCursor`, `beginIsoBox`, `beginIsoFullBox`, `endIsoBox`, `writeBytes`, `writeUint32`, `writeInt32`, and `writeWideUint`.
 - Rows E and F are two implementations of `writeMediaSegment`. The implementation of row E builds box objects and calls the box writers. The implementation of row F writes each field at the write cursor.
+- The `pssh` input adds no export to row A. The caller passes a raw box, or adds `writePssh` to `config.writers`.
 - A bundle that imports none of the new exports does not change.
 
 A prototype of `writeMediaSegment` gives the next two tables. The prototype is not part of this RFC. Each size includes the existing exports of row F.
@@ -493,8 +501,8 @@ The Final Decision needs these measurements.
 - **The package fixes a layout for the first time.** Every other writer writes the box that the caller describes. A later change of the tree changes the output of every caller.
 - **Three documents are not read.** The reference software can differ from the documents. A wrong fact in [Specification sources](#specification-sources) can change a type after the first release.
 - **hls.js and Shaka Player may not adopt the exports.** Each has a generator that works.
-- **A caller cannot write the brands of hls.js or Shaka Player.** Both write `isom` and `avc1`, and `writeInitSegment` throws for these brands.
-- **`writeAvcC` rejects a box that players write.** Both hls.js and Shaka Player write a High profile box with no last four fields. A caller of `writeAvcC` must read three values from the SPS.
+- **A caller cannot write the brands of hls.js or Shaka Player.** Both write `isom` and `avc1`, and `writeInitSegment` throws for these brands. dash.js writes `isom` as a compatible brand.
+- **`writeAvcC` rejects a box that players write.** hls.js, Shaka Player, and dash.js write a High profile box with no last four fields. A caller of `writeAvcC` must read three values from the SPS.
 - **Two built-in readers are outside the default configuration.** Every other built-in reader of a box with no child box is in `createDefaultReaderConfig`.
 - **The sample entry of a video track is long.** The caller writes six fields that have the same value in most files.
 - **`readEsds` returns no fields for some valid boxes.** A caller that needs `decoderSpecificInfo` of such a box must read the raw box. moq-playa keeps its own reader for that case.
@@ -511,6 +519,12 @@ The maintainer ruled on this question on 2026-12-11. A segment writer has no TS 
 A fixed tree has a size that the function can calculate before the write. The function then allocates one buffer and has the value of `data_offset`. Both hls.js and Shaka Player calculate `data_offset` before the write, from constant box sizes and the sample count.
 
 A caller that needs another tree calls `writeIsoBoxes` with its own boxes.
+
+### Why the `pssh` boxes are an input
+
+Two planned callers write `pssh` boxes in the `moov` box: Shaka Player and dash.js. Without the input, each caller builds the whole tree with `writeIsoBoxes` for these boxes alone.
+
+The input does not change the fixed tree. The position is fixed. The sample entry already has the same rule for a raw box and for a writer. `writeInitSegment` imports no writer for the `pssh` box.
 
 ### Why the caller passes the sample entry as a box
 
@@ -580,6 +594,7 @@ The package reads no content of a parameter set and no content of an AudioSpecif
 | An `sdtp` box in the `traf` box | The sample flags hold the same four values. |
 | An option for the `default-base-is-moof` flag | A second layout, and no check that the two calls agree. |
 | `writeAvcC` writes a High profile box with no last four fields | The reference software of MPEG has no such box. |
+| A list of any other boxes for the `moov` box | The tree is then not fixed. `writeIsoBoxes` writes such a tree today. |
 | The new readers and writers in the default configurations | Code for 3.0.0 that reads `bytes` of an `avcC` box then breaks in a minor release. |
 
 ## Prior art
@@ -588,6 +603,7 @@ The package reads no content of a parameter set and no content of an AudioSpecif
 |---|---|---|---|
 | hls.js | `MP4.initSegment(tracks)`. Each box is its own `Uint8Array`, and the parent copies it. | `MP4.moof`, and an `mdat` buffer in the remuxer. Two results. | Writes the bytes of `avcC` and `esds` inside the sample entry |
 | Shaka Player | `initSegment()` of `Mp4Generator`, with the same method for each box | `segmentData()`. One buffer for the `moof` and `mdat` boxes of every stream. | Takes the payload of `avcC` from its transmuxer. Writes `esds` from a template. |
+| dash.js | `MssFragmentMoovProcessor`, for Smooth Streaming. One track, with `pssh` boxes at the end of the `moov` box. | None. The code changes the `moof` box of the sender. | Writes the bytes of `avcC` and `esds` |
 | moq-playa | None. The sender supplies it. | `buildCanonicalChunk`. One buffer of the exact size. | Reads `decoderSpecificInfo` of `esds` with its own descriptor reader |
 
 Designs that this RFC takes:
@@ -601,7 +617,9 @@ Differences:
 
 - Both hls.js and Shaka Player write an `sdtp` box in the `traf` box. The box is in hls.js since its first commit in 2015. Shaka Player has the box since 2023. Neither file states the reason. The sample flags hold the same four values. This RFC writes no `sdtp` box.
 - Both hls.js and Shaka Player write four fields for each sample in the `trun` box. This RFC writes default values in the `tfhd` box.
-- Shaka Player writes the duration of the stream in the `mvhd`, `tkhd`, and `mdhd` boxes. The generator of hls.js writes the duration of the track. For a missing duration, the generator uses 0xFFFFFFFF seconds, in timescale units. This RFC writes 0.
+- Shaka Player writes the duration of the stream in the `mvhd`, `tkhd`, and `mdhd` boxes. The generator of hls.js writes the duration of the track. For a missing duration, the generator uses 0xFFFFFFFF seconds, in timescale units. dash.js writes the duration of the period, and all 1s for a live stream. This RFC writes 0.
+- Shaka Player and dash.js write the language of the stream in the `mdhd` box. hls.js writes `und`, as this RFC does.
+- Shaka Player and dash.js write the `pssh` boxes after the `mvex` box. This RFC writes the boxes at the same position.
 - hls.js writes `btrt` and `pasp` boxes in the `avc1` entry. With this RFC, the caller adds such a box to `boxes` of the sample entry, as a raw box.
 - moq-playa writes the layout of `draft-einarsson-moq-locmaf-01`, section 15. `writeMediaSegment` does not write that layout. The draft requires that layout for conformance tests and not for playback. The layout differs in five points:
   - A default value is absent if it is equal to the default of the `trex` box.
@@ -612,7 +630,7 @@ Differences:
 
 ## Unresolved questions
 
-The maintainer decided questions 3 and 4 on 2026-12-11, and questions 1, 2, and 5 to 12 on 2026-12-14. Question 13 is open.
+The maintainer decided questions 3 and 4 on 2026-12-11, and questions 1, 2, and 5 to 12 on 2026-12-14. The maintainer decided question 14 on 2026-12-16. Question 13 is open.
 
 1. **Who reads the three documents?** No one has a copy of ISO/IEC 14496-15, 14496-14, or 14496-1. **Decision:** the reference software of MPEG is the source. The RFC keeps the statement that no one read the documents. The acceptance does not wait for a reader.
 2. **Does `writeAvcC` throw for a High profile with no last four fields?** Neither hls.js nor Shaka Player writes such fields for any profile. **Decision:** `writeAvcC` throws for the profiles 100, 110, 122, and 144. `readAvcC` accepts such a box.
@@ -627,14 +645,16 @@ The maintainer decided questions 3 and 4 on 2026-12-11, and questions 1, 2, and 
 11. **Is an unknown duration 0 or all 1s?** **Decision:** 0, with no input for a duration.
 12. **Which value has the reserved bit of the DecoderConfigDescriptor?** The reference software of MPEG, hls.js, and FFmpeg write 1. **Decision:** `writeEsds` writes 1, and `readEsds` accepts both values.
 13. **Does the next major release add the new readers and writers to the default configurations?** That change removes the exception of question 5. Code that reads `bytes` of an `avcC` box then breaks. No recommendation yet.
+14. **Does `writeInitSegment` write `pssh` boxes?** Shaka Player and dash.js write `pssh` boxes in the `moov` box. **Decision:** yes, from an optional list on the track.
 
 ## Future possibilities
 
 - `hvcC`, `dac3`, and `dec3`, with the same rules. The second release of `@svta/cml-transmux` needs them.
 - An initialization segment with more than one track. `writeInitSegment` can accept a list of tracks with no breaking change. The brands then need a place outside the track.
-- The boxes of an encrypted track: `senc`, `saiz`, `saio`, and `pssh` in the `moov` box.
+- The boxes of an encrypted fragment: `senc`, `saiz`, and `saio`. [Issue 830](https://github.com/streaming-video-technology-alliance/common-media-library/issues/830) proposes readers and writers for the three boxes.
 - Boxes before the `moof` box: `styp`, `sidx`, `emsg`, and `prft`.
 - A duration of the track in an `mehd` box.
+- A language for the `mdhd` box.
 - A text track, with the `sthd` box.
 - An option for the `sdtp` box, if a target needs the box.
 - An option for the `default-base-is-moof` flag, if a target needs a brand earlier than `iso5`.
