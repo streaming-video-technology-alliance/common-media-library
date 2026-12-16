@@ -10,7 +10,7 @@ The `readIsoBoxes` function reads boxes from a buffer and returns an array of bo
 - A **box object** has a `type` field and the fields of the box. A reader returns a box object.
 - A **raw box** is a box with no reader: `{ type, bytes, headerSize }`. `type` is the four-character code of the box. `bytes` is the complete box, with its header. The body of the box is `box.bytes.subarray(box.headerSize)`. A raw `uuid` box also has `userType`, the 16 bytes of the `usertype` field. No other raw box has that field.
 
-The bytes of a raw box share memory with the input. A box is also a raw box if its reader returns `undefined`. See [Unknown box versions](#unknown-box-versions), [Audio sample entries with no ISO layout](#audio-sample-entries-with-no-iso-layout), and [`meta` boxes with the QuickTime layout](#meta-boxes-with-the-quicktime-layout).
+The bytes of a raw box share memory with the input. A box is also a raw box if its reader returns `undefined`. See [Unknown box versions](#unknown-box-versions), [Audio sample entries with no ISO layout](#audio-sample-entries-with-no-iso-layout), [`meta` boxes with the QuickTime layout](#meta-boxes-with-the-quicktime-layout), and [Reading `avcC` and `esds` boxes](#reading-avcc-and-esds-boxes).
 
 Every box has its four-character code in `type`. A test such as `box.type === "tfdt"` matches a box object and a raw box, so the test does not narrow the box. Narrow a box with `isIsoBoxType`, which returns `false` for a raw box. A box with no reader is a raw box, so add the reader of a box type before you narrow to that type. The test `"bytes" in box` narrows a box to a raw box.
 
@@ -422,6 +422,35 @@ for (const cursor of seekIsoBoxes(initSegment, ["moov", "pssh"])) {
 `box` is the complete `pssh` box with its header, and it shares memory with the input. `parsePsshList` accepts `box`. `getPsshForKeySystem` takes an `ArrayBuffer`, so pass a copy of the box, `box.slice().buffer`. `box.buffer` is the whole input, and the function then returns `null`.
 
 For the `pssh` boxes of a media segment, use the path `["moof", "pssh"]`.
+
+## Reading `avcC` and `esds` boxes
+
+`readAvcC` reads the `avcC` box of an `avc1` sample entry. `readEsds` reads the `esds` box of an `mp4a` sample entry. `createDefaultReaderConfig` has neither reader, so the default configuration returns both boxes as raw boxes. Add the reader of the box, the reader of its sample entry, and `readStsd`:
+
+```typescript
+import { findIsoBox, isIsoBoxType, readAvc1, readAvcC, readEsds, readIsoBoxes, readMp4a, readStsd } from "@svta/cml-iso-bmff";
+
+const boxes = readIsoBoxes(initSegment, {
+	readers: { stsd: readStsd, avc1: readAvc1, avcC: readAvcC, mp4a: readMp4a, esds: readEsds },
+});
+const avcC = findIsoBox(boxes, box => isIsoBoxType("avcC", box));
+const esds = findIsoBox(boxes, box => isIsoBoxType("esds", box));
+
+console.log(avcC?.avcProfileIndication, avcC?.sequenceParameterSets.length);
+console.log(esds?.objectTypeIndication, esds?.decoderSpecificInfo);
+```
+
+Each parameter set and `decoderSpecificInfo` is a view of the input. Neither reader reads the content of these bytes. For AAC, `decoderSpecificInfo` is the AudioSpecificConfig.
+
+`readAvcC` reads `chromaFormat`, the two bit depth fields, and `sequenceParameterSetExts` only if the box has bytes after the picture parameter sets. If the box has no such bytes, the four fields are `undefined`, for every profile.
+
+Each reader returns `undefined` for some boxes, and `readIsoBoxes` then keeps the box as a raw box:
+
+- `readAvcC` returns `undefined` if `configurationVersion` is not 1.
+- `readEsds` returns `undefined` for a version other than 0.
+- `readEsds` returns `undefined` for a box that `EsdBox` cannot hold. Examples are an ES_Descriptor with the flag for a URL, a descriptor other than the four descriptors of `EsdBox`, and an SLConfigDescriptor with a value other than 2. The TSDoc of `readEsds` lists each case.
+
+If your code needs `decoderSpecificInfo` of such a box, read the `bytes` of the raw box.
 
 ## Stepping over boxes
 

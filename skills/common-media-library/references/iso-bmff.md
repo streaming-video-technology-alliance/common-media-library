@@ -686,7 +686,7 @@ The `readIsoBoxes` function reads boxes from a buffer and returns an array of bo
 - A **box object** has a `type` field and the fields of the box. A reader returns a box object.
 - A **raw box** is a box with no reader: `{ type, bytes, headerSize }`. `type` is the four-character code of the box. `bytes` is the complete box, with its header. The body of the box is `box.bytes.subarray(box.headerSize)`. A raw `uuid` box also has `userType`, the 16 bytes of the `usertype` field. No other raw box has that field.
 
-The bytes of a raw box share memory with the input. A box is also a raw box if its reader returns `undefined`. See [Unknown box versions](#unknown-box-versions), [Audio sample entries with no ISO layout](#audio-sample-entries-with-no-iso-layout), and [`meta` boxes with the QuickTime layout](#meta-boxes-with-the-quicktime-layout).
+The bytes of a raw box share memory with the input. A box is also a raw box if its reader returns `undefined`. See [Unknown box versions](#unknown-box-versions), [Audio sample entries with no ISO layout](#audio-sample-entries-with-no-iso-layout), [`meta` boxes with the QuickTime layout](#meta-boxes-with-the-quicktime-layout), and [Reading `avcC` and `esds` boxes](#reading-avcc-and-esds-boxes).
 
 Every box has its four-character code in `type`. A test such as `box.type === "tfdt"` matches a box object and a raw box, so the test does not narrow the box. Narrow a box with `isIsoBoxType`, which returns `false` for a raw box. A box with no reader is a raw box, so add the reader of a box type before you narrow to that type. The test `"bytes" in box` narrows a box to a raw box.
 
@@ -1098,6 +1098,35 @@ for (const cursor of seekIsoBoxes(initSegment, ["moov", "pssh"])) {
 `box` is the complete `pssh` box with its header, and it shares memory with the input. `parsePsshList` accepts `box`. `getPsshForKeySystem` takes an `ArrayBuffer`, so pass a copy of the box, `box.slice().buffer`. `box.buffer` is the whole input, and the function then returns `null`.
 
 For the `pssh` boxes of a media segment, use the path `["moof", "pssh"]`.
+
+## Reading `avcC` and `esds` boxes
+
+`readAvcC` reads the `avcC` box of an `avc1` sample entry. `readEsds` reads the `esds` box of an `mp4a` sample entry. `createDefaultReaderConfig` has neither reader, so the default configuration returns both boxes as raw boxes. Add the reader of the box, the reader of its sample entry, and `readStsd`:
+
+```typescript
+import { findIsoBox, isIsoBoxType, readAvc1, readAvcC, readEsds, readIsoBoxes, readMp4a, readStsd } from "@svta/cml-iso-bmff";
+
+const boxes = readIsoBoxes(initSegment, {
+	readers: { stsd: readStsd, avc1: readAvc1, avcC: readAvcC, mp4a: readMp4a, esds: readEsds },
+});
+const avcC = findIsoBox(boxes, box => isIsoBoxType("avcC", box));
+const esds = findIsoBox(boxes, box => isIsoBoxType("esds", box));
+
+console.log(avcC?.avcProfileIndication, avcC?.sequenceParameterSets.length);
+console.log(esds?.objectTypeIndication, esds?.decoderSpecificInfo);
+```
+
+Each parameter set and `decoderSpecificInfo` is a view of the input. Neither reader reads the content of these bytes. For AAC, `decoderSpecificInfo` is the AudioSpecificConfig.
+
+`readAvcC` reads `chromaFormat`, the two bit depth fields, and `sequenceParameterSetExts` only if the box has bytes after the picture parameter sets. If the box has no such bytes, the four fields are `undefined`, for every profile.
+
+Each reader returns `undefined` for some boxes, and `readIsoBoxes` then keeps the box as a raw box:
+
+- `readAvcC` returns `undefined` if `configurationVersion` is not 1.
+- `readEsds` returns `undefined` for a version other than 0.
+- `readEsds` returns `undefined` for a box that `EsdBox` cannot hold. Examples are an ES_Descriptor with the flag for a URL, a descriptor other than the four descriptors of `EsdBox`, and an SLConfigDescriptor with a value other than 2. The TSDoc of `readEsds` lists each case.
+
+If your code needs `decoderSpecificInfo` of such a box, read the `bytes` of the raw box.
 
 ## Stepping over boxes
 
@@ -2008,7 +2037,7 @@ A writer throws a `RangeError` for a value that its field cannot hold. A writer 
 - A byte field takes a `Uint8Array` or an array of integers from 0 to 255. `systemId` and each `kid` of `pssh`, and `defaultKid` of `tenc`, have 16 bytes.
 - Each part of a packed field fits its bits, such as `referencedSize` of a `sidx` reference with 31 bits.
 - `fieldSize` of `stz2` is 4, 8, or 16.
-- A list fits its count field. The limits are 65535 references in `sidx`, 65535 subsamples in one `subs` entry, and 255 bytes in `defaultConstantIv` of `tenc`. With an `isShortRef` of 1, the limit of an `ssrt` box is 127 entries. With an `isShortRef` of 0, the limit is 32767 entries.
+- A list fits its count field. The limits are 65535 references in `sidx`, 65535 subsamples in one `subs` entry, and 255 bytes in `defaultConstantIv` of `tenc`. An `avcC` box has at most 31 sequence parameter sets, 255 picture parameter sets, and 255 sequence parameter set extensions. With an `isShortRef` of 1, the limit of an `ssrt` box is 127 entries. With an `isShortRef` of 0, the limit is 32767 entries.
 
 A field with a default in the specification, such as `pre_defined`, is optional and writes that default. Two cases throw a `TypeError` of the JavaScript engine: a missing list field, such as `entries` of a `stts` box, and a `bigint` in a fixed-point field.
 
@@ -2144,6 +2173,76 @@ console.log(pssh.length); // 52
 ```
 
 To find the `pssh` box of a key system in init data, use `@svta/cml-drm`.
+
+## Writing `avcC` and `esds` boxes
+
+`writeAvcC` and `writeEsds` write the codec configuration boxes of a sample entry. `createDefaultWriterConfig` has neither writer. Put the writer of each box in the `writers` map, next to the writer of its sample entry:
+
+```typescript
+import { writeAvc1, writeAvcC, writeIsoBox, type AvcConfigurationBox } from "@svta/cml-iso-bmff";
+
+declare const sps: Uint8Array;
+declare const pps: Uint8Array;
+
+const avcC: AvcConfigurationBox = {
+	type: "avcC",
+	configurationVersion: 1,
+	avcProfileIndication: 77,
+	profileCompatibility: 0,
+	avcLevelIndication: 31,
+	lengthSizeMinusOne: 3,
+	sequenceParameterSets: [sps],
+	pictureParameterSets: [pps],
+};
+
+const avc1 = writeIsoBox(
+	{
+		type: "avc1",
+		dataReferenceIndex: 1,
+		width: 1280,
+		height: 720,
+		horizResolution: 72,
+		vertResolution: 72,
+		frameCount: 1,
+		compressorName: "",
+		depth: 24,
+		boxes: [avcC],
+	},
+	{ writers: { avc1: writeAvc1, avcC: writeAvcC } },
+);
+```
+
+Neither writer reads the content of a parameter set or of `decoderSpecificInfo`. Your code supplies the profile fields and the level field of `avcC`.
+
+`writeAvcC` writes `chromaFormat`, the two bit depth fields, and `sequenceParameterSetExts` only if `chromaFormat` is not `undefined`. The two bit depth fields are then required. For the profiles 100, 110, 122, and 144, `writeAvcC` throws a `RangeError` if `chromaFormat` is `undefined`. hls.js and Shaka Player write a box of these profiles with no such fields. To copy such a box from a file, keep it as a raw box.
+
+`writeEsds` writes one ES_Descriptor with a DecoderConfigDescriptor and an SLConfigDescriptor with the value 2. The writer writes a DecoderSpecificInfo only if `decoderSpecificInfo` is not `undefined`:
+
+```typescript
+import { writeEsds, writeIsoBox } from "@svta/cml-iso-bmff";
+
+const esds = writeIsoBox(
+	{
+		type: "esds",
+		version: 0,
+		flags: 0,
+		esId: 1,
+		streamPriority: 0,
+		objectTypeIndication: 0x40,
+		streamType: 5,
+		bufferSizeDb: 0,
+		maxBitrate: 128000,
+		avgBitrate: 128000,
+		// The AudioSpecificConfig of AAC-LC with 48 kHz and 2 channels.
+		decoderSpecificInfo: new Uint8Array([0x11, 0x90]),
+	},
+	{ writers: { esds: writeEsds } },
+);
+
+console.log(esds.length); // 39
+```
+
+A read and then a write of an `esds` box can change two parts of the box. The writer writes each descriptor length field with the fewest bytes, and it writes 1 in the reserved bit of the DecoderConfigDescriptor. No other byte changes.
 
 ## Streaming boxes
 
@@ -2505,6 +2604,22 @@ export type AudioSampleEntry<T extends IsoBoxType = AudioSampleEntryType, V exte
 export type AudioSampleEntryType = "mp4a" | "enca" | "ac-3" | "ac-4" | "ec-3" | "fLaC" | "Opus";
 
 // @public
+export type AvcConfigurationBox = {
+    type: "avcC";
+    configurationVersion: number;
+    avcProfileIndication: number;
+    profileCompatibility: number;
+    avcLevelIndication: number;
+    lengthSizeMinusOne: number;
+    sequenceParameterSets: Uint8Array[];
+    pictureParameterSets: Uint8Array[];
+    chromaFormat?: number;
+    bitDepthLumaMinus8?: number;
+    bitDepthChromaMinus8?: number;
+    sequenceParameterSetExts?: Uint8Array[];
+};
+
+// @public
 export function beginIsoBox(cursor: IsoBoxWriteCursor, type: string): number;
 
 // @public
@@ -2632,6 +2747,20 @@ export function encodeSampleFlags(flags: Partial<SampleFlags>): number;
 
 // @public
 export function endIsoBox(cursor: IsoBoxWriteCursor, start: number): void;
+
+// @public
+export type EsdBox = FullBox & {
+    type: "esds";
+    esId: number;
+    streamPriority: number;
+    objectTypeIndication: number;
+    streamType: number;
+    upStream?: number;
+    bufferSizeDb: number;
+    maxBitrate: number;
+    avgBitrate: number;
+    decoderSpecificInfo?: Uint8Array;
+};
 
 // @public
 export type EventMessageBox<V extends IsoInt64 = number> = {
@@ -2846,6 +2975,7 @@ export type IsoBuiltInBoxMap<V extends IsoInt64 = number> = {
     avc2: VisualSampleEntry<"avc2", V>;
     avc3: VisualSampleEntry<"avc3", V>;
     avc4: VisualSampleEntry<"avc4", V>;
+    avcC: AvcConfigurationBox;
     co64: ChunkLargeOffsetBox<V>;
     ctts: CompositionOffsetBox;
     dinf: DataInformationBox<V>;
@@ -2860,6 +2990,7 @@ export type IsoBuiltInBoxMap<V extends IsoInt64 = number> = {
     elng: ExtendedLanguageBox;
     elst: EditListBox<V>;
     emsg: EventMessageBox<V>;
+    esds: EsdBox;
     enca: AudioSampleEntry<"enca", V>;
     encv: VisualSampleEntry<"encv", V>;
     fLaC: AudioSampleEntry<"fLaC", V>;
@@ -3167,6 +3298,9 @@ export function readAvc3<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): Visua
 export function readAvc4<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): VisualSampleEntry<"avc4", V>;
 
 // @public
+export function readAvcC(cursor: IsoBoxReadCursor<IsoInt64>): AvcConfigurationBox | undefined;
+
+// @public
 export function readBytes(cursor: IsoBoxReadCursor<IsoInt64>, length: number): Uint8Array;
 
 // @public
@@ -3201,6 +3335,9 @@ export function readEnca<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): Audio
 
 // @public
 export function readEncv<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): VisualSampleEntry<"encv", V>;
+
+// @public
+export function readEsds(cursor: IsoBoxReadCursor<IsoInt64>): EsdBox | undefined;
 
 // @public
 export function readFourCc(cursor: IsoBoxReadCursor<IsoInt64>): string;
@@ -4018,6 +4155,9 @@ export function writeAvc3(cursor: IsoBoxWriteCursor, box: VisualSampleEntry<"avc
 export function writeAvc4(cursor: IsoBoxWriteCursor, box: VisualSampleEntry<"avc4", IsoInt64>): void;
 
 // @public
+export function writeAvcC(cursor: IsoBoxWriteCursor, box: AvcConfigurationBox): void;
+
+// @public
 export function writeBytes(cursor: IsoBoxWriteCursor, data: ArrayLike<number>): void;
 
 // @public
@@ -4052,6 +4192,9 @@ export function writeEnca(cursor: IsoBoxWriteCursor, box: AudioSampleEntry<"enca
 
 // @public
 export function writeEncv(cursor: IsoBoxWriteCursor, box: VisualSampleEntry<"encv", IsoInt64>): void;
+
+// @public
+export function writeEsds(cursor: IsoBoxWriteCursor, box: EsdBox): void;
 
 // @public
 export function writeFourCc(cursor: IsoBoxWriteCursor, value: string): void;

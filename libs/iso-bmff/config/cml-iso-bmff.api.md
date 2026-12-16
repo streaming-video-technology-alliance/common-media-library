@@ -23,6 +23,22 @@ export type AudioSampleEntry<T extends IsoBoxType = AudioSampleEntryType, V exte
 export type AudioSampleEntryType = "mp4a" | "enca" | "ac-3" | "ac-4" | "ec-3" | "fLaC" | "Opus";
 
 // @public
+export type AvcConfigurationBox = {
+    type: "avcC";
+    configurationVersion: number;
+    avcProfileIndication: number;
+    profileCompatibility: number;
+    avcLevelIndication: number;
+    lengthSizeMinusOne: number;
+    sequenceParameterSets: Uint8Array[];
+    pictureParameterSets: Uint8Array[];
+    chromaFormat?: number;
+    bitDepthLumaMinus8?: number;
+    bitDepthChromaMinus8?: number;
+    sequenceParameterSetExts?: Uint8Array[];
+};
+
+// @public
 export function beginIsoBox(cursor: IsoBoxWriteCursor, type: string): number;
 
 // @public
@@ -150,6 +166,20 @@ export function encodeSampleFlags(flags: Partial<SampleFlags>): number;
 
 // @public
 export function endIsoBox(cursor: IsoBoxWriteCursor, start: number): void;
+
+// @public
+export type EsdBox = FullBox & {
+    type: "esds";
+    esId: number;
+    streamPriority: number;
+    objectTypeIndication: number;
+    streamType: number;
+    upStream?: number;
+    bufferSizeDb: number;
+    maxBitrate: number;
+    avgBitrate: number;
+    decoderSpecificInfo?: Uint8Array;
+};
 
 // @public
 export type EventMessageBox<V extends IsoInt64 = number> = {
@@ -364,6 +394,7 @@ export type IsoBuiltInBoxMap<V extends IsoInt64 = number> = {
     avc2: VisualSampleEntry<"avc2", V>;
     avc3: VisualSampleEntry<"avc3", V>;
     avc4: VisualSampleEntry<"avc4", V>;
+    avcC: AvcConfigurationBox;
     co64: ChunkLargeOffsetBox<V>;
     ctts: CompositionOffsetBox;
     dinf: DataInformationBox<V>;
@@ -378,6 +409,7 @@ export type IsoBuiltInBoxMap<V extends IsoInt64 = number> = {
     elng: ExtendedLanguageBox;
     elst: EditListBox<V>;
     emsg: EventMessageBox<V>;
+    esds: EsdBox;
     enca: AudioSampleEntry<"enca", V>;
     encv: VisualSampleEntry<"encv", V>;
     fLaC: AudioSampleEntry<"fLaC", V>;
@@ -685,6 +717,9 @@ export function readAvc3<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): Visua
 export function readAvc4<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): VisualSampleEntry<"avc4", V>;
 
 // @public
+export function readAvcC(cursor: IsoBoxReadCursor<IsoInt64>): AvcConfigurationBox | undefined;
+
+// @public
 export function readBytes(cursor: IsoBoxReadCursor<IsoInt64>, length: number): Uint8Array;
 
 // @public
@@ -719,6 +754,9 @@ export function readEnca<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): Audio
 
 // @public
 export function readEncv<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): VisualSampleEntry<"encv", V>;
+
+// @public
+export function readEsds(cursor: IsoBoxReadCursor<IsoInt64>): EsdBox | undefined;
 
 // @public
 export function readFourCc(cursor: IsoBoxReadCursor<IsoInt64>): string;
@@ -1536,6 +1574,9 @@ export function writeAvc3(cursor: IsoBoxWriteCursor, box: VisualSampleEntry<"avc
 export function writeAvc4(cursor: IsoBoxWriteCursor, box: VisualSampleEntry<"avc4", IsoInt64>): void;
 
 // @public
+export function writeAvcC(cursor: IsoBoxWriteCursor, box: AvcConfigurationBox): void;
+
+// @public
 export function writeBytes(cursor: IsoBoxWriteCursor, data: ArrayLike<number>): void;
 
 // @public
@@ -1570,6 +1611,9 @@ export function writeEnca(cursor: IsoBoxWriteCursor, box: AudioSampleEntry<"enca
 
 // @public
 export function writeEncv(cursor: IsoBoxWriteCursor, box: VisualSampleEntry<"encv", IsoInt64>): void;
+
+// @public
+export function writeEsds(cursor: IsoBoxWriteCursor, box: EsdBox): void;
 
 // @public
 export function writeFourCc(cursor: IsoBoxWriteCursor, value: string): void;
