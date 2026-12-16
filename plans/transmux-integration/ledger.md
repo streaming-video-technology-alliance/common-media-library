@@ -9,8 +9,8 @@ The lead session is the only writer of this file. It updates a row after each me
 | Item | Commit | Date |
 |---|---|---|
 | `feat/transmux` base on `main` | 319447003 | 2026-12-16 |
-| RFC 826, `rfc/mpeg-ts-transmuxer` | d6ae9410f | 2026-12-16 |
-| RFC 827, `rfc/iso-bmff-segment-writers` | 919ca034a | 2026-12-16 |
+| RFC 826, `rfc/mpeg-ts-transmuxer` | 084fd5ba4 | 2026-12-16 |
+| RFC 827, `rfc/iso-bmff-segment-writers` | c07c92d1f | 2026-12-16 |
 
 ## Steps
 
@@ -19,12 +19,12 @@ States: `todo`, `in progress`, `in review`, `merged`, `done`, `blocked`. A step 
 | Step | State | Branch | Pull request | Merge commit | Note |
 |---|---|---|---|---|---|
 | R1 | done | `feat/transmux` | 826, 827 | | The branch is pushed. Both RFC pull requests have the new base (2026-12-16). |
-| R2 | in progress | Both RFC branches | 826, 827 | | Rulings 1 to 3 are commit d6ae9410f of RFC 826. Rulings 9 to 14 are local commits, not pushed: c07c92d1f for RFC 827 and 084fd5ba4 for RFC 826. |
+| R2 | done | Both RFC branches | 826, 827 | | Rulings 1 to 3 and 13 to 14 are in RFC 826 at 084fd5ba4. Rulings 9 to 12 are in RFC 827 at c07c92d1f. |
 | F1 | done | | | | The survey is in "Fixture sources". Ruling 8 has the decision. |
 | A1 | in progress | `worktree/iso-bmff-codec-config-boxes-d4b75b` | | | Head fdfa65b1a. The session adds the changes of rulings 9 to 12, then starts A2. |
 | A2 | todo | | | | The contract is RFC 827 at 919ca034a, with the `pssh` input of `writeInitSegment`. |
 | B1 | in progress | `worktree/transmux-package-types-526fdb` | | | Head d76af7781. The session adds the constants of ruling 13 after B2. |
-| B2 | in progress | | | | Session `transmux-readers`, started 2026-12-16. The branch starts at the head of B1. |
+| B2 | in review | `worktree/transmux-internal-readers` | | | Head 27a607c37, pushed 2026-12-16. No pull request yet. The session merges the constants of ruling 13 into this branch. Nine points for step B3 are open. |
 | B3 | todo | | | | Needs A1 and B2 |
 | B4 | todo | | | | Needs A2 |
 | B5 | todo | | | | |
@@ -113,9 +113,36 @@ The lead read 267 local MP4 files with the build of step A1 on 2026-12-16.
 | 8 | `avcC` boxes with a High profile and no last four fields |
 | 1 | `avcC` box with a reserved bit of 0 |
 
+## Check of step B2
+
+The lead compared the two audio readers of commit 27a607c37 with `ffprobe` on 30 files. The frame count, the sample rate, the channel count, and the byte total are equal for each file.
+
+| Files | Content |
+|---|---|
+| 9 | MP3 from `ffmpeg`: MPEG-1, MPEG-2, and MPEG-2.5 sample rates, 8 to 320 kbit/s |
+| 4 | MPEG audio layer 2 from `ffmpeg` |
+| 8 | ADTS AAC from `ffmpeg`: 8 sample rates, 1, 2, and 6 channels |
+| 9 | Packed AAC and packed MP3 of Shaka Player |
+
+No file has MPEG audio layer 1. The B2 session wrote the TS and PES readers from Wikipedia pages and the audio tables with no document. No reader names a clause of ISO/IEC 13818-1, 14496-3, or 11172-3.
+
 ## Open decisions
 
 One point of the A1 review has no ruling: the error message of `avcC` rule 5 names `chromaFormat` and does not name the profile.
+
+Step B2 reported these points for step B3. The RFC text states none of them.
+
+| Number | Point | Behaviour of the readers today |
+|---|---|---|
+| 1 | The readers keep views of the input between calls. The RFC does not say that the caller must not change a buffer after `push`. | Views of a partial packet and of a partial PES payload |
+| 2 | Invalid input with no code: an invalid adaptation field, a PES packet that the input cuts short, a PES packet with no start code prefix, an invalid SPS | A flag or `undefined`. No defect and no error. |
+| 3 | A repeated continuity counter on a packet with a payload | An error value for `CONTINUITY_ERROR`, as in hls.js |
+| 4 | The PSI reader does not check the CRC_32 and reads one section for each packet | No report |
+| 5 | A payload before the first PES packet start, such as a segment that starts inside a PES packet | Skipped with no report |
+| 6 | Audio: a free format MP3 frame, lost sync, an ADTS frame with more than one raw data block, `channel_configuration` 0, an ID3 tag between frames | The first two and the last throw `INVALID_AUDIO_HEADER`. The others give one frame. |
+| 7 | H.264: no pixel aspect ratio, no range check of the width and the height, profiles 134, 135, and 139 not in the list for the chroma format | Not read |
+| 8 | Contract rule 3: where the demuxer keeps the packets before the PMT | Not written. A choice of step B3. |
+| 9 | Contract rule 7 for a difference of exactly 2^32 | No change of the timestamp |
 
 The questions of both RFCs are part of step R3.
 
@@ -125,3 +152,5 @@ The questions of both RFCs are part of step R3.
 |---|---|---|---|---|
 | 2026-12-16 | 826 | 3b0b21aaf | d6ae9410f | None. No step had started. The commit has rulings 1 to 3. |
 | 2026-12-16 | 827 | fdd5e5316 | 919ca034a | None. The maintainer added the `pssh` input of `writeInitSegment` and dash.js as a caller. Step A2 had not started. |
+| 2026-12-16 | 827 | 919ca034a | c07c92d1f | None. The commit has rulings 9 to 12. The A1 session has the changes. |
+| 2026-12-16 | 826 | d6ae9410f | 084fd5ba4 | None. The commit has rulings 13 and 14. The B1 session has the change of ruling 13. |
