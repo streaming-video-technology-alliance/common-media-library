@@ -314,7 +314,7 @@ export type StreamDefect = {
 }
 ```
 
-An end time includes the duration of a sample. So `endPts` is the end of the time range that the track adds to a buffer. An end time of an audio track can have a fraction of a unit.
+An end time includes the duration of a sample. So `endPts` is the end of the time range that the track adds to a buffer. An end time of an audio track can have a fraction of a unit. So can the `duration` of an audio defect. The package does not round these values.
 
 A `TransmuxCodec` has one public member, `type`. An adopter passes the object in `codecs` or in `codec` and does not call its other members. Those members are not part of the public contract, so a later release can change them.
 
@@ -418,13 +418,15 @@ export function writeMedia(track: DemuxedTrack, sequenceNumber: number): Uint8Ar
 
 The times of a sample are in 90 kHz units, and `baseMediaDecodeTime` is in `timescale` units. `writeMediaSegment` throws a `RangeError` for a value that is not an integer, so the example rounds. `writeMedia` needs a track with one sample or more.
 
+The output of this example keeps every parameter set in its samples, as in hls.js and Shaka Player. See [Why `avc1` and where the parameter sets are](#why-avc1-and-where-the-parameter-sets-are) for the risk.
+
 ### Contract
 
 Input:
 
 1. A TS segment has 188-byte packets and one program. The demuxer reads the first program of the PAT.
 2. The demuxer reads the first video stream and the first audio stream of the PMT that have a codec in `codecs`.
-3. A PMT can arrive after the first media packet. The demuxer keeps the packets until it has the PMT. The first release does not support a TS playlist with an `EXT-X-MAP` tag. RFC 8216 permits a segment of such a playlist to have no PAT and no PMT.
+3. A PMT can arrive after the first media packet. The demuxer keeps the packets until it has the PMT. The first release does not support a TS playlist with an `EXT-X-MAP` tag. RFC 8216 permits a segment of such a playlist to have no PAT and no PMT. That segment gives the error `PROGRAM_TABLE_MISSING`.
 4. The caller decrypts an encrypted segment before the call.
 
 State:
@@ -634,6 +636,7 @@ Designs that this RFC takes from the two players:
 - SAMPLE-AES, as decryption or as conversion to a protected track. The first adopter requires it. The design needs a sample stream and its key format.
 - One initialization segment with two tracks, for one `SourceBuffer`.
 - A probe that reads the first timestamp of a segment from the PES headers.
+- The map section of a TS playlist with an `EXT-X-MAP` tag, as an input before the first segment.
 
 ## Final Decision
 

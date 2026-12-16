@@ -224,6 +224,14 @@ The maintainer decided these points after a review of the RFC. The RFC has the r
 | Equal video DTS | An error, by clause 8.6.1.1 of ISO/IEC 14496-12:2026. |
 | Value outside the range of a field | A `TransmuxError` with the code `VALUE_OUT_OF_RANGE`. No error of `@svta/cml-iso-bmff` reaches the caller. |
 
+## Decisions of 2026-12-16
+
+| Point | Decision |
+|---|---|
+| TS playlist with `EXT-X-MAP` | Not supported in the first release. A segment with no PAT and no PMT is an error. |
+| Parameter sets in the demuxer result | The demuxer removes no parameter set. Only the transmuxer removes a set. |
+| Fraction of a 90 kHz unit | An audio end time and the `duration` of an audio defect can have a fraction. No rounding. |
+
 The LG TV with webOS 22 does not accept `video/mp2t` in MSE. See `research.md`.
 
 ## Open decisions
