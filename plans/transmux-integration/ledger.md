@@ -10,7 +10,7 @@ The lead session is the only writer of this file. It updates a row after each me
 |---|---|---|
 | `feat/transmux` base on `main` | 319447003 | 2026-12-16 |
 | RFC 826, `rfc/mpeg-ts-transmuxer` | d6ae9410f | 2026-12-16 |
-| RFC 827, `rfc/iso-bmff-segment-writers` | fdd5e5316 | 2026-12-16 |
+| RFC 827, `rfc/iso-bmff-segment-writers` | 919ca034a | 2026-12-16 |
 
 ## Steps
 
@@ -19,13 +19,13 @@ States: `todo`, `in progress`, `in review`, `merged`, `done`, `blocked`. A step 
 | Step | State | Branch | Pull request | Merge commit | Note |
 |---|---|---|---|---|---|
 | R1 | done | `feat/transmux` | 826, 827 | | The branch is pushed. Both RFC pull requests have the new base (2026-12-16). |
-| R2 | done | `rfc/mpeg-ts-transmuxer` | 826 | | Rulings 1 to 3 are commit d6ae9410f of RFC 826. |
+| R2 | in progress | Both RFC branches | 826, 827 | | Rulings 1 to 3 are commit d6ae9410f of RFC 826. Rulings 9 to 14 are local commits, not pushed: c07c92d1f for RFC 827 and 084fd5ba4 for RFC 826. |
 | F1 | done | | | | The survey is in "Fixture sources". Ruling 8 has the decision. |
-| A1 | in review | `worktree/iso-bmff-codec-config-boxes-d4b75b` | | | Head fdfa65b1a, pushed 2026-12-16. No pull request yet. Root `npm test` passed in the session. Open decisions 1 to 4 and 7. |
-| A2 | todo | | | | |
-| B1 | in review | `worktree/transmux-package-types-526fdb` | | | Head d76af7781, pushed 2026-12-16. No pull request yet. Root `npm test` passed in the session. Open decision 5. |
+| A1 | in progress | `worktree/iso-bmff-codec-config-boxes-d4b75b` | | | Head fdfa65b1a. The session adds the changes of rulings 9 to 12, then starts A2. |
+| A2 | todo | | | | The contract is RFC 827 at 919ca034a, with the `pssh` input of `writeInitSegment`. |
+| B1 | in progress | `worktree/transmux-package-types-526fdb` | | | Head d76af7781. The session adds the constants of ruling 13 after B2. |
 | B2 | in progress | | | | Session `transmux-readers`, started 2026-12-16. The branch starts at the head of B1. |
-| B3 | todo | | | | Needs A1, B2, and open decision 6 |
+| B3 | todo | | | | Needs A1 and B2 |
 | B4 | todo | | | | Needs A2 |
 | B5 | todo | | | | |
 | B6 | todo | | | | |
@@ -57,12 +57,20 @@ The maintainer ruled on each row. The words in quotation marks are the selected 
 | 6 | 2026-12-16 | The fixtures are `ffmpeg` files, the test files of Shaka Player, and other test files of other projects and sites, such as the HLS examples of Apple. | "ffmpeg plus Shaka files, and any other test/demo assets we can find in other projects or site" | F1, B3 |
 | 7 | 2026-12-16 | The lead session commits a change of this file directly to `feat/transmux`. | "Direct commit" | This file |
 | 8 | 2026-12-16 | Third-party test files are committed, with an entry in `NOTICE.md` for each source. The files of the Apple examples are included. | "All, Apple included" | B3 |
+| 9 | 2026-12-16 | `readEsds` returns `undefined` for another descriptor order, for a byte after the last descriptor, and for a length that does not match. | "undefined for all" | RFC 827, A1 |
+| 10 | 2026-12-16 | `readAvcC` returns `undefined` for bytes after its last field. | "Return undefined" | RFC 827, A1 |
+| 11 | 2026-12-16 | A field that passes the end of a box throws a `RangeError`. A length that does not match returns `undefined`. The code of `readEsds` does not change. | "Keep the code, state it" | RFC 827, A1 |
+| 12 | 2026-12-16 | `writeAvcC` writes 1 in each reserved bit, and `readAvcC` accepts both values. | "Accept both, write 1" | RFC 827, A1 |
+| 13 | 2026-12-16 | Each code has a constant. An object collects the constants, and the type is the type of its values. | "Full repo pattern" | RFC 826, B1 |
+| 14 | 2026-12-16 | A video sample starts at each access unit delimiter. If the demuxer found no access unit delimiter since the last reset, a sample starts at each PES packet. The sample has the PTS and the DTS of that PES packet. | "AUD, else PES packet" | RFC 826, B3 |
 
 Additions of the lead that have no ruling:
 
 - Ruling 2: a track of `mpegAudioCodec` has no `config` box, so `DemuxedTrack.config` is optional.
 - Ruling 3: the type names are `DemuxCodec` and `TransmuxCodec`. A `TransmuxCodec` has the public member `container: 'mp4'`. The question dialog showed both.
 - Ruling 6: step F1 lists the licence statement of each source, and the maintainer decides for each source.
+- Ruling 13: the names of the constants are `STREAM_DEFECT_CODE_` and `TRANSMUX_ERROR_CODE_` plus the code, after the pattern of `libs/error-codes`.
+- The largest `decoderSpecificInfo` of `writeEsds` has 2^28 - 30 bytes. That number follows from rules 4 and 7 of the `esds` box, so it had no question.
 
 ## Evidence for ruling 2
 
@@ -94,19 +102,20 @@ No source has four cases. The cases are a segment that does not start with a key
 
 Before a download, step B3 reports each file with its URL and its size.
 
+## Evidence for rulings 9 to 12
+
+The lead read 267 local MP4 files with the build of step A1 on 2026-12-16.
+
+| Count | Fact |
+|---|---|
+| 16 | Different `esds` boxes. Each one reads as an `EsdBox`. |
+| 27 | Different `avcC` boxes. None has bytes after its last field, and none ends inside a field. |
+| 8 | `avcC` boxes with a High profile and no last four fields |
+| 1 | `avcC` box with a reserved bit of 0 |
+
 ## Open decisions
 
-Steps A1 and B1 and the review of A1 found these points. The RFC text states none of them.
-
-| Number | RFC | Point | Behaviour in the code today | Ruling |
-|---|---|---|---|---|
-| 1 | 827 | An `esds` box with the descriptors in another order, with a byte after the last descriptor, or with a length that does not match the content | `readEsds` returns `undefined`, so the box stays a raw box | |
-| 2 | 827 | An `avcC` or `esds` box that ends inside a field | `readAvcC` throws a `RangeError`, as the other readers of the package do. `readEsds` throws in some cases and returns `undefined` in others: a box that ends after the flags, and an ES_Descriptor length that passes the end of the box. | |
-| 3 | 827 | The reserved bits of the `avcC` box | `writeAvcC` writes 1 in each reserved bit. `readAvcC` does not return them. | |
-| 4 | 827 | The largest `decoderSpecificInfo` | `writeEsds` throws above 2^28 - 30 bytes | |
-| 5 | 826 | The two code types | `StreamDefectCode` and `TransmuxErrorCode` are unions of string literals. Most packages also export a constant object with the same name. | |
-| 6 | 826 | The limits of a video access unit in a PES stream | Not written yet. The RFC has no rule. Step B3 needs one. | |
-| 7 | 827 | An `avcC` box with bytes after its last field | `readAvcC` returns the fields and ignores the bytes. A write of the result does not have them. `readEsds` returns `undefined` for the same case. No test has this case. | |
+One point of the A1 review has no ruling: the error message of `avcC` rule 5 names `chromaFormat` and does not name the profile.
 
 The questions of both RFCs are part of step R3.
 
@@ -115,3 +124,4 @@ The questions of both RFCs are part of step R3.
 | Date | RFC | Old commit | New commit | Steps added |
 |---|---|---|---|---|
 | 2026-12-16 | 826 | 3b0b21aaf | d6ae9410f | None. No step had started. The commit has rulings 1 to 3. |
+| 2026-12-16 | 827 | fdd5e5316 | 919ca034a | None. The maintainer added the `pssh` input of `writeInitSegment` and dash.js as a caller. Step A2 had not started. |
