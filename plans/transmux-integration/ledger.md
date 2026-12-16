@@ -9,7 +9,7 @@ The lead session is the only writer of this file. It updates a row after each me
 | Item | Commit | Date |
 |---|---|---|
 | `feat/transmux` base on `main` | 319447003 | 2026-12-16 |
-| RFC 826, `rfc/mpeg-ts-transmuxer` | 084fd5ba4 | 2026-12-16 |
+| RFC 826, `rfc/mpeg-ts-transmuxer` | 96c870e6e | 2026-12-16 |
 | RFC 827, `rfc/iso-bmff-segment-writers` | c07c92d1f | 2026-12-16 |
 
 ## Steps
@@ -19,7 +19,7 @@ States: `todo`, `in progress`, `in review`, `merged`, `done`, `blocked`. A step 
 | Step | State | Branch | Pull request | Merge commit | Note |
 |---|---|---|---|---|---|
 | R1 | done | `feat/transmux` | 826, 827 | | The branch is pushed. Both RFC pull requests have the new base (2026-12-16). |
-| R2 | done | Both RFC branches | 826, 827 | | Rulings 1 to 3 and 13 to 14 are in RFC 826 at 084fd5ba4. Rulings 9 to 12 are in RFC 827 at c07c92d1f. Rulings 15 to 20 are in the local commit 96c870e6e of RFC 826, which is not pushed. |
+| R2 | done | Both RFC branches | 826, 827 | | Rulings 1 to 3 and 13 to 20 are in RFC 826 at 96c870e6e. Rulings 9 to 12 are in RFC 827 at c07c92d1f. |
 | F1 | done | | | | The survey is in "Fixture sources". Ruling 8 has the decision. |
 | A1 | in review | `worktree/iso-bmff-codec-config-boxes-d4b75b` | | | Head ec94456e5, pushed. The commit has the changes of rulings 9 to 12. The lead read its two source files and found no defect. No pull request yet. |
 | A2 | in review | `worktree/iso-bmff-segment-writers` | | | Head 1330f71db, pushed. The branch starts at the A1 head. Five gaps need a ruling, see "Gaps of step A2". No pull request yet. The contract is RFC 827 at 919ca034a, with the `pssh` input of `writeInitSegment`. |
@@ -205,3 +205,4 @@ Step B2 reported nine points for step B3. Each point now has a result.
 | 2026-12-16 | 827 | fdd5e5316 | 919ca034a | None. The maintainer added the `pssh` input of `writeInitSegment` and dash.js as a caller. Step A2 had not started. |
 | 2026-12-16 | 827 | 919ca034a | c07c92d1f | None. The commit has rulings 9 to 12. The A1 session has the changes. |
 | 2026-12-16 | 826 | d6ae9410f | 084fd5ba4 | None. The commit has rulings 13 and 14. The B1 session has the change of ruling 13. |
+| 2026-12-16 | 826 | 084fd5ba4 | 96c870e6e | None. The commit has rulings 15 to 20 and contract rules 22 to 26. Step B1 needs four new constants. Step B3 had not started. |
