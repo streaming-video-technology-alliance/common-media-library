@@ -254,6 +254,23 @@ export type IdentifiedMediaDataBox = {
 };
 
 // @public
+export type InitSegmentTrack = {
+    trackId: number;
+    timescale: number;
+    majorBrand?: string;
+    compatibleBrands?: readonly string[];
+    pssh?: readonly (ProtectionSystemSpecificHeaderBox | IsoRawBox)[];
+} & ({
+    handlerType: "vide";
+    sampleEntry: VisualSampleEntry<VisualSampleEntryType, IsoInt64> | IsoRawBox;
+    width?: number;
+    height?: number;
+} | {
+    handlerType: "soun";
+    sampleEntry: AudioSampleEntry<AudioSampleEntryType, IsoInt64> | IsoRawBox;
+});
+
+// @public
 export function isContainer<T extends {
     type?: IsoBoxType;
 }>(box: T): box is [Extract<T, {
@@ -588,6 +605,23 @@ export type MediaHeaderBox<V extends IsoInt64 = number> = FullBox & {
 export type MediaInformationBox<V extends IsoInt64 = number> = {
     type: "minf";
     boxes: ParsedIsoBox<V>[];
+};
+
+// @public
+export type MediaSegment = {
+    trackId: number;
+    sequenceNumber: number;
+    baseMediaDecodeTime: number;
+    nalUnitLengthSize?: 1 | 2 | 4;
+    samples: readonly MediaSegmentSample[];
+};
+
+// @public
+export type MediaSegmentSample = {
+    sampleDuration: number;
+    sampleFlags: number;
+    sampleCompositionTimeOffset?: number;
+    data: Uint8Array | readonly Uint8Array[];
 };
 
 // @public
@@ -1646,6 +1680,9 @@ export function writeIden(cursor: IsoBoxWriteCursor, box: WebVttCueIdBox): void;
 export function writeImda(cursor: IsoBoxWriteCursor, box: IdentifiedMediaDataBox): void;
 
 // @public
+export function writeInitSegment(track: InitSegmentTrack, config?: IsoBoxWriteConfig): Uint8Array<ArrayBuffer>;
+
+// @public
 export function writeInt16(cursor: IsoBoxWriteCursor, value: number): void;
 
 // @public
@@ -1677,6 +1714,9 @@ export function writeMdhd(cursor: IsoBoxWriteCursor, box: MediaHeaderBox<IsoInt6
 
 // @public
 export function writeMdia(cursor: IsoBoxWriteCursor, box: MediaBox<IsoInt64>): void;
+
+// @public
+export function writeMediaSegment(segment: MediaSegment): Uint8Array<ArrayBuffer>;
 
 // @public
 export function writeMehd(cursor: IsoBoxWriteCursor, box: MovieExtendsHeaderBox<IsoInt64>): void;

@@ -14,6 +14,9 @@ and this project adheres to
 - `readEsds` and `writeEsds` read and write the Elementary Stream Descriptor Box (`esds`). The type `EsdBox` describes the box. `readEsds` returns `undefined` for a box with descriptors that `EsdBox` cannot hold.
 - `IsoBoxMap` now has the keys `avcC` and `esds`. If your program declares `avcC` or `esds` in `IsoCustomBoxMap`, delete that declaration.
 - `createDefaultReaderConfig` and `createDefaultWriterConfig` do not have the new readers and writers. With the default readers, an `avcC` box and an `esds` box are still raw boxes.
+- `writeInitSegment` writes an initialization segment for one track: an `ftyp` box, then a `moov` box with one `trak` box. The type `InitSegmentTrack` describes the track. An optional list adds `pssh` boxes after the `mvex` box.
+- `writeMediaSegment` writes a media segment: a `moof` box, then an `mdat` box, in one allocation. The types `MediaSegment` and `MediaSegmentSample` describe the input. The `tfhd` box has a default value for each field that is equal in every sample.
+- The new guide [Writing segments](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/writing-segments.md) shows both segment writers.
 - The guides [Reading boxes](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#reading-avcc-and-esds-boxes) and [Writing boxes](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/writing-boxes.md#writing-avcc-and-esds-boxes) have new sections for the `avcC` and `esds` boxes.
 
 ## [3.0.0-rc.0] - 2026-12-10
