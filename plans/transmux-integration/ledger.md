@@ -20,10 +20,10 @@ States: `todo`, `in progress`, `in review`, `merged`, `done`, `blocked`. A step 
 |---|---|---|---|---|---|
 | R1 | done | `feat/transmux` | 826, 827 | | The branch is pushed. Both RFC pull requests have the new base (2026-12-16). |
 | R2 | done | `rfc/mpeg-ts-transmuxer` | 826 | | Rulings 1 to 3 are commit d6ae9410f of RFC 826. |
-| F1 | todo | | | | Survey of public test files. The maintainer decides for each source. |
-| A1 | todo | | | | |
+| F1 | in progress | | | | Survey of public test files, started 2026-12-16. The maintainer decides for each source. |
+| A1 | in progress | | | | Session `iso-bmff-a1`, started 2026-12-16 |
 | A2 | todo | | | | |
-| B1 | todo | | | | |
+| B1 | in progress | | | | Session `transmux-readers`, started 2026-12-16 |
 | B2 | todo | | | | |
 | B3 | todo | | | | Needs A1 and F1 |
 | B4 | todo | | | | Needs A2 |
