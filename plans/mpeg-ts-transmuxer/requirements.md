@@ -234,6 +234,8 @@ The maintainer decided these points after a review of the RFC. The RFC has the r
 | Parameter type of `createTsDemuxer` | Its own type, `TsDemuxerConfig`, with the field `codecs`. |
 | MP3 output | The first release writes no MP3 track in MP4. `mpegAudioCodec` is a codec for the demuxer only. |
 | `mpegAudioCodec` in a transmuxer | A compile error. A codec for a transmuxer has its own type. |
+| Constants for the codes | One constant for each code, an object that collects them, and the type of the values. |
+| Start of a video sample | At each access unit delimiter. With no access unit delimiter since the last reset, at each PES packet. |
 
 The LG TV with webOS 22 does not accept `video/mp2t` in MSE. See `research.md`.
 

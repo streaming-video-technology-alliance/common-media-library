@@ -259,6 +259,8 @@ A packed audio segment with MP3 needs no conversion. The player appends the segm
 | `avcCodec`, `aacCodec` | constant | One codec each, for the demuxer and the transmuxers. `avcCodec` is a video codec. `aacCodec` is an audio codec. |
 | `mpegAudioCodec` | constant | The audio codec for MP3. For the demuxer only. |
 | `TransmuxError` | class | The error of the package, with a `code` |
+| `StreamDefectCode`, `TransmuxErrorCode` | constant and type | An object with one member for each code, and the type of its values |
+| `STREAM_DEFECT_CODE_AUDIO_GAP` and 15 more | constant | One constant for each code. See [Constants for the codes](#constants-for-the-codes). |
 
 The segment writers are not in this package. See [Use of other packages](#use-of-other-packages). HEVC, AC-3, and E-AC-3 are later additions. See [Future possibilities](#future-possibilities).
 
@@ -500,6 +502,11 @@ Runtime:
 18. The package uses no API that Chrome 53 lacks and a polyfill cannot add. It uses no `BigInt`, and it passes each 64-bit value to the box writers as a `number`.
 19. Every function is synchronous and runs on the main thread or in a Worker. A caller that must limit the length of one task calls `push` with chunks.
 
+Video samples:
+
+20. A video sample starts at each access unit delimiter NAL unit. If the demuxer found no access unit delimiter since the last `reset`, a video sample starts at each PES packet.
+21. A video sample has the PTS and the DTS of the PES packet in which the sample starts.
+
 The package writes no log output.
 
 ### Defects and errors
@@ -543,6 +550,24 @@ An error is an input that the demuxer cannot read or that the output cannot hold
 - A sample duration above 32 bits.
 
 After an error, the state of the transmuxer is not defined. The caller calls `reset()`.
+
+### Constants for the codes
+
+Each code is a string. The package exports one constant for each code, an object that collects the constants, and the type of the values. The other CML packages have the same pattern for a list of codes.
+
+```ts
+import type { ValueOf } from '@svta/cml-utils'
+
+export const STREAM_DEFECT_CODE_AUDIO_GAP = 'AUDIO_GAP' as const
+
+export const StreamDefectCode = {
+	AUDIO_GAP: STREAM_DEFECT_CODE_AUDIO_GAP,
+} as const
+
+export type StreamDefectCode = ValueOf<typeof StreamDefectCode>
+```
+
+The block shows one of the 10 codes of `StreamDefectCode`. `TransmuxErrorCode` has the same form for its 6 codes, with the prefix `TRANSMUX_ERROR_CODE_`. A comparison with the string also compiles, as in `defect.code === 'AUDIO_GAP'`.
 
 ### Use of other packages
 
@@ -597,6 +622,12 @@ The package throws only when the demuxer cannot read the input or the output can
 
 A video sample before the first SPS and PPS is absent, with a defect. Section 3 of RFC 8216 says that a segment SHOULD contain an IDR. It also says that a client can discard the frames before the first IDR. An error loses the whole segment. With the defect, the output starts at the first sample that has its parameter sets.
 
+### Where a video sample starts
+
+hls.js and Shaka Player start a video sample at each access unit delimiter. For a stream with no access unit delimiter, both start a sample at each PES packet. hls.js has that second rule since 2017. Two streams of the first adopter have an access unit delimiter and one frame in each PES packet.
+
+The rule changes no timestamp and removes no sample, so the rule is not a repair. Nobody read ISO/IEC 13818-1 for this rule.
+
 ### Why `avc1` and where the parameter sets are
 
 hls.js and Shaka Player write `avc1`. Both put the parameter sets in `avcC` and also leave them in the samples. ISO/IEC 14496-15 may permit parameter sets in the samples of `avc3` only. Nobody read the clause again for this RFC.
@@ -647,6 +678,10 @@ A factory function returns a plain object. A minifier can shorten its internals,
 | An MP3 track with the `mp4a` sample entry and an `esds` box | Neither player writes that layout. The tested Chromium build reports no support for `mp4a.6b` and `mp4a.69`. |
 | An `UNSUPPORTED_STREAM` defect, or an error, for `mpegAudioCodec` in a transmuxer | The mistake then shows only at run time. A type shows it at compile time. |
 | One config type for `createTsDemuxer` and `createTsTransmuxer` | A later option of the transmuxer only then also appears on the demuxer |
+| A video sample only at an access unit delimiter | A stream with no access unit delimiter plays in both players and gives no video in this package |
+| A video sample at each PES packet, with no test for an access unit delimiter | A PES packet with two frames becomes one sample with no report |
+| The codes as unions of string literals only | The other CML packages export an object for a list of codes |
+| An object for the codes with no constant for each code | A bundler keeps the whole object when the adopter reads one member |
 | `endPts` as the PTS of the last sample | With B-frames, the last sample does not have the highest PTS. The caller must also add a duration that the result does not have. |
 | The PTS difference as the duration of an audio sample | A small PTS error then changes a duration by one sample. hls.js uses that design for MP3 and AC-3 only. Shaka Player writes the frame size. |
 | `reset(expectedTime, timescale)`, with the track times in `timescale` units | Two units for time stay on the API. A call with the wrong pair compiles. |
