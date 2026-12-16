@@ -241,9 +241,9 @@ type InitSegmentTrack = {
 )
 
 type MediaSegment = {
-	/** The `track_ID` of the `tfhd` box. */
+	/** The `track_ID` of the `tfhd` box. An integer from 1 to 2^32 - 1. */
 	trackId: number
-	/** The `sequence_number` of the `mfhd` box. */
+	/** The `sequence_number` of the `mfhd` box. An integer from 0 to 2^32 - 1. */
 	sequenceNumber: number
 	/** The decode time of the first sample, in timescale units. An integer from 0 to 2^53 - 1. */
 	baseMediaDecodeTime: number
@@ -273,9 +273,9 @@ The field names of a sample are the field names of `TrackRunSample`. The size of
 | Box | Values |
 |---|---|
 | `ftyp` | `major_brand` is `majorBrand`. `minor_version` is 0. `compatible_brands` is `compatibleBrands`. |
-| `mvhd` | Version 0. `timescale` of the track. `duration` is 0. `next_track_ID` is `trackId` + 1. |
-| `tkhd` | Version 0. The flags are 0x000007: `track_enabled`, `track_in_movie`, and `track_in_preview` of clause 8.3.2.3. `duration` is 0. `volume` is 1 for audio and 0 for video. |
-| `mdhd` | Version 0. `timescale` of the track. `duration` is 0. `language` is `und`. |
+| `mvhd` | Version 0. `creation_time` and `modification_time` are 0. `timescale` of the track. `duration` is 0. `next_track_ID` is `trackId` + 1. |
+| `tkhd` | Version 0. The flags are 0x000007: `track_enabled`, `track_in_movie`, and `track_in_preview` of clause 8.3.2.3. `creation_time` and `modification_time` are 0. `duration` is 0. `volume` is 1 for audio and 0 for video. |
+| `mdhd` | Version 0. `creation_time` and `modification_time` are 0. `timescale` of the track. `duration` is 0. `language` is `und`. |
 | `hdlr` | `handler_type` is `handlerType`. `name` is an empty string. |
 | `vmhd` or `smhd` | The default values of ISO/IEC 14496-12. `handlerType` selects the box. |
 | `dinf`, `dref`, `url ` | One `url ` box with the flags 0x000001. The media data is in the same file. |
@@ -290,10 +290,10 @@ Rules:
 2. The function does not test that a raw box is a sample entry of the handler type.
 3. The three `duration` fields are 0, because the `moov` box has no sample. Clauses 7.5.1, 7.5.4, and 7.5.5 of ISO/IEC 23000-19:2020 give the same value for a CMAF track. The caller has no input for a duration.
 4. The `stts`, `stsc`, `stsz`, and `stco` boxes have no entry. Clause 8.5.1.1 of ISO/IEC 14496-12:2026 requires the `stsc`, `stsz`, and `stco` boxes for a track that references data. Clause 8.6.1.2.1 marks the `stts` box as mandatory.
-5. The function throws a `RangeError` for a `trackId` or a `timescale` outside its range. The message has the format of the other writers.
+5. The function throws a `RangeError` for a `trackId` or a `timescale` outside its range. The message has the format of the other writers. The function also throws a `RangeError` for a `handlerType` other than `vide` and `soun`.
 6. The function writes into a write cursor and returns a copy with the exact size, as `writeIsoBoxes` does.
 7. The function needs `TextEncoder`, as `writeHdlr` does.
-8. The default of `majorBrand` is `iso6`. The default of `compatibleBrands` is a list with the major brand.
+8. The default of `majorBrand` is `iso6`. The default of `compatibleBrands` is a list with the major brand. The function does not add the major brand to a list of the caller. Clause 4.3 of ISO/IEC 14496-12:2026 says that the major brand "should be repeated" in the list.
 9. The function throws a `RangeError` if a brand is `isom`, `avc1`, `iso2`, `iso3`, or `iso4`. `writeMediaSegment` sets the `default-base-is-moof` flag. Clause 8.8.7.1 of ISO/IEC 14496-12:2026 forbids that flag with these five brands.
 10. The function handles each box of `pssh` by rule 1. The function does not test that a raw box is a `pssh` box. Clause 8.1.1 of ISO/IEC 23001-7:2016 names the `moov` box as a container of the `pssh` box. Table 3 of ISO/IEC 23000-19:2020 lists the `pssh` box after the `mvex` box.
 
@@ -326,6 +326,9 @@ Rules:
 6. An empty `samples` list is valid. The `tfhd` box then has no default value. The `trun` box has `sample_count` 0 and the flags 0x000001. The `mdat` box has no payload.
 7. The function reads every sample first. That pass calculates the size of each sample and selects the fields. The size of the `moof` box is `88 + 4 * d + 4 * f + 4 * n * samples.length` bytes. `d` is the number of default values in the `tfhd` box. `f` is 1 if the `trun` box has `first_sample_flags`. `n` is the number of fields for each sample. The media segment has 8 more bytes for the header of the `mdat` box, plus the payload.
 8. The function then calls `createIsoBoxWriteCursor` with that size as `capacity`, and returns `bytes` of the cursor. The media segment is one allocation.
+9. The function throws a `RangeError` for a `trackId` that is not an integer from 1 to 2^32 - 1. Clause 8.2.2.3 of ISO/IEC 14496-12:2026 says that zero is not a valid `track_ID` value.
+10. The function throws a `RangeError` for a `nalUnitLengthSize` other than 1, 2, 4, and `undefined`. The value 0 throws.
+11. The function checks `trackId`, `sequenceNumber`, `baseMediaDecodeTime`, and `nalUnitLengthSize` before the allocation. Each of these messages names the field. A sample field that does not fit throws from its field function, after the allocation. That message names no field and no sample.
 
 ### Rules for both segment writers
 
@@ -661,6 +664,12 @@ The maintainer decided questions 3 and 4 on 2026-12-11, and questions 1, 2, and 
 16. **What does `readAvcC` do with bytes after the last field?** The same scan found 27 different `avcC` boxes, and none has such bytes. **Decision:** `readAvcC` returns `undefined`.
 17. **What does a reader do with a box that ends inside a field?** **Decision:** the reader throws a `RangeError`, as every field function of the package does. A length that does not match returns `undefined`, by question 15.
 18. **Which value have the reserved bits of `avcC`?** One of the 27 `avcC` boxes of the scan has a reserved bit of 0. **Decision:** `writeAvcC` writes 1, and `readAvcC` accepts both values.
+19. **Which value have `creation_time` and `modification_time`?** dash.js writes 0, and hls.js writes the constants 2 and 3. **Decision:** 0. The caller has no input for a time, so two calls give equal bytes.
+20. **What does `writeInitSegment` do with a `handlerType` that the type excludes?** With no check, the function writes the audio layout and no error. **Decision:** the function throws a `RangeError`.
+21. **What does `writeMediaSegment` do with a `nalUnitLengthSize` that the type excludes?** **Decision:** the function throws a `RangeError`. The value 0 also throws.
+22. **Which range has `trackId` of a media segment?** A caller can write a media segment for an initialization segment of another writer. **Decision:** 1 to 2^32 - 1. The standard forbids 0, and the upper limit is the limit of the field.
+23. **Which fields does an error message name?** The box writers of the package name no field. A check of each sample field costs three checks for each sample. **Decision:** the message names a field of the segment. A sample field keeps the message of its field function.
+24. **What does `writeInitSegment` do with a `compatibleBrands` list that has no major brand?** The standard says "should be repeated" and has no "shall". **Decision:** the function writes the list as it is.
 
 ## Future possibilities
 
