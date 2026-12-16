@@ -10,7 +10,7 @@ The lead session is the only writer of this file. It updates a row after each me
 |---|---|---|
 | `feat/transmux` base on `main` | 319447003 | 2026-12-16 |
 | RFC 826, `rfc/mpeg-ts-transmuxer` | 96c870e6e | 2026-12-16 |
-| RFC 827, `rfc/iso-bmff-segment-writers` | c07c92d1f | 2026-12-16 |
+| RFC 827, `rfc/iso-bmff-segment-writers` | bc3613fbf | 2026-12-16 |
 
 ## Steps
 
@@ -19,12 +19,12 @@ States: `todo`, `in progress`, `in review`, `merged`, `done`, `blocked`. A step 
 | Step | State | Branch | Pull request | Merge commit | Note |
 |---|---|---|---|---|---|
 | R1 | done | `feat/transmux` | 826, 827 | | The branch is pushed. Both RFC pull requests have the new base (2026-12-16). |
-| R2 | done | Both RFC branches | 826, 827 | | Rulings 1 to 3 and 13 to 20 are in RFC 826 at 96c870e6e. Rulings 9 to 12 are in RFC 827 at c07c92d1f. |
+| R2 | done | Both RFC branches | 826, 827 | | Rulings 1 to 3 and 13 to 20 are in RFC 826 at 96c870e6e. Rulings 9 to 12 and 21 to 26 are in RFC 827 at bc3613fbf. |
 | F1 | done | | | | The survey is in "Fixture sources". Ruling 8 has the decision. |
 | A1 | in review | `worktree/iso-bmff-codec-config-boxes-d4b75b` | | | Head ec94456e5, pushed. The commit has the changes of rulings 9 to 12. The lead read its two source files and found no defect. No pull request yet. |
 | A2 | in review | `worktree/iso-bmff-segment-writers` | | | Head 1330f71db, pushed. The branch starts at the A1 head. Rulings 21 to 26 have the gaps. The session adds the changes of those rulings. No pull request yet. The contract is RFC 827 at 919ca034a, with the `pssh` input of `writeInitSegment`. |
-| B1 | in review | `worktree/transmux-package-types-526fdb` | | | Head 1011770dd, pushed. The commit has the constants of ruling 13. No pull request yet. |
-| B2 | in review | `worktree/transmux-internal-readers` | | | Head 394a1a0be, pushed. The branch has a merge of step B1. No pull request yet. |
+| B1 | in review | `worktree/transmux-package-types-526fdb` | | | Head c6bdf9e37, pushed. The branch has the 13 defect codes, the 7 error codes, and the fields `hSpacing` and `vSpacing`. No pull request yet. |
+| B2 | in review | `worktree/transmux-internal-readers` | | | Head e6faad77e, pushed. The branch has a merge of step B1 at c6bdf9e37 and the three throws of ruling 19. No pull request yet. |
 | B3 | todo | | | | Needs A1 and B2. Rulings 15 to 20 and the table in "Points of step B2" apply. |
 | B4 | todo | | | | Needs A2 |
 | B5 | todo | | | | |
@@ -155,6 +155,11 @@ Two points of rule 23 of RFC 826 have no ruling:
 
 The questions of both RFCs are part of step R3.
 
+Step B1 and step B2 at c6bdf9e37 and e6faad77e have two points with no decision:
+
+- `vSpacing` of `DemuxedTrack` has no TSDoc of its own. The RFC has one comment above `hSpacing` for both fields.
+- `AdtsHeader.rawDataBlocks` is now always 0, and the TSDoc of `channelConfiguration` still describes the value 0.
+
 ## Gaps of step A2
 
 RFC 827 did not state these behaviours. The A2 session selected a behaviour for each gap. Each gap now has a ruling.
@@ -167,7 +172,7 @@ RFC 827 did not state these behaviours. The A2 session selected a behaviour for 
 | 4 | The range of `trackId` of a media segment | 0 to 2^32 - 1 | 24 |
 | 5 | The text of four error messages | The session report has each text | 25 |
 
-The rulings are in the local commit bc3613fbf of RFC 827, which is not pushed.
+The rulings are in commit bc3613fbf of RFC 827.
 
 The session kept the `writeMediaSegment` variant that writes the fields at the write cursor. The session measured both variants, with these sizes for `writeMediaSegment`:
 
@@ -214,3 +219,4 @@ Step B2 reported nine points for step B3. Each point now has a result.
 | 2026-12-16 | 827 | 919ca034a | c07c92d1f | None. The commit has rulings 9 to 12. The A1 session has the changes. |
 | 2026-12-16 | 826 | d6ae9410f | 084fd5ba4 | None. The commit has rulings 13 and 14. The B1 session has the change of ruling 13. |
 | 2026-12-16 | 826 | 084fd5ba4 | 96c870e6e | None. The commit has rulings 15 to 20 and contract rules 22 to 26. Step B1 needs four new constants. Step B3 had not started. |
+| 2026-12-16 | 827 | c07c92d1f | bc3613fbf | None. The commit has rulings 21 to 26 and media rules 9 to 11. The A2 session has the changes. |
