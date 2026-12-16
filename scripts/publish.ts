@@ -90,7 +90,7 @@ async function processPackage(
 	const updated = latest !== version
 
 	if (!updated) {
-		const publishedPeers = await viewPublishedPeers(name)
+		const publishedPeers = await viewPublishedPeers(name, version)
 
 		for (const dep in publishedPeers) {
 			if (!packages[dep]) {

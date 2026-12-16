@@ -13,8 +13,11 @@ export async function viewPublished(name: string, prop: string): Promise<string 
 	}
 }
 
-export async function viewPublishedPeers(name: string): Promise<Record<string, string>> {
-	const json = await viewPublished(name, 'peerDependencies --json')
+export async function viewPublishedPeers(
+	name: string,
+	version?: string,
+): Promise<Record<string, string>> {
+	const json = await viewPublished(version ? `${name}@${version}` : name, 'peerDependencies --json')
 
 	if (!json) {
 		return {}
