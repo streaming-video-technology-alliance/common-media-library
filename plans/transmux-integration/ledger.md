@@ -21,8 +21,8 @@ States: `todo`, `in progress`, `in review`, `merged`, `done`, `blocked`. A step 
 | R1 | done | `feat/transmux` | 826, 827 | | The branch is pushed. Both RFC pull requests have the new base (2026-12-16). |
 | R2 | done | Both RFC branches | 826, 827 | | Rulings 1 to 3 and 13 to 14 are in RFC 826 at 084fd5ba4. Rulings 9 to 12 are in RFC 827 at c07c92d1f. Rulings 15 to 20 are in the local commit 96c870e6e of RFC 826, which is not pushed. |
 | F1 | done | | | | The survey is in "Fixture sources". Ruling 8 has the decision. |
-| A1 | in progress | `worktree/iso-bmff-codec-config-boxes-d4b75b` | | | Head ec94456e5, pushed. The commit has the changes of rulings 9 to 12. The lead did not review that commit yet. No pull request yet. |
-| A2 | in progress | `worktree/iso-bmff-segment-writers` | | | The contract is RFC 827 at 919ca034a, with the `pssh` input of `writeInitSegment`. |
+| A1 | in review | `worktree/iso-bmff-codec-config-boxes-d4b75b` | | | Head ec94456e5, pushed. The commit has the changes of rulings 9 to 12. The lead read its two source files and found no defect. No pull request yet. |
+| A2 | in review | `worktree/iso-bmff-segment-writers` | | | Head 1330f71db, pushed. The branch starts at the A1 head. Five gaps need a ruling, see "Gaps of step A2". No pull request yet. The contract is RFC 827 at 919ca034a, with the `pssh` input of `writeInitSegment`. |
 | B1 | in review | `worktree/transmux-package-types-526fdb` | | | Head 1011770dd, pushed. The commit has the constants of ruling 13. No pull request yet. |
 | B2 | in review | `worktree/transmux-internal-readers` | | | Head 394a1a0be, pushed. The branch has a merge of step B1. No pull request yet. |
 | B3 | todo | | | | Needs A1 and B2. Rulings 15 to 20 and the table in "Points of step B2" apply. |
@@ -148,6 +148,27 @@ Two points of rule 23 of RFC 826 have no ruling:
 - Rule 6 keeps a partial audio frame after `flush`. Step B3 must copy that frame, or rule 23 needs another end.
 
 The questions of both RFCs are part of step R3.
+
+## Gaps of step A2
+
+RFC 827 does not state these behaviours. The A2 session selected a behaviour for each gap. Each gap needs a ruling.
+
+| Number | Gap | Behaviour of commit 1330f71db |
+|---|---|---|
+| 1 | `creation_time` and `modification_time` of `mvhd`, `tkhd`, and `mdhd` | 0 |
+| 2 | A `handlerType` other than `vide` and `soun` at run time | A `RangeError`. The type excludes the value. |
+| 3 | A `nalUnitLengthSize` other than 1, 2, 4, or `undefined` at run time | A `RangeError` |
+| 4 | The range of `trackId` of a media segment | 0 to 2^32 - 1. The RFC states 1 to 2^32 - 2 for the initialization segment only. |
+| 5 | The text of four error messages | The session report has each text |
+
+The session kept the `writeMediaSegment` variant that writes the fields at the write cursor. The session measured both variants, with these sizes for `writeMediaSegment`:
+
+| Variant | Minified bytes | gzip bytes |
+|---|---|---|
+| Fields at the write cursor (kept) | 4,366 | 1,975 |
+| Box objects and box writers | 5,351 | 2,262 |
+
+The times are from Node only. No run on Chrome 53 or a TV exists.
 
 ## Points of step B2
 
