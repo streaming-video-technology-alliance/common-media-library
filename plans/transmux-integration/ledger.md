@@ -12,6 +12,8 @@ The lead session is the only writer of this file. It updates a row after each me
 | RFC 826, `rfc/mpeg-ts-transmuxer` | 3b0b21aaf | 2026-12-16 |
 | RFC 827, `rfc/iso-bmff-segment-writers` | fdd5e5316 | 2026-12-16 |
 
+The recorded commit of RFC 826 does not have rulings 1 to 3 of 2026-12-16. Step B1 starts after the push of those rulings.
+
 ## Steps
 
 States: `todo`, `in progress`, `in review`, `merged`, `done`, `blocked`. A step with no pull request ends as `done`.
@@ -19,11 +21,13 @@ States: `todo`, `in progress`, `in review`, `merged`, `done`, `blocked`. A step 
 | Step | State | Branch | Pull request | Merge commit | Note |
 |---|---|---|---|---|---|
 | R1 | done | `feat/transmux` | 826, 827 | | The branch is pushed. Both RFC pull requests have the new base (2026-12-16). |
+| R2 | in progress | `rfc/mpeg-ts-transmuxer` | 826 | | Rulings 1 to 3 are a local commit. Not pushed. |
+| F1 | todo | | | | Survey of public test files. The maintainer decides for each source. |
 | A1 | todo | | | | |
 | A2 | todo | | | | |
-| B1 | todo | | | | |
+| B1 | todo | | | | Needs the push of step R2 |
 | B2 | todo | | | | |
-| B3 | todo | | | | Needs A1 |
+| B3 | todo | | | | Needs A1 and F1 |
 | B4 | todo | | | | Needs A2 |
 | B5 | todo | | | | |
 | B6 | todo | | | | |
@@ -36,34 +40,43 @@ States: `todo`, `in progress`, `in review`, `merged`, `done`, `blocked`. A step 
 | M7 | todo | | | | |
 | M8 | todo | | | | |
 | M9 | todo | | | | |
-| R2 | todo | | | | |
 | R3 | todo | | | | |
 | R4 | todo | | | | |
 | R5 | todo | | | | Condition: iso-bmff 3.0.0 published |
 | R6 | todo | | | | |
 
-## Gaps in the RFC text
+## Rulings
 
-The lead found these gaps in the recorded text during the plan. Each needs a ruling before its step.
+The maintainer ruled on each row. The words in quotation marks are the selected answer.
 
-| Gap | RFC | Blocks | Ruling |
-|---|---|---|---|
-| `createTsDemuxer` has no parameter type. The RFC shows `TsTransmuxerConfig` only. | 826 | B1 | |
-| The RFC names no sample entry for an MP3 track. Rule 16 covers H.264 only. RFC 827 lists the `.mp3` sample entry as not in scope. Question 3 of RFC 826 is also open. | 826 | The MP3 part of B4 and B5 | |
+| Number | Date | Ruling | Answer | Applies to |
+|---|---|---|---|---|
+| 1 | 2026-12-16 | `createTsDemuxer` takes its own type, `TsDemuxerConfig`, with the field `codecs`. | "Own type" | RFC 826, B1 |
+| 2 | 2026-12-16 | The first release writes no MP3 track in MP4. `mpegAudioCodec` works with `createTsDemuxer` only. The caller appends the frames to an `audio/mpeg` buffer. | "Demuxer only" | RFC 826, B3, B4, B5 |
+| 3 | 2026-12-16 | `mpegAudioCodec` in the config of a transmuxer is a compile error. A codec for a transmuxer has its own type. | "Compile error" | RFC 826, B1 |
+| 4 | 2026-12-16 | Each RFC pull request merges into `feat/transmux` at its Final Decision. A ruling is a commit on the RFC branch. | "At Final Decision" | R2, R4 |
+| 5 | 2026-12-16 | The first release of `@svta/cml-transmux` has the version 0.1.0. | "0.1.0" | R6 |
+| 6 | 2026-12-16 | The fixtures are `ffmpeg` files, the test files of Shaka Player, and other test files of other projects and sites, such as the HLS examples of Apple. | "ffmpeg plus Shaka files, and any other test/demo assets we can find in other projects or site" | F1, B3 |
+| 7 | 2026-12-16 | The lead session commits a change of this file directly to `feat/transmux`. | "Direct commit" | This file |
+
+Additions of the lead that have no ruling:
+
+- Ruling 2: a track of `mpegAudioCodec` has no `config` box, so `DemuxedTrack.config` is optional.
+- Ruling 3: the type names are `DemuxCodec` and `TransmuxCodec`. A `TransmuxCodec` has the public member `container: 'mp4'`. The question dialog showed both.
+- Ruling 6: step F1 lists the licence statement of each source, and the maintainer decides for each source.
+
+## Evidence for ruling 2
+
+| Probe | MP3 in MP4 | `audio/mpeg` |
+|---|---|---|
+| A Chromium 156 build of a desktop application, 2026-12-16 | Not supported: `mp3`, `mp4a.6b`, `mp4a.69`, `mp4a.40.34` | Supported |
+| LG TV with webOS 22, 2026-12-11 | Not supported. The record of that probe does not list the tested codec strings. | Supported |
+
+Both players write the `.mp3` sample entry: `mp4-generator.ts:781` of hls.js and `mp4_generator.js:385` of Shaka Player. hls.js selects an `audio/mpeg` buffer first (`mp4-remuxer.ts:402`). `AudioSampleEntryType` of `@svta/cml-iso-bmff` has no `.mp3`.
 
 ## Open decisions
 
-| Decision | Recommendation of the lead | Ruling |
-|---|---|---|
-| When do the RFC pull requests merge into `feat/transmux`? | At the Final Decision. The pull request is the place of the review. | |
-| First version of `@svta/cml-transmux` | 0.1.0. The first release repairs nothing, and four questions are open. | |
-| Source of the committed fixtures | `ffmpeg` with synthetic input. The caption stream stays local. | |
-| Does the lead commit this file directly to `feat/transmux`? | Yes | |
-
-## Rulings
-
-| Date | Ruling | Source |
-|---|---|---|
+None. The questions of both RFCs are part of step R3.
 
 ## Changes of a recorded RFC commit
 
