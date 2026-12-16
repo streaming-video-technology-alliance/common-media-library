@@ -18,6 +18,7 @@
 			"@svta/cml-iso-8601": ["./libs/iso-8601/src/index.ts"],
 			"@svta/cml-iso-bmff": ["./libs/iso-bmff/src/index.ts"],
 			"@svta/cml-mse": ["./libs/mse/src/index.ts"],
+			"@svta/cml-transmux": ["./libs/transmux/src/index.ts"],
 			"@svta/cml-request": ["./libs/request/src/index.ts"],
 			"@svta/cml-structured-field-values": ["./libs/structured-field-values/src/index.ts"],
 			"@svta/cml-throughput": ["./libs/throughput/src/index.ts"],
