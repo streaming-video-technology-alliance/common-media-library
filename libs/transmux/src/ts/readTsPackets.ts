@@ -1,4 +1,5 @@
 import { TransmuxError } from '../TransmuxError.ts'
+import { TRANSMUX_ERROR_CODE_SYNC_BYTE_MISSING } from '../TransmuxErrorCode.ts'
 import { TS_PACKET_LENGTH } from './TS_PACKET_LENGTH.ts'
 import type { TsPacketReaderState } from './TsPacketReaderState.ts'
 
@@ -8,7 +9,7 @@ function checkSyncByte(packet: Uint8Array, offset: number, position: string): vo
 	const value = packet[offset]
 	if (value !== SYNC_BYTE) {
 		throw new TransmuxError(
-			'SYNC_BYTE_MISSING',
+			TRANSMUX_ERROR_CODE_SYNC_BYTE_MISSING,
 			`TS sync_byte at ${position}: expected 0x47, received 0x${Number(value).toString(16)}`,
 		)
 	}

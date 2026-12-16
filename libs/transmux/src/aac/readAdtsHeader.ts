@@ -1,4 +1,5 @@
 import { TransmuxError } from '../TransmuxError.ts'
+import { TRANSMUX_ERROR_CODE_INVALID_AUDIO_HEADER } from '../TransmuxErrorCode.ts'
 import type { AdtsHeader } from './AdtsHeader.ts'
 
 // The sample rates of sampling_frequency_index 0 to 12. Source: https://wiki.multimedia.cx/index.php/MPEG-4_Audio
@@ -21,7 +22,7 @@ const SAMPLE_RATES = [
 export function readAdtsHeader(data: Uint8Array, offset: number): AdtsHeader {
 	if (offset < 0 || data.length - offset < 7) {
 		throw new TransmuxError(
-			'INVALID_AUDIO_HEADER',
+			TRANSMUX_ERROR_CODE_INVALID_AUDIO_HEADER,
 			`ADTS header: expected at least 7 bytes at offset ${offset}, received ${Math.max(0, data.length - offset)}`,
 		)
 	}
@@ -37,20 +38,23 @@ export function readAdtsHeader(data: Uint8Array, offset: number): AdtsHeader {
 	const syncword = (b0 << 4) | (b1 >> 4)
 	if (syncword !== 0xfff) {
 		throw new TransmuxError(
-			'INVALID_AUDIO_HEADER',
+			TRANSMUX_ERROR_CODE_INVALID_AUDIO_HEADER,
 			`ADTS syncword: expected 0xfff, received 0x${syncword.toString(16)}`,
 		)
 	}
 
 	const layer = (b1 >> 1) & 3
 	if (layer !== 0) {
-		throw new TransmuxError('INVALID_AUDIO_HEADER', `ADTS layer: expected 0, received ${layer}`)
+		throw new TransmuxError(
+			TRANSMUX_ERROR_CODE_INVALID_AUDIO_HEADER,
+			`ADTS layer: expected 0, received ${layer}`,
+		)
 	}
 
 	const samplingFrequencyIndex = (b2 >> 2) & 15
 	if (samplingFrequencyIndex > 12) {
 		throw new TransmuxError(
-			'INVALID_AUDIO_HEADER',
+			TRANSMUX_ERROR_CODE_INVALID_AUDIO_HEADER,
 			`ADTS sampling_frequency_index: expected 0 to 12, received ${samplingFrequencyIndex}`,
 		)
 	}
@@ -60,7 +64,7 @@ export function readAdtsHeader(data: Uint8Array, offset: number): AdtsHeader {
 	const frameLength = ((b3 & 3) << 11) | (b4 << 3) | (b5 >> 5)
 	if (frameLength < headerLength) {
 		throw new TransmuxError(
-			'INVALID_AUDIO_HEADER',
+			TRANSMUX_ERROR_CODE_INVALID_AUDIO_HEADER,
 			`ADTS aac_frame_length: expected at least ${headerLength}, received ${frameLength}`,
 		)
 	}

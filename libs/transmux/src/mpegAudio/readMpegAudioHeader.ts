@@ -1,4 +1,5 @@
 import { TransmuxError } from '../TransmuxError.ts'
+import { TRANSMUX_ERROR_CODE_INVALID_AUDIO_HEADER } from '../TransmuxErrorCode.ts'
 import type { MpegAudioHeader } from './MpegAudioHeader.ts'
 
 // Bitrate tables in kbit/s, indexed by the bitrate index (0 is the free format, 15 is bad).
@@ -31,7 +32,7 @@ const SAMPLE_RATES_V25 = [11025, 12000, 8000]
 export function readMpegAudioHeader(data: Uint8Array, offset: number): MpegAudioHeader {
 	if (offset < 0 || offset + 4 > data.length) {
 		throw new TransmuxError(
-			'INVALID_AUDIO_HEADER',
+			TRANSMUX_ERROR_CODE_INVALID_AUDIO_HEADER,
 			`MPEG audio header: expected 4 bytes at offset ${offset}, received ${Math.max(0, data.length - offset)}`,
 		)
 	}
@@ -42,7 +43,7 @@ export function readMpegAudioHeader(data: Uint8Array, offset: number): MpegAudio
 
 	if (data[offset] !== 0xff || (b1 & 0xe0) !== 0xe0) {
 		throw new TransmuxError(
-			'INVALID_AUDIO_HEADER',
+			TRANSMUX_ERROR_CODE_INVALID_AUDIO_HEADER,
 			`MPEG audio frame_sync: expected 0xFFE at offset ${offset}, received 0x${((data[offset] << 4) | (b1 >> 4)).toString(16).toUpperCase()}`,
 		)
 	}
@@ -50,7 +51,7 @@ export function readMpegAudioHeader(data: Uint8Array, offset: number): MpegAudio
 	const versionBits = (b1 >> 3) & 3
 	if (versionBits === 1) {
 		throw new TransmuxError(
-			'INVALID_AUDIO_HEADER',
+			TRANSMUX_ERROR_CODE_INVALID_AUDIO_HEADER,
 			'MPEG audio version: expected 0, 2, or 3, received 1 (reserved)',
 		)
 	}
@@ -58,7 +59,7 @@ export function readMpegAudioHeader(data: Uint8Array, offset: number): MpegAudio
 	const layerBits = (b1 >> 1) & 3
 	if (layerBits === 0) {
 		throw new TransmuxError(
-			'INVALID_AUDIO_HEADER',
+			TRANSMUX_ERROR_CODE_INVALID_AUDIO_HEADER,
 			'MPEG audio layer: expected 1 to 3, received 0 (reserved)',
 		)
 	}
@@ -66,13 +67,13 @@ export function readMpegAudioHeader(data: Uint8Array, offset: number): MpegAudio
 	const bitrateIndex = b2 >> 4
 	if (bitrateIndex === 15) {
 		throw new TransmuxError(
-			'INVALID_AUDIO_HEADER',
+			TRANSMUX_ERROR_CODE_INVALID_AUDIO_HEADER,
 			'MPEG audio bitrate_index: expected 0 to 14, received 15',
 		)
 	}
 	if (bitrateIndex === 0) {
 		throw new TransmuxError(
-			'INVALID_AUDIO_HEADER',
+			TRANSMUX_ERROR_CODE_INVALID_AUDIO_HEADER,
 			'MPEG audio bitrate_index: expected 1 to 14, received 0 (free format is not supported)',
 		)
 	}
@@ -80,7 +81,7 @@ export function readMpegAudioHeader(data: Uint8Array, offset: number): MpegAudio
 	const sampleRateIndex = (b2 >> 2) & 3
 	if (sampleRateIndex === 3) {
 		throw new TransmuxError(
-			'INVALID_AUDIO_HEADER',
+			TRANSMUX_ERROR_CODE_INVALID_AUDIO_HEADER,
 			'MPEG audio sampling_frequency: expected 0 to 2, received 3',
 		)
 	}
@@ -88,7 +89,7 @@ export function readMpegAudioHeader(data: Uint8Array, offset: number): MpegAudio
 	const emphasis = b3 & 3
 	if (emphasis === 2) {
 		throw new TransmuxError(
-			'INVALID_AUDIO_HEADER',
+			TRANSMUX_ERROR_CODE_INVALID_AUDIO_HEADER,
 			'MPEG audio emphasis: expected 0, 1, or 3, received 2 (reserved)',
 		)
 	}
