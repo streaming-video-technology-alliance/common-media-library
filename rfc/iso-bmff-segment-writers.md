@@ -368,6 +368,11 @@ Rules:
 5. `writeAvcC` throws a `RangeError` if `avcProfileIndication` is 100, 110, 122, or 144 and `chromaFormat` is `undefined`. The reference software of MPEG writes the four fields for these profiles. A caller that copies such a box from a file keeps it as a raw box.
 6. `writeAvcC` throws a `RangeError` for a value that does not fit its field, and for a list that is too long for its count field.
 7. Neither function reads the content of a parameter set. The caller supplies the profile fields and the level field.
+8. `readAvcC` returns `undefined` if the box has bytes after its last field. The functions that read a list of boxes then keep the box as a raw box, with every byte.
+9. `writeAvcC` writes 1 in each reserved bit, as the reference software of MPEG does. `readAvcC` accepts both values of a reserved bit and does not return it.
+10. `readAvcC` throws a `RangeError` if a field passes the end of the box. Every field function of the package has that rule.
+
+A read and then a write can change the reserved bits. No other byte changes. The write throws for a box of rule 5.
 
 ### The `esds` box
 
@@ -403,12 +408,16 @@ Rules:
    - An ES_Descriptor with the flag for a dependent stream, for a URL, or for an OCR stream
    - A descriptor other than the four descriptors of this section
    - An SLConfigDescriptor that is missing or has a value other than 2
+   - Descriptors in an order other than the order that `writeEsds` writes
+   - A byte after the last descriptor
+   - A descriptor length that does not match the content of the descriptor, or a length field of more than 4 bytes
 4. `readEsds` accepts a descriptor length of 1 to 4 bytes. `writeEsds` writes the shortest length.
 5. `decoderSpecificInfo` of the result is a view of the input.
 6. `writeEsds` writes an SLConfigDescriptor with the value 2. The reference software of MPEG names that value `SLConfigPredefinedMP4`.
-7. `writeEsds` throws a `RangeError` for a value that does not fit its field.
+7. `writeEsds` throws a `RangeError` for a value that does not fit its field. The largest `decoderSpecificInfo` has 2^28 - 30 bytes. A longer one needs a length field of more than 4 bytes.
 8. Neither function reads the content of `decoderSpecificInfo`.
 9. `writeEsds` writes 1 for the reserved bit of the DecoderConfigDescriptor. `readEsds` accepts both values of that bit and does not return it.
+10. `readEsds` throws a `RangeError` if a fixed field passes the end of the box. Every field function of the package has that rule. A box with no ES_Descriptor is not such a case, and neither is an ES_Descriptor length that passes the end of the box. `readEsds` returns `undefined` for both, by rule 2.
 
 A read and then a write can change the length fields of the descriptors and the reserved bit. No other byte changes.
 
@@ -437,6 +446,8 @@ The maintainer ruled on 2026-12-14 that the reference software is the source for
 | The SLConfigDescriptor value 2 | `MP4Descriptors.h` names the value `SLConfigPredefinedMP4` |
 | Other descriptors that an ES_Descriptor can hold | `MP4ESDescriptor.c` has a case for six more tags. The file keeps any other tag as an extension descriptor. `EsdBox` holds none of them. |
 | Other descriptors that a DecoderConfigDescriptor can hold | `MP4DecoderConfigDescriptor.c` reads one more descriptor and keeps it only with the tag 5 |
+| The order of the descriptors in an ES_Descriptor | `MP4ESDescriptor.c` accepts any order. `readEsds` accepts one order. |
+| The reserved bits of `avcC` | `VCConfigAtom.c` writes 1 in each reserved bit |
 | The reserved bit of the DecoderConfigDescriptor | The reference software, hls.js, and FFmpeg write 1. The reader of the reference software ignores the bit. See [Unresolved questions](#unresolved-questions), question 12. |
 
 ### Compatibility
@@ -630,7 +641,7 @@ Differences:
 
 ## Unresolved questions
 
-The maintainer decided questions 3 and 4 on 2026-12-11, and questions 1, 2, and 5 to 12 on 2026-12-14. The maintainer decided question 14 on 2026-12-16. Question 13 is open.
+The maintainer decided questions 3 and 4 on 2026-12-11, and questions 1, 2, and 5 to 12 on 2026-12-14. The maintainer decided question 14 on 2026-12-16. The trial build raised questions 15 to 18, and the maintainer decided them on 2026-12-16. Question 13 is open.
 
 1. **Who reads the three documents?** No one has a copy of ISO/IEC 14496-15, 14496-14, or 14496-1. **Decision:** the reference software of MPEG is the source. The RFC keeps the statement that no one read the documents. The acceptance does not wait for a reader.
 2. **Does `writeAvcC` throw for a High profile with no last four fields?** Neither hls.js nor Shaka Player writes such fields for any profile. **Decision:** `writeAvcC` throws for the profiles 100, 110, 122, and 144. `readAvcC` accepts such a box.
@@ -646,6 +657,10 @@ The maintainer decided questions 3 and 4 on 2026-12-11, and questions 1, 2, and 
 12. **Which value has the reserved bit of the DecoderConfigDescriptor?** The reference software of MPEG, hls.js, and FFmpeg write 1. **Decision:** `writeEsds` writes 1, and `readEsds` accepts both values.
 13. **Does the next major release add the new readers and writers to the default configurations?** That change removes the exception of question 5. Code that reads `bytes` of an `avcC` box then breaks. No recommendation yet.
 14. **Does `writeInitSegment` write `pssh` boxes?** Shaka Player and dash.js write `pssh` boxes in the `moov` box. **Decision:** yes, from an optional list on the track.
+15. **What does `readEsds` do with descriptors in another order, a byte after the last descriptor, or a length that does not match?** A scan of 267 local files found 16 different `esds` boxes, and none has such a case. **Decision:** `readEsds` returns `undefined`, so the box stays a raw box.
+16. **What does `readAvcC` do with bytes after the last field?** The same scan found 27 different `avcC` boxes, and none has such bytes. **Decision:** `readAvcC` returns `undefined`.
+17. **What does a reader do with a box that ends inside a field?** **Decision:** the reader throws a `RangeError`, as every field function of the package does. A length that does not match returns `undefined`, by question 15.
+18. **Which value have the reserved bits of `avcC`?** One of the 27 `avcC` boxes of the scan has a reserved bit of 0. **Decision:** `writeAvcC` writes 1, and `readAvcC` accepts both values.
 
 ## Future possibilities
 
