@@ -9,10 +9,8 @@ The lead session is the only writer of this file. It updates a row after each me
 | Item | Commit | Date |
 |---|---|---|
 | `feat/transmux` base on `main` | 319447003 | 2026-12-16 |
-| RFC 826, `rfc/mpeg-ts-transmuxer` | 3b0b21aaf | 2026-12-16 |
+| RFC 826, `rfc/mpeg-ts-transmuxer` | d6ae9410f | 2026-12-16 |
 | RFC 827, `rfc/iso-bmff-segment-writers` | fdd5e5316 | 2026-12-16 |
-
-The recorded commit of RFC 826 does not have rulings 1 to 3 of 2026-12-16. Step B1 starts after the push of those rulings.
 
 ## Steps
 
@@ -21,11 +19,11 @@ States: `todo`, `in progress`, `in review`, `merged`, `done`, `blocked`. A step 
 | Step | State | Branch | Pull request | Merge commit | Note |
 |---|---|---|---|---|---|
 | R1 | done | `feat/transmux` | 826, 827 | | The branch is pushed. Both RFC pull requests have the new base (2026-12-16). |
-| R2 | in progress | `rfc/mpeg-ts-transmuxer` | 826 | | Rulings 1 to 3 are a local commit. Not pushed. |
+| R2 | done | `rfc/mpeg-ts-transmuxer` | 826 | | Rulings 1 to 3 are commit d6ae9410f of RFC 826. |
 | F1 | todo | | | | Survey of public test files. The maintainer decides for each source. |
 | A1 | todo | | | | |
 | A2 | todo | | | | |
-| B1 | todo | | | | Needs the push of step R2 |
+| B1 | todo | | | | |
 | B2 | todo | | | | |
 | B3 | todo | | | | Needs A1 and F1 |
 | B4 | todo | | | | Needs A2 |
@@ -82,3 +80,4 @@ None. The questions of both RFCs are part of step R3.
 
 | Date | RFC | Old commit | New commit | Steps added |
 |---|---|---|---|---|
+| 2026-12-16 | 826 | 3b0b21aaf | d6ae9410f | None. No step had started. The commit has rulings 1 to 3. |

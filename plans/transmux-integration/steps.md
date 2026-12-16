@@ -75,6 +75,7 @@ Notes for the steps:
 - B3 keeps the timestamp rules 7 to 11 and the state rules 5 and 6 in the demuxer.
 - B3 has tests with defective input. The cases are a lost sync byte, a truncated packet, and a PES length that exceeds the input. One more case is a PMT that never arrives. Each test must end, and each test checks the thrown code or the defect. The advisory GHSA-f2r7 of `@svta/cml-id3` was a loop on defective input.
 - B4 compares its output with the demuxer example of RFC 826, which keeps every parameter set.
+- B4 and B5 write no MP3 track. `mpegAudioCodec` is a codec for the demuxer only (ruling of 2026-12-16).
 - Each step adds its changelog entry, its TSDoc examples, and the regenerated API report.
 
 Done criteria for B3 and B4:
@@ -86,10 +87,15 @@ Done criteria for B3 and B4:
 
 ### Fixtures
 
-The repository has no TS file. The plan uses two sources:
+The repository has no TS file. The maintainer ruled on three sources (2026-12-16):
 
-- Committed fixtures come from `ffmpeg` with synthetic video and audio. Each file is small. The script that makes them is in the repository.
-- The caption stream and the production samples stay outside the repository. Step M7 reads them from a local folder.
+- Files from `ffmpeg` with synthetic video and audio. The script that makes them is in the repository.
+- The test files of Shaka Player, with an entry in `NOTICE.md`.
+- Test files and example streams of other projects and sites, such as the HLS examples of Apple.
+
+Step F1 is a survey of the third source. The survey lists each source with its URL, its codecs, its size, and its licence statement. The maintainer then decides for each source: a committed file, or a file that a script downloads to a local folder. F1 ends before B3 starts. F1 also looks for a sample of each codec of the second release.
+
+The production samples stay outside the repository.
 
 ## Steps for the measurements
 
@@ -122,7 +128,7 @@ Rules for the measurements:
 | R3 | Write the numbers of M1 to M9 into both RFCs. Answer questions 1 to 4 of RFC 826 and question 13 of RFC 827. | Lead, maintainer |
 | R4 | Record both Final Decisions. Merge both RFC pull requests into `feat/transmux`. Compare each merged RFC with its recorded commit. | Maintainer, lead |
 | R5 | File an issue for each follow-up. Delete `plans/transmux-integration` and `plans/mpeg-ts-transmuxer`. Open the pull request from `feat/transmux` to `main` with a merge commit. | Lead, maintainer |
-| R6 | Release prep: `@svta/cml-iso-bmff` 3.1.0 and the first version of `@svta/cml-transmux`. Both RFCs get the status `implemented`. Then follow "Publishing a New Package" of `AGENTS.md`. | Lead, maintainer |
+| R6 | Release prep: `@svta/cml-iso-bmff` 3.1.0 and `@svta/cml-transmux` 0.1.0. Both RFCs get the status `implemented`. Then follow "Publishing a New Package" of `AGENTS.md`. | Lead, maintainer |
 
 Follow-up issues of step R5: the second release (HEVC, AC-3, E-AC-3, with `hvcC`, `dac3`, and `dec3`), SAMPLE-AES, and the repairs as separate exports.
 
@@ -130,7 +136,7 @@ Follow-up issues of step R5: the second release (HEVC, AC-3, E-AC-3, with `hvcC`
 
 | Phase | iso-bmff session | transmux sessions | Lead session |
 |---|---|---|---|
-| 1 | A1 | B1, then B2 | R1, R2 |
+| 1 | A1 | B1, then B2 | R1, R2, F1 |
 | 2 | A2 | B3 | Reviews |
 | 3 | | B4, then B5 | Reviews |
 | 4 | | B6 | M1 to M9 start, R3 |

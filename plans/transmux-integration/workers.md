@@ -31,6 +31,7 @@ A subagent is correct for work that returns one result to its session. Each suba
 | Readers | Reader of ADTS headers and frames | `sonnet` | medium |
 | Readers | Reader of MPEG audio headers and frames | `sonnet` | medium |
 | Core | Read how hls.js and Shaka Player handle one case, with file lines | `Explore` | default |
+| Lead | F1: the survey of public test files, with the licence statement of each source | `sonnet` | medium |
 | Measurements | M1 bundle probes | `sonnet` | medium |
 | Measurements | M8 conformance comparison | `sonnet` | medium |
 
