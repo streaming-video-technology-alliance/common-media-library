@@ -50,7 +50,7 @@ Each codec is a separate export. An adopter that imports only H.264 and AAC rece
 |---|---|---|---|---|
 | C1 | H.264 | 0x1b | no | First |
 | C2 | AAC with ADTS | 0x0f | yes | First |
-| C3 | MPEG-1 and MPEG-2 audio (MP3) | 0x03, 0x04 | yes | First |
+| C3 | MPEG-1 and MPEG-2 audio (MP3) | 0x03, 0x04 | no conversion | First, demuxer only |
 | C4 | ID3 timed metadata | 0x15 | not applicable | First |
 | C5 | HEVC | 0x24 | no | Second |
 | C6 | AC-3 | 0x81 | yes | Second |
@@ -231,6 +231,9 @@ The maintainer decided these points after a review of the RFC. The RFC has the r
 | TS playlist with `EXT-X-MAP` | Not supported in the first release. A segment with no PAT and no PMT is an error. |
 | Parameter sets in the demuxer result | The demuxer removes no parameter set. Only the transmuxer removes a set. |
 | Fraction of a 90 kHz unit | An audio end time and the `duration` of an audio defect can have a fraction. No rounding. |
+| Parameter type of `createTsDemuxer` | Its own type, `TsDemuxerConfig`, with the field `codecs`. |
+| MP3 output | The first release writes no MP3 track in MP4. `mpegAudioCodec` is a codec for the demuxer only. |
+| `mpegAudioCodec` in a transmuxer | A compile error. A codec for a transmuxer has its own type. |
 
 The LG TV with webOS 22 does not accept `video/mp2t` in MSE. See `research.md`.
 
@@ -240,4 +243,3 @@ The LG TV with webOS 22 does not accept `video/mp2t` in MSE. See `research.md`.
 2. **TS parser of the other target TVs.** Do Tizen and a TV with Chrome 53 accept `video/mp2t` in MSE? Nobody tested it.
 3. **Codec list of the first release.** HEVC and AC-3 in TS are in the full build of hls.js only, behind a build flag.
 4. **Packed AAC without conversion.** The tested TV played packed AAC from an `audio/aac` buffer. Does the first release need the packed audio transmuxer?
-5. **MP3 output.** The tested TV reports no support for MP3 in MP4. It reports support for `audio/mpeg`.

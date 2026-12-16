@@ -221,6 +221,32 @@ const transmuxer = createPackedAudioTransmuxer({ codec: aacCodec })
 
 The `codec` must be an audio codec. A video codec is a compile error.
 
+### Read MP3
+
+The transmuxers write no MP3 track. `mpegAudioCodec` is a codec for `createTsDemuxer` only. A player appends the frames of the demuxer to an `audio/mpeg` buffer.
+
+```ts
+import { createTsDemuxer, mpegAudioCodec } from '@svta/cml-transmux'
+
+const demuxer = createTsDemuxer({ codecs: [mpegAudioCodec] })
+
+export function readMp3Frames(segment: Uint8Array): Uint8Array[] {
+	const frames: Uint8Array[] = []
+
+	for (const track of demuxer.flush(segment).tracks) {
+		for (const sample of track.samples) {
+			frames.push(...sample.units)
+		}
+	}
+
+	return frames
+}
+```
+
+Each frame is a view over the input. `mpegAudioCodec` in the config of a transmuxer is a compile error.
+
+A packed audio segment with MP3 needs no conversion. The player appends the segment to an `audio/mpeg` buffer. `getId3Timestamp` of `@svta/cml-id3` returns the first timestamp for `timestampOffset`.
+
 ## Reference-level explanation
 
 ### Exports of the first release
@@ -230,7 +256,8 @@ The `codec` must be an audio codec. A video codec is a compile error.
 | `createTsTransmuxer` | function | TS to fragmented MP4 |
 | `createPackedAudioTransmuxer` | function | Packed audio to fragmented MP4 |
 | `createTsDemuxer` | function | TS to samples |
-| `avcCodec`, `aacCodec`, `mpegAudioCodec` | constant | One codec each. `avcCodec` is a video codec. The other two are audio codecs. |
+| `avcCodec`, `aacCodec` | constant | One codec each, for the demuxer and the transmuxers. `avcCodec` is a video codec. `aacCodec` is an audio codec. |
+| `mpegAudioCodec` | constant | The audio codec for MP3. For the demuxer only. |
 | `TransmuxError` | class | The error of the package, with a `code` |
 
 The segment writers are not in this package. See [Use of other packages](#use-of-other-packages). HEVC, AC-3, and E-AC-3 are later additions. See [Future possibilities](#future-possibilities).
@@ -248,9 +275,14 @@ export type PackedAudioTransmuxerConfig = {
 	codec: TransmuxCodec<'audio'>
 }
 
-export type TransmuxCodec<T extends 'video' | 'audio' = 'video' | 'audio'> = {
+export type DemuxCodec<T extends 'video' | 'audio' = 'video' | 'audio'> = {
 	/** The media type of the codec. */
 	readonly type: T
+}
+
+export type TransmuxCodec<T extends 'video' | 'audio' = 'video' | 'audio'> = DemuxCodec<T> & {
+	/** The container of the output. A codec with no MP4 output is a `DemuxCodec` only. */
+	readonly container: 'mp4'
 }
 
 export type TsTransmuxer = {
@@ -316,11 +348,20 @@ export type StreamDefect = {
 
 An end time includes the duration of a sample. So `endPts` is the end of the time range that the track adds to a buffer. An end time of an audio track can have a fraction of a unit. So can the `duration` of an audio defect. The package does not round these values.
 
-A `TransmuxCodec` has one public member, `type`. An adopter passes the object in `codecs` or in `codec` and does not call its other members. Those members are not part of the public contract, so a later release can change them.
+A `DemuxCodec` has one public member, `type`. A `TransmuxCodec` has a second public member, `container`. An adopter passes the object in `codecs` or in `codec` and does not call its other members. Those members are not part of the public contract, so a later release can change them.
+
+`avcCodec` and `aacCodec` are `TransmuxCodec` objects. `mpegAudioCodec` is a `DemuxCodec<'audio'>`. A `TransmuxCodec` is also a `DemuxCodec`, so the demuxer accepts all three.
 
 ### The demuxer
 
 ```ts
+export type TsDemuxerConfig = {
+	/** The codecs that the demuxer reads. A stream of another type produces an `UNSUPPORTED_STREAM` defect. */
+	codecs: readonly DemuxCodec[]
+}
+
+export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer
+
 export type TsDemuxer = {
 	push(data: Uint8Array): DemuxResult
 	flush(data?: Uint8Array): DemuxResult
@@ -338,8 +379,11 @@ export type DemuxedTrack = {
 	type: 'video' | 'audio'
 	codec: string
 	timescale: number
-	/** The codec configuration box of the sample entry, such as `avcC` or `esds`. `IsoRawBox` is a type of `@svta/cml-iso-bmff`. */
-	config: IsoRawBox
+	/**
+	 * The codec configuration box of the sample entry, such as `avcC` or `esds`. `IsoRawBox` is a type of `@svta/cml-iso-bmff`.
+	 * Absent for a track of `mpegAudioCodec`.
+	 */
+	config?: IsoRawBox
 	width?: number
 	height?: number
 	channelCount?: number
@@ -364,7 +408,7 @@ export type MediaSample = {
 
 `createTsTransmuxer` calls the demuxer and the segment writers of `@svta/cml-iso-bmff`. It adds the sequence number and the comparison that decides when `init` is present. It also removes a parameter set by rule 16.
 
-`config` is a raw box. `writeInitSegment` copies a raw box, so the caller needs no writer for it. `readAvcC` and `readEsds` return its fields.
+`config` is a raw box. `writeInitSegment` copies a raw box, so the caller needs no writer for it. A track of `mpegAudioCodec` has no `config`, because the transmuxers write no MP3 track. `readAvcC` and `readEsds` return its fields.
 
 This example writes a track of the demuxer with the segment writers. An adopter changes `track.samples` before the call of `writeMedia`.
 
@@ -391,7 +435,7 @@ export function writeVideoInit(track: DemuxedTrack): Uint8Array<ArrayBuffer> {
 				frameCount: 1,
 				compressorName: '',
 				depth: 24,
-				boxes: [track.config],
+				boxes: track.config ? [track.config] : [],
 			},
 		},
 		{ writers: { avc1: writeAvc1 } },
@@ -599,6 +643,10 @@ A factory function returns a plain object. A minifier can shorten its internals,
 | A time below 0 set to 0, as in hls.js | That change is a repair, and the default repairs nothing |
 | A `RangeError` of `@svta/cml-iso-bmff` for a value of the stream | The adopter then catches two error classes |
 | A check of the codec at the call of `createPackedAudioTransmuxer` | The mistake then shows only at run time. A type shows it at compile time. |
+| An MP3 track with the `.mp3` sample entry, as in hls.js and Shaka Player | No tested target accepts MP3 in MP4. `AudioSampleEntryType` of `@svta/cml-iso-bmff` has no `.mp3`. |
+| An MP3 track with the `mp4a` sample entry and an `esds` box | Neither player writes that layout. The tested Chromium build reports no support for `mp4a.6b` and `mp4a.69`. |
+| An `UNSUPPORTED_STREAM` defect, or an error, for `mpegAudioCodec` in a transmuxer | The mistake then shows only at run time. A type shows it at compile time. |
+| One config type for `createTsDemuxer` and `createTsTransmuxer` | A later option of the transmuxer only then also appears on the demuxer |
 | `endPts` as the PTS of the last sample | With B-frames, the last sample does not have the highest PTS. The caller must also add a duration that the result does not have. |
 | The PTS difference as the duration of an audio sample | A small PTS error then changes a duration by one sample. hls.js uses that design for MP3 and AC-3 only. Shaka Player writes the frame size. |
 | `reset(expectedTime, timescale)`, with the track times in `timescale` units | Two units for time stay on the API. A call with the wrong pair compiles. |
@@ -626,7 +674,7 @@ Designs that this RFC takes from the two players:
 
 1. **Do Tizen and a TV with Chrome 53 accept TS in MSE?** The tested TV does not. No test ran on the other targets of the first adopter.
 2. **Is the packed audio transmuxer necessary in the first release?** Chrome reports support for `audio/aac`. The tested TV played a packed AAC segment from an `audio/aac` buffer. The player then sets `timestampOffset` from the ID3 timestamp. Firefox does not accept `audio/aac`. Recommendation: keep the export, because one output format for all platforms is simpler for a player.
-3. **Which output does MP3 need?** The tested TV reports no support for MP3 in MP4. It reports support for `audio/mpeg`. A player on that TV can pass the frames of `createTsDemuxer` to an `audio/mpeg` buffer. The alternative is an output option of the transmuxer.
+3. **Which output does MP3 need?** The tested TV reports no support for MP3 in MP4. It reports support for `audio/mpeg`. A player on that TV can pass the frames of `createTsDemuxer` to an `audio/mpeg` buffer. The alternative is an output option of the transmuxer. **Decision of 2026-12-16:** the first release writes no MP3 track in MP4. `mpegAudioCodec` is a codec for the demuxer only. A Chromium 156 build of a desktop application also reports no support for MP3 in MP4. That build reports support for `audio/mpeg`. hls.js appends the frames to an `audio/mpeg` buffer when the browser accepts that type.
 4. **Does each target read a changed parameter set from a sample of an `avc1` track?** hls.js and Shaka Player depend on that behaviour. The trial build must test a stream with such a change on each target. A second point is open. A caller that uses only `push` can get many results that do not start with a sync sample. The next `init` is then late.
 
 ## Future possibilities
@@ -637,6 +685,7 @@ Designs that this RFC takes from the two players:
 - One initialization segment with two tracks, for one `SourceBuffer`.
 - A probe that reads the first timestamp of a segment from the PES headers.
 - The map section of a TS playlist with an `EXT-X-MAP` tag, as an input before the first segment.
+- An MP3 track in MP4, when a target accepts that output.
 
 ## Final Decision
 
