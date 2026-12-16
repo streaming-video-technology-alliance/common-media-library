@@ -20,7 +20,7 @@ States: `todo`, `in progress`, `in review`, `merged`, `done`, `blocked`. A step 
 |---|---|---|---|---|---|
 | R1 | done | `feat/transmux` | 826, 827 | | The branch is pushed. Both RFC pull requests have the new base (2026-12-16). |
 | R2 | done | `rfc/mpeg-ts-transmuxer` | 826 | | Rulings 1 to 3 are commit d6ae9410f of RFC 826. |
-| F1 | in progress | | | | Survey of public test files, started 2026-12-16. The maintainer decides for each source. |
+| F1 | done | | | | The survey is in "Fixture sources". Ruling 8 has the decision. |
 | A1 | in progress | | | | Session `iso-bmff-a1`, started 2026-12-16 |
 | A2 | todo | | | | |
 | B1 | in progress | | | | Session `transmux-readers`, started 2026-12-16 |
@@ -56,6 +56,7 @@ The maintainer ruled on each row. The words in quotation marks are the selected 
 | 5 | 2026-12-16 | The first release of `@svta/cml-transmux` has the version 0.1.0. | "0.1.0" | R6 |
 | 6 | 2026-12-16 | The fixtures are `ffmpeg` files, the test files of Shaka Player, and other test files of other projects and sites, such as the HLS examples of Apple. | "ffmpeg plus Shaka files, and any other test/demo assets we can find in other projects or site" | F1, B3 |
 | 7 | 2026-12-16 | The lead session commits a change of this file directly to `feat/transmux`. | "Direct commit" | This file |
+| 8 | 2026-12-16 | Third-party test files are committed, with an entry in `NOTICE.md` for each source. The files of the Apple examples are included. | "All, Apple included" | B3 |
 
 Additions of the lead that have no ruling:
 
@@ -71,6 +72,27 @@ Additions of the lead that have no ruling:
 | LG TV with webOS 22, 2026-12-11 | Not supported. The record of that probe does not list the tested codec strings. | Supported |
 
 Both players write the `.mp3` sample entry: `mp4-generator.ts:781` of hls.js and `mp4_generator.js:385` of Shaka Player. hls.js selects an `audio/mpeg` buffer first (`mp4-remuxer.ts:402`). `AudioSampleEntryType` of `@svta/cml-iso-bmff` has no `.mp3`.
+
+## Fixture sources
+
+A subagent of the lead made this survey on 2026-12-16. It downloaded no media file.
+
+| Source | Licence | Files of use | Checked by |
+|---|---|---|---|
+| Apple advanced example, `img_bipbop_adv_example_ts` | No licence found. The page says "This example is for testing only." | TS with H.264 video only, packed AAC, packed AC-3, packed E-AC-3 | The survey read the playlists. |
+| Shaka Player, `test/test/assets` | Apache-2.0 for the repository. No origin for a file. | TS with H.264 and AAC, MP3, AC-3, E-AC-3, HEVC, ID3, B-frames, a rollover, a gap. Packed AAC, MP3, AC-3, E-AC-3. | The survey ran `ffprobe`. |
+| mux.js, `test/segments` | Apache-2.0 for the repository. No origin for a file. | TS with captions (by the file name), packed AAC, a PAT and PMT in the middle of a file | The survey read the file list only. |
+| videojs/http-streaming, `test/segments` | Apache-2.0 for the repository. No origin for a file. | Packed AAC and AC-3 with ID3, ID3 in TS, captions, PTS and DTS cases | The survey read the file list only. |
+
+Facts that the lead checked:
+
+- `captions-test.ts` of Shaka Player has 453 `GA94` marks, so the file has caption data.
+- `hls-ts-h264/fileSequence0.ts` of Shaka Player has 282,376 bytes. The survey reports the same size for the first segment of the Apple example. That file has 180 `GA94` marks.
+- The TS and packed audio files of Shaka Player have 44 MB in total. Step B3 selects a small set.
+
+No source has these cases: a segment that does not start with a key frame, a changed SPS or PPS, an audio gap, and SAMPLE-AES in TS. The tests make these cases from `ffmpeg` files and byte edits.
+
+Before a download, step B3 reports each file with its URL and its size.
 
 ## Open decisions
 
