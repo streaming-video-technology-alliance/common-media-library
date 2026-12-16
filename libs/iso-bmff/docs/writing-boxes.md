@@ -27,7 +27,7 @@ A writer throws a `RangeError` for a value that its field cannot hold. A writer 
 - A byte field takes a `Uint8Array` or an array of integers from 0 to 255. `systemId` and each `kid` of `pssh`, and `defaultKid` of `tenc`, have 16 bytes.
 - Each part of a packed field fits its bits, such as `referencedSize` of a `sidx` reference with 31 bits.
 - `fieldSize` of `stz2` is 4, 8, or 16.
-- A list fits its count field. The limits are 65535 references in `sidx`, 65535 subsamples in one `subs` entry, and 255 bytes in `defaultConstantIv` of `tenc`. With an `isShortRef` of 1, the limit of an `ssrt` box is 127 entries. With an `isShortRef` of 0, the limit is 32767 entries.
+- A list fits its count field. The limits are 65535 references in `sidx`, 65535 subsamples in one `subs` entry, and 255 bytes in `defaultConstantIv` of `tenc`. An `avcC` box has at most 31 sequence parameter sets, 255 picture parameter sets, and 255 sequence parameter set extensions. With an `isShortRef` of 1, the limit of an `ssrt` box is 127 entries. With an `isShortRef` of 0, the limit is 32767 entries.
 
 A field with a default in the specification, such as `pre_defined`, is optional and writes that default. Two cases throw a `TypeError` of the JavaScript engine: a missing list field, such as `entries` of a `stts` box, and a `bigint` in a fixed-point field.
 
@@ -163,6 +163,76 @@ console.log(pssh.length); // 52
 ```
 
 To find the `pssh` box of a key system in init data, use `@svta/cml-drm`.
+
+## Writing `avcC` and `esds` boxes
+
+`writeAvcC` and `writeEsds` write the codec configuration boxes of a sample entry. `createDefaultWriterConfig` has neither writer. Put the writer of each box in the `writers` map, next to the writer of its sample entry:
+
+```typescript
+import { writeAvc1, writeAvcC, writeIsoBox, type AvcConfigurationBox } from "@svta/cml-iso-bmff";
+
+declare const sps: Uint8Array;
+declare const pps: Uint8Array;
+
+const avcC: AvcConfigurationBox = {
+	type: "avcC",
+	configurationVersion: 1,
+	avcProfileIndication: 77,
+	profileCompatibility: 0,
+	avcLevelIndication: 31,
+	lengthSizeMinusOne: 3,
+	sequenceParameterSets: [sps],
+	pictureParameterSets: [pps],
+};
+
+const avc1 = writeIsoBox(
+	{
+		type: "avc1",
+		dataReferenceIndex: 1,
+		width: 1280,
+		height: 720,
+		horizResolution: 72,
+		vertResolution: 72,
+		frameCount: 1,
+		compressorName: "",
+		depth: 24,
+		boxes: [avcC],
+	},
+	{ writers: { avc1: writeAvc1, avcC: writeAvcC } },
+);
+```
+
+Neither writer reads the content of a parameter set or of `decoderSpecificInfo`. Your code supplies the profile fields and the level field of `avcC`.
+
+`writeAvcC` writes `chromaFormat`, the two bit depth fields, and `sequenceParameterSetExts` only if `chromaFormat` is not `undefined`. The two bit depth fields are then required. For the profiles 100, 110, 122, and 144, `writeAvcC` throws a `RangeError` if `chromaFormat` is `undefined`. hls.js and Shaka Player write a box of these profiles with no such fields. To copy such a box from a file, keep it as a raw box.
+
+`writeEsds` writes one ES_Descriptor with a DecoderConfigDescriptor and an SLConfigDescriptor with the value 2. The writer writes a DecoderSpecificInfo only if `decoderSpecificInfo` is not `undefined`:
+
+```typescript
+import { writeEsds, writeIsoBox } from "@svta/cml-iso-bmff";
+
+const esds = writeIsoBox(
+	{
+		type: "esds",
+		version: 0,
+		flags: 0,
+		esId: 1,
+		streamPriority: 0,
+		objectTypeIndication: 0x40,
+		streamType: 5,
+		bufferSizeDb: 0,
+		maxBitrate: 128000,
+		avgBitrate: 128000,
+		// The AudioSpecificConfig of AAC-LC with 48 kHz and 2 channels.
+		decoderSpecificInfo: new Uint8Array([0x11, 0x90]),
+	},
+	{ writers: { esds: writeEsds } },
+);
+
+console.log(esds.length); // 39
+```
+
+A read and then a write of an `esds` box can change two parts of the box. The writer writes each descriptor length field with the fewest bytes, and it writes 1 in the reserved bit of the DecoderConfigDescriptor. No other byte changes.
 
 ## Streaming boxes
 
