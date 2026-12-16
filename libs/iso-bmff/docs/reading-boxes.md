@@ -447,8 +447,12 @@ Each parameter set and `decoderSpecificInfo` is a view of the input. Neither rea
 Each reader returns `undefined` for some boxes, and `readIsoBoxes` then keeps the box as a raw box:
 
 - `readAvcC` returns `undefined` if `configurationVersion` is not 1.
+- `readAvcC` returns `undefined` if the box has bytes after `sequenceParameterSetExts`.
 - `readEsds` returns `undefined` for a version other than 0.
 - `readEsds` returns `undefined` for a box that `EsdBox` cannot hold. Examples are an ES_Descriptor with the flag for a URL, a descriptor other than the four descriptors of `EsdBox`, and an SLConfigDescriptor with a value other than 2. The TSDoc of `readEsds` lists each case.
+- `readEsds` returns `undefined` for a box with no ES_Descriptor, and for an ES_Descriptor length that passes the end of the box.
+
+Both readers throw a `RangeError` if a fixed field passes the end of the box.
 
 If your code needs `decoderSpecificInfo` of such a box, read the `bytes` of the raw box.
 

@@ -1123,8 +1123,12 @@ Each parameter set and `decoderSpecificInfo` is a view of the input. Neither rea
 Each reader returns `undefined` for some boxes, and `readIsoBoxes` then keeps the box as a raw box:
 
 - `readAvcC` returns `undefined` if `configurationVersion` is not 1.
+- `readAvcC` returns `undefined` if the box has bytes after `sequenceParameterSetExts`.
 - `readEsds` returns `undefined` for a version other than 0.
 - `readEsds` returns `undefined` for a box that `EsdBox` cannot hold. Examples are an ES_Descriptor with the flag for a URL, a descriptor other than the four descriptors of `EsdBox`, and an SLConfigDescriptor with a value other than 2. The TSDoc of `readEsds` lists each case.
+- `readEsds` returns `undefined` for a box with no ES_Descriptor, and for an ES_Descriptor length that passes the end of the box.
+
+Both readers throw a `RangeError` if a fixed field passes the end of the box.
 
 If your code needs `decoderSpecificInfo` of such a box, read the `bytes` of the raw box.
 
@@ -2215,6 +2219,8 @@ const avc1 = writeIsoBox(
 Neither writer reads the content of a parameter set or of `decoderSpecificInfo`. Your code supplies the profile fields and the level field of `avcC`.
 
 `writeAvcC` writes `chromaFormat`, the two bit depth fields, and `sequenceParameterSetExts` only if `chromaFormat` is not `undefined`. The two bit depth fields are then required. For the profiles 100, 110, 122, and 144, `writeAvcC` throws a `RangeError` if `chromaFormat` is `undefined`. hls.js and Shaka Player write a box of these profiles with no such fields. To copy such a box from a file, keep it as a raw box.
+
+`writeAvcC` writes 1 in each reserved bit. `readAvcC` accepts a reserved bit of 0 or 1. A read and then a write can therefore change the reserved bits of a box, and no other byte changes.
 
 `writeEsds` writes one ES_Descriptor with a DecoderConfigDescriptor and an SLConfigDescriptor with the value 2. The writer writes a DecoderSpecificInfo only if `decoderSpecificInfo` is not `undefined`:
 

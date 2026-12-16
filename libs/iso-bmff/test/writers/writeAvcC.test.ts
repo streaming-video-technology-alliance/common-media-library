@@ -90,7 +90,7 @@ describe('writeAvcC', function () {
 		assert.deepStrictEqual(write(parsed), source)
 	})
 
-	it('should write 1 in each reserved bit', function () {
+	it('rule 9: should write 1 in each reserved bit', function () {
 		const bytes = write(
 			avcC({
 				lengthSizeMinusOne: 0,
@@ -103,6 +103,39 @@ describe('writeAvcC', function () {
 		)
 
 		assert.deepStrictEqual(bytes, avcCBox(1, 66, 0x40, 31, 0xfc, 0xe0, 0, 0xfc, 0xf8, 0xf8, 0))
+	})
+
+	it('rule 9: should write 1 in each reserved bit of a box that readAvcC reads with reserved bits of 0', function () {
+		const source = avcCBox(
+			1,
+			66,
+			0x40,
+			31,
+			0x01,
+			0x01,
+			0,
+			SPS.length,
+			...SPS,
+			0,
+			0x02,
+			0x04,
+			0x03,
+			0,
+		)
+		const [parsed] = readIsoBoxes(source, { readers: { avcC: readAvcC } })
+
+		assert.ok(isIsoBoxType('avcC', parsed))
+
+		const written = write(parsed)
+		const expected = source.slice()
+
+		expected[12] = 0xfd
+		expected[13] = 0xe1
+		expected[22] = 0xfe
+		expected[23] = 0xfc
+		expected[24] = 0xfb
+
+		assert.deepStrictEqual(written, expected)
 	})
 
 	it('rule 4: should not write the last four fields if chromaFormat is undefined', function () {

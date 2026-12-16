@@ -10,7 +10,7 @@ and this project adheres to
 
 ### Added
 
-- `readAvcC` and `writeAvcC` read and write the AVC Configuration Box (`avcC`). The type `AvcConfigurationBox` describes the box. The layout follows `VCConfigAtom.c` of the MPEG reference software.
+- `readAvcC` and `writeAvcC` read and write the AVC Configuration Box (`avcC`). The type `AvcConfigurationBox` describes the box. `readAvcC` returns `undefined` for a box with bytes after its last field.
 - `readEsds` and `writeEsds` read and write the Elementary Stream Descriptor Box (`esds`). The type `EsdBox` describes the box. `readEsds` returns `undefined` for a box with descriptors that `EsdBox` cannot hold.
 - `IsoBoxMap` now has the keys `avcC` and `esds`. If your program declares `avcC` or `esds` in `IsoCustomBoxMap`, delete that declaration.
 - `createDefaultReaderConfig` and `createDefaultWriterConfig` do not have the new readers and writers. With the default readers, an `avcC` box and an `esds` box are still raw boxes.

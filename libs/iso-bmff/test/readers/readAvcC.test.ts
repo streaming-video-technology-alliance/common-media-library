@@ -68,7 +68,7 @@ describe('readAvcC', function () {
 		})
 	})
 
-	it('should ignore the reserved bits', function () {
+	it('rule 9: should accept a reserved bit of 0 or 1', function () {
 		const avcC = read(
 			avcCBox(1, 66, 0, 30, 0x01, 0x01, 0, SPS.length, ...SPS, 0, 0x02, 0x04, 0x03, 0),
 		)
@@ -145,14 +145,14 @@ describe('readAvcC', function () {
 		assert.deepStrictEqual(avcC.sequenceParameterSetExts, [])
 	})
 
-	it('rule 3: should throw a RangeError for a box that ends inside the last four fields', function () {
+	it('rule 10: should throw a RangeError for a box that ends inside the last four fields', function () {
 		assert.throws(
 			() => readIsoBoxes(avcCBox(...avcCBody(100), 0xfd, 0xf8), { readers: { avcC: readAvcC } }),
 			RangeError,
 		)
 	})
 
-	it('should throw a RangeError for a parameter set that passes the end of the box', function () {
+	it('rule 10: should throw a RangeError for a parameter set that passes the end of the box', function () {
 		assert.throws(
 			() =>
 				readIsoBoxes(avcCBox(1, 77, 0, 30, 0xff, 0xe1, 0, 9, ...SPS), {
@@ -160,6 +160,34 @@ describe('readAvcC', function () {
 				}),
 			RangeError,
 		)
+	})
+
+	it('rule 8: should return a raw box with every byte for a box with bytes after the last four fields', function () {
+		for (const extra of [[0], [1, 2, 3], [0xfd, 0xf8, 0xf8, 0]]) {
+			const bytes = avcCBox(...avcCBody(100), 0xfd, 0xf8, 0xf8, 0, ...extra)
+			const [box] = readIsoBoxes(bytes, { readers: { avcC: readAvcC } })
+
+			assert.ok(box && 'bytes' in box)
+			assert.strictEqual(box.type, 'avcC')
+			assert.deepStrictEqual(box.bytes, bytes)
+		}
+	})
+
+	it('rule 8: should return undefined from a direct call for a box with bytes after the sequence parameter set extensions', function () {
+		const bytes = avcCBox(...avcCBody(77), 0xfd, 0xf8, 0xf8, 1, 0, SPS_EXT.length, ...SPS_EXT, 0)
+		const cursor = createIsoBoxReadCursor(bytes)
+
+		cursor.pos = 8
+
+		assert.strictEqual(readAvcC(cursor), undefined)
+	})
+
+	it('rule 8: should read a box with no last four fields', function () {
+		const avcC = read(avcCBox(...avcCBody(77)))
+
+		assert.strictEqual(avcC.chromaFormat, undefined)
+		assert.strictEqual(avcC.sequenceParameterSetExts, undefined)
+		assert.deepStrictEqual(avcC.pictureParameterSets, [new Uint8Array(PPS)])
 	})
 
 	it('rule 7: should return the profile fields of the box and not of the sequence parameter set', function () {
