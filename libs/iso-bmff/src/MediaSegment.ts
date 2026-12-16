@@ -6,10 +6,10 @@ import type { MediaSegmentSample } from './MediaSegmentSample.ts'
  * @public
  */
 export type MediaSegment = {
-	/** The `track_ID` of the `tfhd` box. */
+	/** The `track_ID` of the `tfhd` box. An integer from 1 to 2^32 - 1. */
 	trackId: number
 
-	/** The `sequence_number` of the `mfhd` box. */
+	/** The `sequence_number` of the `mfhd` box. An integer from 0 to 2^32 - 1. */
 	sequenceNumber: number
 
 	/** The decode time of the first sample, in timescale units. An integer from 0 to 2^53 - 1. */

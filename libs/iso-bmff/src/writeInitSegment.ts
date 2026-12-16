@@ -39,7 +39,11 @@ const FORBIDDEN_BRANDS = ['isom', 'avc1', 'iso2', 'iso3', 'iso4']
  * its child boxes, and `writePssh` for a `pssh` box that is not a raw box.
  *
  * The `moov` box has no sample. The three `duration` fields are 0, and the `stts`, `stsc`, `stsz`, and `stco` boxes
- * have no entry. The `pssh` boxes follow the `mvex` box.
+ * have no entry. `creation_time` and `modification_time` of the `mvhd`, `tkhd`, and `mdhd` boxes are 0. The `pssh`
+ * boxes follow the `mvex` box.
+ *
+ * The default brand is `iso6`. The function writes a `compatibleBrands` list of the caller as it is, also if the
+ * list has no major brand.
  *
  * The function needs `TextEncoder`, as `writeHdlr` does.
  *

@@ -322,16 +322,6 @@ describe('writeMediaSegment', function () {
 
 	const ERRORS: [name: string, input: MediaSegment, message: string][] = [
 		[
-			'trackId',
-			segment([], { trackId: 2 ** 32 }),
-			'writeUint32: value must be an integer from 0 to 4294967295, received 4294967296',
-		],
-		[
-			'sequenceNumber',
-			segment([], { sequenceNumber: -1 }),
-			'writeUint32: value must be an integer from 0 to 4294967295, received -1',
-		],
-		[
 			'sampleDuration',
 			segment([sample({ sampleDuration: 1.5 })]),
 			'writeUint32: value must be an integer from 0 to 4294967295, received 1.5',
@@ -355,11 +345,6 @@ describe('writeMediaSegment', function () {
 			'sampleCompositionTimeOffset',
 			segment([sample({ sampleCompositionTimeOffset: 2 ** 31 })]),
 			'writeInt32: value must be an integer from -2147483648 to 2147483647, received 2147483648',
-		],
-		[
-			'nalUnitLengthSize',
-			segment([], { nalUnitLengthSize: 3 as 4 }),
-			'nalUnitLengthSize must be 1, 2, 4, or undefined, received 3',
 		],
 	]
 
@@ -486,6 +471,7 @@ describe('writeMediaSegment', function () {
 			assert.strictEqual(fields, n)
 			assert.strictEqual(moofSize, 88 + 4 * d + 4 * f + 4 * n * samples.length)
 			assert.strictEqual(bytes.length, moofSize + 8 + payload)
+			assert.strictEqual(trun.dataOffset, moofSize + 8)
 		})
 	}
 
@@ -498,5 +484,53 @@ describe('writeMediaSegment', function () {
 
 		assert.strictEqual(bytes.byteOffset, 0)
 		assert.strictEqual(bytes.buffer.byteLength, moofSize + 8 + mdat.data.length)
+	})
+
+	for (const trackId of [0, 2 ** 32, 1.5, -1]) {
+		it(`rule 9: should throw a RangeError for the trackId ${trackId}`, function () {
+			assert.throws(() => writeMediaSegment(segment([sample()], { trackId })), {
+				name: 'RangeError',
+				message: `trackId must be an integer from 1 to 4294967295, received ${trackId}`,
+			})
+		})
+	}
+
+	it('rule 9: should write the trackId 1 and 2^32 - 1', function () {
+		for (const trackId of [1, 0xffffffff]) {
+			assert.strictEqual(
+				parse(writeMediaSegment(segment([sample()], { trackId }))).tfhd.trackId,
+				trackId,
+			)
+		}
+	})
+
+	for (const value of [0, 3, 8, -1, '4' as unknown as number]) {
+		it(`rule 10: should throw a RangeError for the nalUnitLengthSize ${String(value)}`, function () {
+			assert.throws(
+				() => writeMediaSegment(segment([sample()], { nalUnitLengthSize: value as 4 })),
+				{
+					name: 'RangeError',
+					message: `nalUnitLengthSize must be 1, 2, 4, or undefined, received ${String(value)}`,
+				},
+			)
+		})
+	}
+
+	for (const value of [-1, 2 ** 32, 1.5, NaN]) {
+		it(`rule 11: should throw a RangeError that names sequenceNumber for the value ${value}`, function () {
+			assert.throws(() => writeMediaSegment(segment([sample()], { sequenceNumber: value })), {
+				name: 'RangeError',
+				message: `sequenceNumber must be an integer from 0 to 4294967295, received ${value}`,
+			})
+		})
+	}
+
+	it('rule 11: should write the sequenceNumber 0 and 2^32 - 1', function () {
+		for (const sequenceNumber of [0, 0xffffffff]) {
+			assert.strictEqual(
+				parse(writeMediaSegment(segment([], { sequenceNumber }))).mfhd.sequenceNumber,
+				sequenceNumber,
+			)
+		}
 	})
 })
