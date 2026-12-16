@@ -278,7 +278,7 @@ describe('writeInitSegment', function () {
 		assert.strictEqual(tkhd.height, 0)
 	})
 
-	it('should throw a RangeError for a handlerType other than vide and soun', function () {
+	it('rule 5: should throw a RangeError for a handlerType other than vide and soun', function () {
 		assert.throws(() => writeInitSegment(video({ handlerType: 'text' as 'vide' }), VIDEO_WRITERS), {
 			name: 'RangeError',
 			message: "handlerType must be 'vide' or 'soun', received text",
@@ -437,6 +437,15 @@ describe('writeInitSegment', function () {
 				.compatibleBrands,
 			[],
 		)
+	})
+
+	it('rule 8: should write a compatibleBrands list with no major brand as it is', function () {
+		const init = writeInitSegment(
+			video({ majorBrand: 'cmfc', compatibleBrands: ['iso6'] }),
+			VIDEO_WRITERS,
+		)
+
+		assert.deepStrictEqual(find(init, 'ftyp').compatibleBrands, ['iso6'])
 	})
 
 	for (const brand of ['isom', 'avc1', 'iso2', 'iso3', 'iso4']) {

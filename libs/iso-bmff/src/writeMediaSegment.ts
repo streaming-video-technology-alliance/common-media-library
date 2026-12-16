@@ -45,9 +45,11 @@ function writeLength(cursor: IsoBoxWriteCursor, length: number, size: number): v
  *
  * @returns The bytes of the media segment. The result owns its buffer and shares no memory with the input.
  *
- * @throws RangeError if a value does not fit its field, if `baseMediaDecodeTime` is not an integer from 0 to
- * 2^53 - 1, if a byte array is too long for the length field of `nalUnitLengthSize`, or if the `mdat` box has more
- * than 2^32 - 1 bytes.
+ * @throws RangeError if a field of the segment is outside its range: `trackId` from 1 to 2^32 - 1, `sequenceNumber`
+ * from 0 to 2^32 - 1, `baseMediaDecodeTime` from 0 to 2^53 - 1, and `nalUnitLengthSize` 1, 2, 4, or `undefined`. The
+ * function checks these fields before the allocation. The function also throws a `RangeError` if a value of a sample
+ * does not fit its field, if a byte array is too long for the length field of `nalUnitLengthSize`, or if the `mdat`
+ * box has more than 2^32 - 1 bytes.
  *
  * @example
  * {@includeCode ../test/writeMediaSegment.test.ts#example}
@@ -67,9 +69,11 @@ export function writeMediaSegment(segment: MediaSegment): Uint8Array<ArrayBuffer
 	let sameLaterFlags = true
 	let offsets = false
 
+	checkInteger('trackId', segment.trackId, 1, 0xffffffff)
+	checkInteger('sequenceNumber', segment.sequenceNumber, 0, 0xffffffff)
 	checkInteger('baseMediaDecodeTime', segment.baseMediaDecodeTime, 0, Number.MAX_SAFE_INTEGER)
 
-	if (lengthSize !== 0 && lengthSize !== 1 && lengthSize !== 2 && lengthSize !== 4) {
+	if (nalUnitLengthSize !== undefined && lengthSize !== 1 && lengthSize !== 2 && lengthSize !== 4) {
 		failRange('nalUnitLengthSize', '1, 2, 4, or undefined', nalUnitLengthSize)
 	}
 

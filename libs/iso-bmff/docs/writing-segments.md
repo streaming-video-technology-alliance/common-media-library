@@ -114,13 +114,13 @@ The table shows the values of the boxes:
 | `trex` | `default_sample_description_index` is 1. The other default values are 0. |
 | `pssh` | The boxes of `pssh`, after the `mvex` box |
 
-The `moov` box has no sample, so the three `duration` fields are 0. CMAF gives the same value. The track has no input for a duration.
+The `moov` box has no sample, so the three `duration` fields are 0. CMAF gives the same value. The track has no input for a duration. `creation_time` and `modification_time` of the `mvhd`, `tkhd`, and `mdhd` boxes are also 0.
 
 For a video track, the `width` and the `height` of the `tkhd` box come from the sample entry. Pass `width` and `height` on the track for other values. For a raw sample entry, the default is 0.
 
 ### Brands
 
-The default brand of the `ftyp` box is `iso6`. The default of `compatibleBrands` is a list with the major brand. Pass `majorBrand` and `compatibleBrands` for other brands. To mark the output as a CMAF track, add `cmfc` or `cmf2` to `compatibleBrands`.
+The default brand of the `ftyp` box is `iso6`. The default of `compatibleBrands` is a list with the major brand. Pass `majorBrand` and `compatibleBrands` for other brands. The function writes your `compatibleBrands` list as it is, also if the list has no major brand. Clause 4.3 of ISO/IEC 14496-12 recommends the major brand in the list. To mark the output as a CMAF track, add `cmfc` or `cmf2` to `compatibleBrands`.
 
 `writeInitSegment` throws a `RangeError` for the brands `isom`, `avc1`, `iso2`, `iso3`, and `iso4`. `writeMediaSegment` sets the `default-base-is-moof` flag, and clause 8.8.7.1 of ISO/IEC 14496-12 forbids that flag with these five brands.
 
@@ -226,12 +226,17 @@ The function calculates the size of the result before the write. The result is o
 
 `writeMediaSegment` throws a `RangeError` in these cases:
 
+- `trackId` is not an integer from 1 to 2^32 - 1. Clause 8.2.2.3 of ISO/IEC 14496-12 does not allow the `track_ID` 0.
+- `sequenceNumber` is not an integer from 0 to 2^32 - 1.
 - `baseMediaDecodeTime` is not an integer from 0 to 2^53 - 1.
-- A value does not fit its field, such as a `sampleDuration` above 2^32 - 1.
+- `nalUnitLengthSize` is not 1, 2, 4, or `undefined`.
+- A value of a sample does not fit its field, such as a `sampleDuration` above 2^32 - 1.
 - With `nalUnitLengthSize`, a byte array is too long for the length field.
 - The `mdat` box has more than 2^32 - 1 bytes. The function does not write `largesize`.
 
-`writeInitSegment` throws a `RangeError` for a `trackId` outside 1 to 2^32 - 2, and for a `timescale` outside 1 to 2^32 - 1.
+The function checks `trackId`, `sequenceNumber`, `baseMediaDecodeTime`, and `nalUnitLengthSize` before it allocates the result. It checks the values of a sample during the write.
+
+`writeInitSegment` throws a `RangeError` for a `trackId` outside 1 to 2^32 - 2, for a `timescale` outside 1 to 2^32 - 1, and for a `handlerType` other than `vide` and `soun`.
 
 ## Runtime requirements
 
