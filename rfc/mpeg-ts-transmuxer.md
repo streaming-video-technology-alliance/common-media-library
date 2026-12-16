@@ -260,7 +260,7 @@ A packed audio segment with MP3 needs no conversion. The player appends the segm
 | `mpegAudioCodec` | constant | The audio codec for MP3. For the demuxer only. |
 | `TransmuxError` | class | The error of the package, with a `code` |
 | `StreamDefectCode`, `TransmuxErrorCode` | constant and type | An object with one member for each code, and the type of its values |
-| `STREAM_DEFECT_CODE_AUDIO_GAP` and 15 more | constant | One constant for each code. See [Constants for the codes](#constants-for-the-codes). |
+| `STREAM_DEFECT_CODE_AUDIO_GAP` and 19 more | constant | One constant for each code. See [Constants for the codes](#constants-for-the-codes). |
 
 The segment writers are not in this package. See [Use of other packages](#use-of-other-packages). HEVC, AC-3, and E-AC-3 are later additions. See [Future possibilities](#future-possibilities).
 
@@ -388,6 +388,9 @@ export type DemuxedTrack = {
 	config?: IsoRawBox
 	width?: number
 	height?: number
+	/** The pixel aspect ratio of the SPS, as the two fields of the `pasp` box. Absent if the SPS states no ratio. */
+	hSpacing?: number
+	vSpacing?: number
 	channelCount?: number
 	sampleRate?: number
 	samples: MediaSample[]
@@ -466,6 +469,8 @@ The times of a sample are in 90 kHz units, and `baseMediaDecodeTime` is in `time
 
 The output of this example keeps every parameter set in its samples, as in hls.js and Shaka Player. See [Why `avc1` and where the parameter sets are](#why-avc1-and-where-the-parameter-sets-are) for the risk.
 
+The example writes no `pasp` box. An adopter adds that box to `boxes` as a raw box, from `hSpacing` and `vSpacing`.
+
 ### Contract
 
 Input:
@@ -482,7 +487,7 @@ State:
 
 Timestamps:
 
-7. The demuxer extends each 33-bit PTS and DTS. It adds or subtracts 2^33 until the value is within 2^32 of the previous timestamp of the same stream. After `reset(expectedTime)`, the first timestamp uses `expectedTime` in place of the previous timestamp. After `reset()` with no argument, the first timestamp stays as it is.
+7. The demuxer extends each 33-bit PTS and DTS. It adds or subtracts 2^33 while the difference from the previous timestamp of the same stream is more than 2^32. After `reset(expectedTime)`, the first timestamp uses `expectedTime` in place of the previous timestamp. After `reset()` with no argument, the first timestamp stays as it is.
 8. The `tfdt` box has version 1 and holds the first DTS of the fragment in `timescale` units.
 9. The duration of an audio sample is the frame size of the codec, such as 1024 for AAC-LC. The time of an audio sample is the `tfdt` time plus the durations of the earlier samples. The PTS of a later PES packet does not change that time.
 10. The duration of a video sample is the DTS of the next sample minus its own DTS. `push` therefore keeps the last video sample until the next sample arrives.
@@ -506,6 +511,17 @@ Video samples:
 
 20. A video sample starts at each access unit delimiter NAL unit. If the demuxer found no access unit delimiter since the last `reset`, a video sample starts at each PES packet.
 21. A video sample has the PTS and the DTS of the PES packet in which the sample starts.
+22. The demuxer reads the pixel aspect ratio of the SPS. If the ratio is present and is not 1:1, the `avc1` sample entry has a `pasp` box with that ratio.
+
+Input buffers:
+
+23. The demuxer can keep views over a buffer of `push`. The caller must not change that buffer before the next `flush` or `reset` returns.
+
+Packets:
+
+24. The expected continuity counter of a packet with a payload is the previous counter of the same PID plus 1, modulo 16. For a packet with no payload, the expected counter is the previous counter. The first packet of a PID has no expected counter. Neither has a packet with the discontinuity indicator.
+25. A packet with a payload that repeats the counter of the previous packet of the same PID is a duplicate packet. The demuxer removes one duplicate packet after each original packet, with no report. See [Duplicate packets](#duplicate-packets).
+26. The demuxer does not check the `CRC_32` field of a PAT or a PMT.
 
 The package writes no log output.
 
@@ -516,7 +532,7 @@ A defect has a defined output. The package writes the output and reports the def
 | `StreamDefectCode` | Meaning | Output |
 |---|---|---|
 | `UNSUPPORTED_STREAM` | A `stream_type` with no codec in `codecs` | The stream is absent |
-| `CONTINUITY_ERROR` | A continuity counter that is not the expected value | Unchanged |
+| `CONTINUITY_ERROR` | A continuity counter that is not the expected counter of rule 24, on a packet that is not a duplicate packet | Unchanged |
 | `AUDIO_GAP` | The PTS of a PES packet is later than the end of the previous frame, by one frame or more | The later samples of the fragment are earlier than their PTS, by `duration` |
 | `AUDIO_OVERLAP` | The PTS of a PES packet is earlier than the end of the previous frame, by one frame or more | The later samples of the fragment are later than their PTS, by `duration` |
 | `NO_SYNC_AT_START` | The first video sample after `reset` is not a sync sample | Unchanged |
@@ -525,6 +541,13 @@ A defect has a defined output. The package writes the output and reports the def
 | `PARTIAL_FRAME_DROPPED` | `reset` removed a partial frame | The frame is absent |
 | `PES_WITHOUT_PTS` | An audio PES packet has no PTS | The packet is absent |
 | `PTS_BEFORE_DTS` | A PTS is less than its DTS | Unchanged. The offset in the `trun` box is negative. |
+| `INVALID_ADAPTATION_FIELD` | The adaptation field of a packet is longer than the packet | The packet is absent |
+| `INVALID_PES_PACKET` | A PES packet does not start with the start code prefix | The PES packet is absent |
+| `PARTIAL_PES_PACKET` | A PES packet has no start in the input since the last `reset`, or is not complete at `flush` | The bytes of the PES packet are absent |
+
+A PES packet is not complete at `flush` if it has fewer bytes than its `PES_packet_length` field states. A PES packet with a length of 0 is complete at `flush`.
+
+An SPS that the demuxer cannot read counts as no SPS for `SAMPLE_WITHOUT_PARAMETER_SET`.
 
 The two audio defects follow these rules:
 
@@ -540,14 +563,22 @@ An error is an input that the demuxer cannot read or that the output cannot hold
 | `PROGRAM_TABLE_MISSING` | The input ended and has no PAT or no PMT |
 | `NO_SUPPORTED_STREAM` | The PMT has no stream with a codec in `codecs` |
 | `INVALID_AUDIO_HEADER` | An audio frame header has a reserved or invalid value |
+| `UNSUPPORTED_AUDIO_FORMAT` | An audio frame is valid, and the package cannot convert it |
 | `DTS_NOT_INCREASING` | A video DTS is not greater than the previous DTS of the stream. See [Why few conditions throw](#why-few-conditions-throw). |
 | `VALUE_OUT_OF_RANGE` | A value of the stream does not fit its field of the output |
 
-`VALUE_OUT_OF_RANGE` has three cases:
+`UNSUPPORTED_AUDIO_FORMAT` has three cases:
+
+- An MP3 frame in the free format. The header of such a frame has no frame length.
+- An ADTS frame with more than one raw data block.
+- An ADTS header with a `channel_configuration` of 0. The frame then has the channel layout, not the header.
+
+`VALUE_OUT_OF_RANGE` has four cases:
 
 - A time below 0. `reset(expectedTime)` can extend the first timestamp below 0.
 - A composition time offset outside a signed 32-bit value.
 - A sample duration above 32 bits.
+- A width or a height above 16 bits.
 
 After an error, the state of the transmuxer is not defined. The caller calls `reset()`.
 
@@ -567,7 +598,7 @@ export const StreamDefectCode = {
 export type StreamDefectCode = ValueOf<typeof StreamDefectCode>
 ```
 
-The block shows one of the 10 codes of `StreamDefectCode`. `TransmuxErrorCode` has the same form for its 6 codes, with the prefix `TRANSMUX_ERROR_CODE_`. A comparison with the string also compiles, as in `defect.code === 'AUDIO_GAP'`.
+The block shows one of the 13 codes of `StreamDefectCode`. `TransmuxErrorCode` has the same form for its 7 codes, with the prefix `TRANSMUX_ERROR_CODE_`. A comparison with the string also compiles, as in `defect.code === 'AUDIO_GAP'`.
 
 ### Use of other packages
 
@@ -597,6 +628,7 @@ The Final Decision needs these measurements. The RFC has no numbers yet.
 | Output | The output plays in Chrome, Firefox, and Safari. `ffprobe` reads the same timestamps from the input and the output. |
 | Parameter set change | A stream with a changed set inside a segment, with and without a key frame. Chrome, Firefox, Safari, Chrome 53, and the TV. |
 | Range errors | A check of each value, and a `catch` around the call of the segment writer. Bundle size and time for one segment. |
+| Pixel aspect ratio | An anamorphic stream with and without the `pasp` box. Chrome, Firefox, Safari, and the TV. |
 | Captions | A stream with CEA-608 captions through the caption example of the guide. The text of the cues equals the text from hls.js for the same segments. |
 
 ## Drawbacks
@@ -627,6 +659,10 @@ A video sample before the first SPS and PPS is absent, with a defect. Section 3 
 hls.js and Shaka Player start a video sample at each access unit delimiter. For a stream with no access unit delimiter, both start a sample at each PES packet. hls.js has that second rule since 2017. Two streams of the first adopter have an access unit delimiter and one frame in each PES packet.
 
 The rule changes no timestamp and removes no sample, so the rule is not a repair. Nobody read ISO/IEC 13818-1 for this rule.
+
+### Duplicate packets
+
+ISO/IEC 13818-1 may permit one duplicate of a packet, with the same continuity counter as the original packet. Patent texts quote that rule. Nobody read the standard itself for this RFC. hls.js reports a repeated counter as a continuity error. Shaka Player has no continuity check.
 
 ### Why `avc1` and where the parameter sets are
 
@@ -682,6 +718,14 @@ A factory function returns a plain object. A minifier can shorten its internals,
 | A video sample at each PES packet, with no test for an access unit delimiter | A PES packet with two frames becomes one sample with no report |
 | The codes as unions of string literals only | The other CML packages export an object for a list of codes |
 | An object for the codes with no constant for each code | A bundler keeps the whole object when the adopter reads one member |
+| A copy of each input buffer | The design keeps views over the input until the one allocation for each fragment |
+| An error for an invalid adaptation field or for a PES packet with no start code prefix | An error loses the whole segment. The defect loses one packet or one PES packet. |
+| No report for a PES packet with no start code prefix, as in hls.js and Shaka Player | The result reports each defect of the stream |
+| A `CONTINUITY_ERROR` for a duplicate packet, with the output unchanged | The payload of the duplicate packet is then in the PES packet two times |
+| A defect for each duplicate packet that the demuxer removes | A stream with duplicate packets may conform to ISO/IEC 13818-1 |
+| `INVALID_AUDIO_HEADER` for valid audio that the package cannot convert | The caller cannot separate a broken stream from a stream that the package does not support |
+| The ADTS rules of hls.js and Shaka Player: 1,024 samples for every frame, and a channel count of 0 | The durations are wrong for a frame with more than one raw data block, with no report |
+| No `pasp` box in the first release | A browser can then show anamorphic video with the wrong width. hls.js and Shaka Player write the box. |
 | `endPts` as the PTS of the last sample | With B-frames, the last sample does not have the highest PTS. The caller must also add a duration that the result does not have. |
 | The PTS difference as the duration of an audio sample | A small PTS error then changes a duration by one sample. hls.js uses that design for MP3 and AC-3 only. Shaka Player writes the frame size. |
 | `reset(expectedTime, timescale)`, with the track times in `timescale` units | Two units for time stay on the API. A call with the wrong pair compiles. |

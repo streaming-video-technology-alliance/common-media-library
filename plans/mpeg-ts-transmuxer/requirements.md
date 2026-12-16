@@ -236,6 +236,13 @@ The maintainer decided these points after a review of the RFC. The RFC has the r
 | `mpegAudioCodec` in a transmuxer | A compile error. A codec for a transmuxer has its own type. |
 | Constants for the codes | One constant for each code, an object that collects them, and the type of the values. |
 | Start of a video sample | At each access unit delimiter. With no access unit delimiter since the last reset, at each PES packet. |
+| Change of an input buffer | The caller must not change a buffer of `push` before the next `flush` or `reset` returns. |
+| Invalid adaptation field | The defect `INVALID_ADAPTATION_FIELD`. The packet is absent. |
+| PES packet with no start code prefix | The defect `INVALID_PES_PACKET`. The PES packet is absent. |
+| Partial PES packet at the start or at `flush` | The defect `PARTIAL_PES_PACKET`. The bytes are absent. |
+| Duplicate packet | The demuxer removes one duplicate of a packet, with no report. Every other counter difference is a `CONTINUITY_ERROR`. |
+| Valid audio that the package cannot convert | The error `UNSUPPORTED_AUDIO_FORMAT`. |
+| Pixel aspect ratio | The demuxer reads the ratio of the SPS. The transmuxer writes a `pasp` box if the ratio is not 1:1. |
 
 The LG TV with webOS 22 does not accept `video/mp2t` in MSE. See `research.md`.
 
