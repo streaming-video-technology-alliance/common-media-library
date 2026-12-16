@@ -22,7 +22,7 @@ States: `todo`, `in progress`, `in review`, `merged`, `done`, `blocked`. A step 
 | R2 | done | Both RFC branches | 826, 827 | | Rulings 1 to 3 and 13 to 20 are in RFC 826 at 96c870e6e. Rulings 9 to 12 and 21 to 26 are in RFC 827 at bc3613fbf. |
 | F1 | done | | | | The survey is in "Fixture sources". Ruling 8 has the decision. |
 | A1 | in review | `worktree/iso-bmff-codec-config-boxes-d4b75b` | | | Head ec94456e5, pushed. The commit has the changes of rulings 9 to 12. The lead read its two source files and found no defect. No pull request yet. |
-| A2 | in review | `worktree/iso-bmff-segment-writers` | | | Head 1330f71db, pushed. The branch starts at the A1 head. Rulings 21 to 26 have the gaps. The session adds the changes of those rulings. No pull request yet. The contract is RFC 827 at 919ca034a, with the `pssh` input of `writeInitSegment`. |
+| A2 | in review | `worktree/iso-bmff-segment-writers` | | | Head 79c601cef, pushed. The branch starts at the A1 head. The head has the changes of rulings 21 to 26 and the test changes of the review. The lead read the source change and found no defect. No pull request yet. The contract is RFC 827 at 919ca034a, with the `pssh` input of `writeInitSegment`. |
 | B1 | in review | `worktree/transmux-package-types-526fdb` | | | Head c6bdf9e37, pushed. The branch has the 13 defect codes, the 7 error codes, and the fields `hSpacing` and `vSpacing`. No pull request yet. |
 | B2 | in review | `worktree/transmux-internal-readers` | | | Head e6faad77e, pushed. The branch has a merge of step B1 at c6bdf9e37 and the three throws of ruling 19. No pull request yet. |
 | B3 | todo | | | | Needs A1 and B2. Rulings 15 to 20 and the table in "Points of step B2" apply. |
