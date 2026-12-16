@@ -21,11 +21,11 @@ States: `todo`, `in progress`, `in review`, `merged`, `done`, `blocked`. A step 
 | R1 | done | `feat/transmux` | 826, 827 | | The branch is pushed. Both RFC pull requests have the new base (2026-12-16). |
 | R2 | done | `rfc/mpeg-ts-transmuxer` | 826 | | Rulings 1 to 3 are commit d6ae9410f of RFC 826. |
 | F1 | done | | | | The survey is in "Fixture sources". Ruling 8 has the decision. |
-| A1 | in progress | | | | Session `iso-bmff-a1`, started 2026-12-16 |
+| A1 | in review | `worktree/iso-bmff-codec-config-boxes-d4b75b` | | | Head fdfa65b1a, pushed 2026-12-16. No pull request yet. Root `npm test` passed in the session. Open decisions 1 to 4. |
 | A2 | todo | | | | |
-| B1 | in progress | | | | Session `transmux-readers`, started 2026-12-16 |
-| B2 | todo | | | | |
-| B3 | todo | | | | Needs A1 and F1 |
+| B1 | in review | `worktree/transmux-package-types-526fdb` | | | Head d76af7781, pushed 2026-12-16. No pull request yet. Root `npm test` passed in the session. Open decision 5. |
+| B2 | in progress | | | | Session `transmux-readers`, started 2026-12-16. The branch starts at the head of B1. |
+| B3 | todo | | | | Needs A1, B2, and open decision 6 |
 | B4 | todo | | | | Needs A2 |
 | B5 | todo | | | | |
 | B6 | todo | | | | |
@@ -96,7 +96,18 @@ Before a download, step B3 reports each file with its URL and its size.
 
 ## Open decisions
 
-None. The questions of both RFCs are part of step R3.
+Steps A1 and B1 found these points. Each step chose a behaviour and reported it. The RFC text states none of them.
+
+| Number | RFC | Point | Behaviour in the code today | Ruling |
+|---|---|---|---|---|
+| 1 | 827 | An `esds` box with the descriptors in another order, with a byte after the last descriptor, or with a length that does not match the content | `readEsds` returns `undefined`, so the box stays a raw box | |
+| 2 | 827 | An `avcC` or `esds` box that ends inside a field | Both readers throw a `RangeError`, as the other readers of the package do | |
+| 3 | 827 | The reserved bits of the `avcC` box | `writeAvcC` writes 1 in each reserved bit. `readAvcC` does not return them. | |
+| 4 | 827 | The largest `decoderSpecificInfo` | `writeEsds` throws above 2^28 - 30 bytes | |
+| 5 | 826 | The two code types | `StreamDefectCode` and `TransmuxErrorCode` are unions of string literals. Most packages also export a constant object with the same name. | |
+| 6 | 826 | The limits of a video access unit in a PES stream | Not written yet. The RFC has no rule. Step B3 needs one. | |
+
+The questions of both RFCs are part of step R3.
 
 ## Changes of a recorded RFC commit
 
