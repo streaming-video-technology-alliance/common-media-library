@@ -5,6 +5,7 @@
 ```ts
 
 import { IsoRawBox } from '@svta/cml-iso-bmff';
+import { ValueOf } from '@svta/cml-utils';
 
 // @public
 export type DemuxCodec<T extends "video" | "audio" = "video" | "audio"> = {
@@ -47,6 +48,36 @@ export type PackedAudioTransmuxerConfig = {
 };
 
 // @public
+export const STREAM_DEFECT_CODE_AUDIO_GAP: "AUDIO_GAP";
+
+// @public
+export const STREAM_DEFECT_CODE_AUDIO_OVERLAP: "AUDIO_OVERLAP";
+
+// @public
+export const STREAM_DEFECT_CODE_CONTINUITY_ERROR: "CONTINUITY_ERROR";
+
+// @public
+export const STREAM_DEFECT_CODE_NO_SYNC_AT_START: "NO_SYNC_AT_START";
+
+// @public
+export const STREAM_DEFECT_CODE_PARAMETER_SET_CHANGE: "PARAMETER_SET_CHANGE";
+
+// @public
+export const STREAM_DEFECT_CODE_PARTIAL_FRAME_DROPPED: "PARTIAL_FRAME_DROPPED";
+
+// @public
+export const STREAM_DEFECT_CODE_PES_WITHOUT_PTS: "PES_WITHOUT_PTS";
+
+// @public
+export const STREAM_DEFECT_CODE_PTS_BEFORE_DTS: "PTS_BEFORE_DTS";
+
+// @public
+export const STREAM_DEFECT_CODE_SAMPLE_WITHOUT_PARAMETER_SET: "SAMPLE_WITHOUT_PARAMETER_SET";
+
+// @public
+export const STREAM_DEFECT_CODE_UNSUPPORTED_STREAM: "UNSUPPORTED_STREAM";
+
+// @public
 export type StreamDefect = {
     code: StreamDefectCode;
     pid?: number;
@@ -55,13 +86,45 @@ export type StreamDefect = {
 };
 
 // @public
-export type StreamDefectCode = "UNSUPPORTED_STREAM" | "CONTINUITY_ERROR" | "AUDIO_GAP" | "AUDIO_OVERLAP" | "NO_SYNC_AT_START" | "SAMPLE_WITHOUT_PARAMETER_SET" | "PARAMETER_SET_CHANGE" | "PARTIAL_FRAME_DROPPED" | "PES_WITHOUT_PTS" | "PTS_BEFORE_DTS";
+export const StreamDefectCode: {
+    readonly UNSUPPORTED_STREAM: typeof STREAM_DEFECT_CODE_UNSUPPORTED_STREAM;
+    readonly CONTINUITY_ERROR: typeof STREAM_DEFECT_CODE_CONTINUITY_ERROR;
+    readonly AUDIO_GAP: typeof STREAM_DEFECT_CODE_AUDIO_GAP;
+    readonly AUDIO_OVERLAP: typeof STREAM_DEFECT_CODE_AUDIO_OVERLAP;
+    readonly NO_SYNC_AT_START: typeof STREAM_DEFECT_CODE_NO_SYNC_AT_START;
+    readonly SAMPLE_WITHOUT_PARAMETER_SET: typeof STREAM_DEFECT_CODE_SAMPLE_WITHOUT_PARAMETER_SET;
+    readonly PARAMETER_SET_CHANGE: typeof STREAM_DEFECT_CODE_PARAMETER_SET_CHANGE;
+    readonly PARTIAL_FRAME_DROPPED: typeof STREAM_DEFECT_CODE_PARTIAL_FRAME_DROPPED;
+    readonly PES_WITHOUT_PTS: typeof STREAM_DEFECT_CODE_PES_WITHOUT_PTS;
+    readonly PTS_BEFORE_DTS: typeof STREAM_DEFECT_CODE_PTS_BEFORE_DTS;
+};
+
+// @public
+export type StreamDefectCode = ValueOf<typeof StreamDefectCode>;
 
 // @public
 export type TimedMetadataSample = {
     pts: number;
     data: Uint8Array;
 };
+
+// @public
+export const TRANSMUX_ERROR_CODE_DTS_NOT_INCREASING: "DTS_NOT_INCREASING";
+
+// @public
+export const TRANSMUX_ERROR_CODE_INVALID_AUDIO_HEADER: "INVALID_AUDIO_HEADER";
+
+// @public
+export const TRANSMUX_ERROR_CODE_NO_SUPPORTED_STREAM: "NO_SUPPORTED_STREAM";
+
+// @public
+export const TRANSMUX_ERROR_CODE_PROGRAM_TABLE_MISSING: "PROGRAM_TABLE_MISSING";
+
+// @public
+export const TRANSMUX_ERROR_CODE_SYNC_BYTE_MISSING: "SYNC_BYTE_MISSING";
+
+// @public
+export const TRANSMUX_ERROR_CODE_VALUE_OUT_OF_RANGE: "VALUE_OUT_OF_RANGE";
 
 // @public
 export type TransmuxCodec<T extends "video" | "audio" = "video" | "audio"> = DemuxCodec<T> & {
@@ -91,7 +154,17 @@ export class TransmuxError extends Error {
 }
 
 // @public
-export type TransmuxErrorCode = "SYNC_BYTE_MISSING" | "PROGRAM_TABLE_MISSING" | "NO_SUPPORTED_STREAM" | "INVALID_AUDIO_HEADER" | "DTS_NOT_INCREASING" | "VALUE_OUT_OF_RANGE";
+export const TransmuxErrorCode: {
+    readonly SYNC_BYTE_MISSING: typeof TRANSMUX_ERROR_CODE_SYNC_BYTE_MISSING;
+    readonly PROGRAM_TABLE_MISSING: typeof TRANSMUX_ERROR_CODE_PROGRAM_TABLE_MISSING;
+    readonly NO_SUPPORTED_STREAM: typeof TRANSMUX_ERROR_CODE_NO_SUPPORTED_STREAM;
+    readonly INVALID_AUDIO_HEADER: typeof TRANSMUX_ERROR_CODE_INVALID_AUDIO_HEADER;
+    readonly DTS_NOT_INCREASING: typeof TRANSMUX_ERROR_CODE_DTS_NOT_INCREASING;
+    readonly VALUE_OUT_OF_RANGE: typeof TRANSMUX_ERROR_CODE_VALUE_OUT_OF_RANGE;
+};
+
+// @public
+export type TransmuxErrorCode = ValueOf<typeof TransmuxErrorCode>;
 
 // @public
 export type TransmuxResult = {

@@ -1,29 +1,144 @@
+import type { ValueOf } from '@svta/cml-utils'
+
 /**
- * The code of a stream defect.
- *
- * - `UNSUPPORTED_STREAM`: A `stream_type` with no codec in `codecs`. The stream is absent.
- * - `CONTINUITY_ERROR`: A continuity counter that is not the expected value. The output is unchanged.
- * - `AUDIO_GAP`: The PTS of a PES packet is later than the end of the previous frame, by one frame or more.
- *   The later samples of the fragment are earlier than their PTS, by `duration`.
- * - `AUDIO_OVERLAP`: The PTS of a PES packet is earlier than the end of the previous frame, by one frame or more.
- *   The later samples of the fragment are later than their PTS, by `duration`.
- * - `NO_SYNC_AT_START`: The first video sample after `reset` is not a sync sample. The output is unchanged.
- * - `SAMPLE_WITHOUT_PARAMETER_SET`: A video sample arrived before any SPS and PPS. The sample is absent.
- * - `PARAMETER_SET_CHANGE`: A parameter set differs from the sets of the last `init`. The set stays in its sample.
- * - `PARTIAL_FRAME_DROPPED`: `reset` removed a partial frame. The frame is absent.
- * - `PES_WITHOUT_PTS`: An audio PES packet has no PTS. The packet is absent.
- * - `PTS_BEFORE_DTS`: A PTS is less than its DTS. The output is unchanged. The offset in the `trun` box is negative.
+ * Stream defect `UNSUPPORTED_STREAM`: A `stream_type` with no codec in `codecs`. The stream is absent.
  *
  * @public
  */
-export type StreamDefectCode =
-	| 'UNSUPPORTED_STREAM'
-	| 'CONTINUITY_ERROR'
-	| 'AUDIO_GAP'
-	| 'AUDIO_OVERLAP'
-	| 'NO_SYNC_AT_START'
-	| 'SAMPLE_WITHOUT_PARAMETER_SET'
-	| 'PARAMETER_SET_CHANGE'
-	| 'PARTIAL_FRAME_DROPPED'
-	| 'PES_WITHOUT_PTS'
-	| 'PTS_BEFORE_DTS'
+export const STREAM_DEFECT_CODE_UNSUPPORTED_STREAM = 'UNSUPPORTED_STREAM' as const
+
+/**
+ * Stream defect `CONTINUITY_ERROR`: A continuity counter that is not the expected value. The output is unchanged.
+ *
+ * @public
+ */
+export const STREAM_DEFECT_CODE_CONTINUITY_ERROR = 'CONTINUITY_ERROR' as const
+
+/**
+ * Stream defect `AUDIO_GAP`: The PTS of a PES packet is later than the end of the previous frame, by one frame or more. The later samples of the fragment are earlier than their PTS, by `duration`.
+ *
+ * @public
+ */
+export const STREAM_DEFECT_CODE_AUDIO_GAP = 'AUDIO_GAP' as const
+
+/**
+ * Stream defect `AUDIO_OVERLAP`: The PTS of a PES packet is earlier than the end of the previous frame, by one frame or more. The later samples of the fragment are later than their PTS, by `duration`.
+ *
+ * @public
+ */
+export const STREAM_DEFECT_CODE_AUDIO_OVERLAP = 'AUDIO_OVERLAP' as const
+
+/**
+ * Stream defect `NO_SYNC_AT_START`: The first video sample after `reset` is not a sync sample. The output is unchanged.
+ *
+ * @public
+ */
+export const STREAM_DEFECT_CODE_NO_SYNC_AT_START = 'NO_SYNC_AT_START' as const
+
+/**
+ * Stream defect `SAMPLE_WITHOUT_PARAMETER_SET`: A video sample arrived before any SPS and PPS. The sample is absent.
+ *
+ * @public
+ */
+export const STREAM_DEFECT_CODE_SAMPLE_WITHOUT_PARAMETER_SET =
+	'SAMPLE_WITHOUT_PARAMETER_SET' as const
+
+/**
+ * Stream defect `PARAMETER_SET_CHANGE`: A parameter set differs from the sets of the last `init`. The set stays in its sample.
+ *
+ * @public
+ */
+export const STREAM_DEFECT_CODE_PARAMETER_SET_CHANGE = 'PARAMETER_SET_CHANGE' as const
+
+/**
+ * Stream defect `PARTIAL_FRAME_DROPPED`: `reset` removed a partial frame. The frame is absent.
+ *
+ * @public
+ */
+export const STREAM_DEFECT_CODE_PARTIAL_FRAME_DROPPED = 'PARTIAL_FRAME_DROPPED' as const
+
+/**
+ * Stream defect `PES_WITHOUT_PTS`: An audio PES packet has no PTS. The packet is absent.
+ *
+ * @public
+ */
+export const STREAM_DEFECT_CODE_PES_WITHOUT_PTS = 'PES_WITHOUT_PTS' as const
+
+/**
+ * Stream defect `PTS_BEFORE_DTS`: A PTS is less than its DTS. The output is unchanged. The offset in the `trun` box is negative.
+ *
+ * @public
+ */
+export const STREAM_DEFECT_CODE_PTS_BEFORE_DTS = 'PTS_BEFORE_DTS' as const
+
+/**
+ * The codes of a stream defect. The package writes the defined output of the defect and reports the defect.
+ *
+ * @enum
+ *
+ * @public
+ */
+export const StreamDefectCode = {
+	/**
+	 * A `stream_type` with no codec in `codecs`. The stream is absent.
+	 */
+	UNSUPPORTED_STREAM:
+		STREAM_DEFECT_CODE_UNSUPPORTED_STREAM as typeof STREAM_DEFECT_CODE_UNSUPPORTED_STREAM,
+
+	/**
+	 * A continuity counter that is not the expected value. The output is unchanged.
+	 */
+	CONTINUITY_ERROR:
+		STREAM_DEFECT_CODE_CONTINUITY_ERROR as typeof STREAM_DEFECT_CODE_CONTINUITY_ERROR,
+
+	/**
+	 * The PTS of a PES packet is later than the end of the previous frame, by one frame or more. The later samples of the fragment are earlier than their PTS, by `duration`.
+	 */
+	AUDIO_GAP: STREAM_DEFECT_CODE_AUDIO_GAP as typeof STREAM_DEFECT_CODE_AUDIO_GAP,
+
+	/**
+	 * The PTS of a PES packet is earlier than the end of the previous frame, by one frame or more. The later samples of the fragment are later than their PTS, by `duration`.
+	 */
+	AUDIO_OVERLAP: STREAM_DEFECT_CODE_AUDIO_OVERLAP as typeof STREAM_DEFECT_CODE_AUDIO_OVERLAP,
+
+	/**
+	 * The first video sample after `reset` is not a sync sample. The output is unchanged.
+	 */
+	NO_SYNC_AT_START:
+		STREAM_DEFECT_CODE_NO_SYNC_AT_START as typeof STREAM_DEFECT_CODE_NO_SYNC_AT_START,
+
+	/**
+	 * A video sample arrived before any SPS and PPS. The sample is absent.
+	 */
+	SAMPLE_WITHOUT_PARAMETER_SET:
+		STREAM_DEFECT_CODE_SAMPLE_WITHOUT_PARAMETER_SET as typeof STREAM_DEFECT_CODE_SAMPLE_WITHOUT_PARAMETER_SET,
+
+	/**
+	 * A parameter set differs from the sets of the last `init`. The set stays in its sample.
+	 */
+	PARAMETER_SET_CHANGE:
+		STREAM_DEFECT_CODE_PARAMETER_SET_CHANGE as typeof STREAM_DEFECT_CODE_PARAMETER_SET_CHANGE,
+
+	/**
+	 * `reset` removed a partial frame. The frame is absent.
+	 */
+	PARTIAL_FRAME_DROPPED:
+		STREAM_DEFECT_CODE_PARTIAL_FRAME_DROPPED as typeof STREAM_DEFECT_CODE_PARTIAL_FRAME_DROPPED,
+
+	/**
+	 * An audio PES packet has no PTS. The packet is absent.
+	 */
+	PES_WITHOUT_PTS: STREAM_DEFECT_CODE_PES_WITHOUT_PTS as typeof STREAM_DEFECT_CODE_PES_WITHOUT_PTS,
+
+	/**
+	 * A PTS is less than its DTS. The output is unchanged. The offset in the `trun` box is negative.
+	 */
+	PTS_BEFORE_DTS: STREAM_DEFECT_CODE_PTS_BEFORE_DTS as typeof STREAM_DEFECT_CODE_PTS_BEFORE_DTS,
+} as const
+
+/**
+ * Union type of all {@link (StreamDefectCode:variable)} values.
+ *
+ * @public
+ */
+export type StreamDefectCode = ValueOf<typeof StreamDefectCode>
