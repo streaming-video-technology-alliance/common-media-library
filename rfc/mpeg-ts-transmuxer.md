@@ -483,7 +483,7 @@ Input:
 State:
 
 5. The demuxer keeps a partial packet, a partial PES packet, and a partial audio frame between calls. It also keeps the last parameter sets and the reference time for the rollover.
-6. `flush` leaves a partial audio frame in the state. The next `push` or `flush` completes the frame. `reset` removes the frame and reports `PARTIAL_FRAME_DROPPED` in the next result.
+6. `flush` leaves a partial audio frame in the state. `flush` copies that frame, so the state has no view over an input buffer after `flush` returns. The next `push` or `flush` completes the frame. `reset` removes the frame and reports `PARTIAL_FRAME_DROPPED` in the next result.
 
 Timestamps:
 
@@ -515,7 +515,7 @@ Video samples:
 
 Input buffers:
 
-23. The demuxer can keep views over a buffer of `push`. The caller must not change that buffer before the next `flush` or `reset` returns.
+23. The demuxer can keep views over a buffer of `push`. The caller must not change that buffer before the next `flush` or `reset` returns. A result of `createTsDemuxer` can hold views over a buffer of `push`. The caller must not change that buffer while it uses such a result. A result of a transmuxer holds no view over an input buffer.
 
 Packets:
 
