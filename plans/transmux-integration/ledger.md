@@ -119,6 +119,22 @@ The maintainer ruled on each row. The words in quotation marks are the selected 
 | 62 | 2026-12-17 | A PMT section with an `ES_info_length` that passes the end of the section is not a PMT. The demuxer waits for the next PMT. | "Not a PMT" | RFC 826, B3 |
 | 63 | 2026-12-17 | Rule 27 for I and SI slices needs every slice of the sample after the SPS to be I or SI. This rule differs from both players, where the last slice decides. | "Every slice" | RFC 826, B3 |
 | 64 | 2026-12-17 | `adaptation_field_control` '11' with an `adaptation_field_length` of 183 gives `INVALID_ADAPTATION_FIELD`. Control '10' with another length than 183 gives the same defect. | "INVALID_ADAPTATION_FIELD" | RFC 826, B3 |
+| 65 | 2026-12-17 | The demuxer checks the ids of rule 28 for every sample. A sample is absent, with `SAMPLE_WITHOUT_PARAMETER_SET`, if its first slice names a PPS or an SPS that the demuxer does not keep. A sample with no slice NAL unit takes the last SPS. | "Every sample, by id" | RFC 826, B3 |
+| 66 | 2026-12-17 | Rule 27 uses the sample, not the PES packet. The SPS and the I or SI slices are in the same sample. | "SPS in the same sample" | RFC 826, B3 |
+| 67 | 2026-12-17 | The demuxer keeps the fact that the stream has delimiters (rule 20) until `flush` or `reset`. | "Until flush or reset" | RFC 826, B3 |
+| 68 | 2026-12-17 | A scrambled packet with no payload gives no report. `SCRAMBLED_PACKET` needs a payload. | "No report, no payload" | RFC 826, B3 |
+| 69 | 2026-12-17 | A scrambled packet with the `payload_unit_start_indicator` ends the PES packet in progress of its PID, as the start of the next PES packet does. A packet with `INVALID_ADAPTATION_FIELD` ends no PES packet. | "Indicator ends the PES" | RFC 826, B3 |
+| 70 | 2026-12-17 | The demuxer reads the `section_number` of a PAT section. The first program of the PAT is the first program of the section with the lowest `section_number` that has a program. | "Read section_number" | RFC 826, B3 |
+| 71 | 2026-12-17 | A section on the PMT PID is the PMT only if its `program_number` equals the `program_number` of the PAT entry. | "Compare program_number" | RFC 826, B3 |
+| 72 | 2026-12-17 | The demuxer reads each section that starts in a packet. The read ends at the end of the payload or at a stuffing byte 0xFF. | "Read every section" | RFC 826, B3 |
+| 73 | 2026-12-17 | A `PES_packet_length` of 0 on a PID that is not video gives `INVALID_PES_PACKET`. The PES packet is absent. | "If there is a spec compliant option, use that one" | RFC 826, B3 |
+| 74 | 2026-12-17 | A PMT section with a `program_info_length` that passes the end of the section is not a PMT. The demuxer waits for the next PMT. | "If there is a spec compliant option, use that one" | RFC 826, B3 |
+| 75 | 2026-12-17 | A PMT section with no stream entry gives no error. The PES packets in progress end as in rule 29, and the demuxer waits for the next PMT. If no PMT with a stream entry follows, `flush` throws `PROGRAM_TABLE_MISSING`. | "If there is a spec compliant option, use that one" | RFC 826, B3 |
+| 76 | 2026-12-17 | A section with a `section_syntax_indicator` of 0 is not a PAT or a PMT. The same applies to a `section_length` above 1021 and to a length field whose first two bits are not '00'. | "If there is a spec compliant option, use that one" | RFC 826, B3 |
+| 77 | 2026-12-17 | `PTS_DTS_flags` '01' gives `INVALID_PES_PACKET`. So does a wrong prefix of the PTS or the DTS, and a marker bit of 0 in those fields. The demuxer does not count the stuffing bytes of a PES header. | "If there is a spec compliant option, use that one" | RFC 826, B3 |
+| 78 | 2026-12-17 | A duplicate packet has the bytes of the previous packet, except the PCR fields. A packet with the discontinuity indicator needs the counter only, by ruling 49. A packet that repeats the counter with other bytes stays, and rule 24 reports `CONTINUITY_ERROR`. | "If there is a spec compliant option, use that one" | RFC 826, B3 |
+| 79 | 2026-12-17 | The demuxer does not check the three limits of clause 2.4.3.5 for the discontinuity indicator. | "No check" | RFC 826 |
+| 80 | 2026-12-17 | The demuxer keeps each SPS and each PPS that it reads, also from a sample that is absent. | "If there is a spec compliant option, use that one" | RFC 826, B3 |
 
 Additions of the lead that have no ruling:
 
@@ -634,6 +650,29 @@ The lead read the clause of each row in ITU-T H.222.0 (08/23) or ITU-T H.264 (06
 | 46 | A section that is not a PMT, after a valid PMT of the same input | No text. Rule 26 excludes the CRC_32. | The earlier PMT stays, with no report | The later section is read | 0 of 1,657 |
 
 Rows 34 and 46 follow from rulings 39 and 62, so the lead asks no question for them. Row 43 includes the cost of ruling 49 that the session reported.
+
+### Rulings 65 to 80 for gap rows 29 to 45
+
+The maintainer ruled on rows 29 to 33, 35 to 37, and 44 on 2026-12-17. Those answers are rulings 65 to 72 and ruling 79. Rows 34 and 46 have no ruling, because they follow from rulings 39 and 62.
+
+After row 37, the maintainer gave one instruction for the other rows: "If there is a spec compliant option, use that one". The lead applied that instruction to rows 38 to 43 and to row 45. Those rows are rulings 73 to 78 and ruling 80. The lead asked a question only for row 44, where the standard has no rule for a decoder.
+
+The standard states the valid stream for rulings 73 to 78 and 80. It does not state the report of a decoder. The lead chose these parts, and the maintainer has not confirmed them:
+
+| Ruling | Choice of the lead | Reason |
+|---|---|---|
+| 73 | `INVALID_PES_PACKET` with the PES packet absent, not a new code with the data unchanged | Rulings 16 and 47 give the same output for an invalid PES header |
+| 75 | `PROGRAM_TABLE_MISSING` at `flush`, if no PMT with a stream entry follows | Clause 2.4.3.5 requires a complete PMT after the PMT with no stream entry |
+| 76 | The section is not a PAT or a PMT, with no report | Ruling 62 gives the same output. Both players read such a section, so this rule can give `PROGRAM_TABLE_MISSING` for it. |
+| 77 | No count of the stuffing bytes | Clause 2.4.3.7 states that the decoder discards them. The limit of 32 bytes is a rule for the encoder, as in ruling 79. A count needs a parse of every optional field of the PES header. |
+| 78 | `CONTINUITY_ERROR` for a repeated counter with other bytes, and the packet stays | Rule 24 already gives that report for a counter that is not the expected counter |
+| 80 | A set in an absent sample replaces the kept set with the same id | Clause 7.4.1.2.1 of ITU-T H.264 has no condition for the access unit of the set |
+
+Ruling 70 has one result for the code. The demuxer selects the program only after it has every PAT section with a lower `section_number`.
+
+Ruling 77 changes one earlier output. `PTS_DTS_flags` '01' had the output `PES_WITHOUT_PTS`, because the code read those flags as no PTS. The output is now `INVALID_PES_PACKET`.
+
+Rulings 65 to 78 and 80 change the code of step B3. Ruling 79 confirms the code. No ruling adds a defect code or an error code.
 
 ## Points of step B2
 
