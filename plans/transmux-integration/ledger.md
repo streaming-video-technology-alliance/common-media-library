@@ -431,6 +431,8 @@ A `code-reviewer` subagent reviewed commit 1330f71db. It found no wrong byte in 
 
 The session `transmux-core` reported these gaps on 2026-12-17. RFC 826 and the rulings did not state the behaviour. Rulings 36 to 48 now decide rows 1 to 13, in that order. The last column is the behaviour of the code before the rulings. Rulings 37, 38, 44, 45, and 48 change that behaviour. The lead read the code of hls.js at cd338d2fa and of Shaka Player at 2ed47645f for each row before the question.
 
+The RFC edit for rulings 36 to 48 is the local commit b69de1b5f, on top of c149d7b0e. The commit is not pushed. A push needs the word of the maintainer. The lead sent the rulings to the session on 2026-12-17. Step B1 needs one more constant, `STREAM_DEFECT_CODE_PARTIAL_PACKET`. The session adds that constant in step B3.
+
 | Number | Case | Behaviour until the ruling |
 |---|---|---|
 | 1 | State after `flush`: the PAT, the PMT, the continuity counters, and the previous video DTS | `flush` removes them. The end of the previous audio frame stays. |
