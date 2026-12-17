@@ -10,7 +10,7 @@ The lead session is the only writer of this file. It updates a row after each me
 |---|---|---|
 | `feat/transmux` base on `main` | 319447003 | 2026-12-16 |
 | RFC 826, `rfc/mpeg-ts-transmuxer` | 96c870e6e | 2026-12-16 |
-| RFC 827, `rfc/iso-bmff-segment-writers` | dc76369ca | 2026-12-16 |
+| RFC 827, `rfc/iso-bmff-segment-writers` | 697b1bfba | 2026-12-17 |
 
 ## Steps
 
@@ -358,7 +358,7 @@ Ruling 32 closes this point: the checks stay. The time of `% 1` on a real device
 
 ## RFC 827 edit with the trial results
 
-The lead wrote the edit on 2026-12-17 as a local commit on top of dc76369ca. The commit is 697b1bfba since the conformance result. The commit is not pushed. A push needs the word of the maintainer.
+The lead wrote the edit on 2026-12-17 as a local commit on top of dc76369ca. The commit is 697b1bfba since the conformance result. The lead pushed the commit on 2026-12-17 after the word of the maintainer ("Push it"). Pull request 827 has the head 697b1bfba and the base `main`.
 
 - The section "Trial build" now has the results: bundle sizes, time, playback on five targets, and the reader comparison.
 - The size table of the default configurations has the numbers of the trial session and its method.
@@ -441,3 +441,4 @@ Step B2 reported nine points for step B3. Each point now has a result.
 | 2026-12-16 | 826 | 084fd5ba4 | 96c870e6e | None. The commit has rulings 15 to 20 and contract rules 22 to 26. Step B1 needs four new constants. Step B3 had not started. |
 | 2026-12-16 | 827 | c07c92d1f | bc3613fbf | None. The commit has rulings 21 to 26 and media rules 9 to 11. The A2 session has the changes. |
 | 2026-12-16 | 827 | bc3613fbf | dc76369ca | None. The commit has rulings 27 to 30. The code of these rulings is at 1bf2a2822 and came before the RFC text. The lead compared the two. |
+| 2026-12-17 | 827 | dc76369ca | 697b1bfba | None. The commit has the results of the trial build and ruling 32 as question 26. No rule of the RFC changes. |
