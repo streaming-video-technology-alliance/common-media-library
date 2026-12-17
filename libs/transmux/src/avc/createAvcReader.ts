@@ -245,12 +245,10 @@ export function createAvcReader(): TrackReader {
 	let started = false
 	// `true` while the NAL units belong to a sample that is absent.
 	let skipping = false
-	// The state of rule 27 for the sample in progress: it has an IDR slice, it has an SPS,
-	// it has an I or SI slice after an SPS of the same PES packet, and it has another slice after an SPS.
-	let hasIdr = false
+	// The state of rule 27 for the sample in progress. `hasSps` is `true` after an SPS of the sample.
 	let hasSps = false
-	let hasIntra = false
-	let hasInter = false
+	// The slices of the sample after an SPS: the index in `units` times 2, plus 1 if the SPS is in the PES packet of the slice.
+	let slices: number[] = []
 	// The sample in progress. It waits for the DTS of the next sample.
 	let pending: MediaSample | undefined
 	// The bytes that the next payload can continue. The first piece starts with a start code.
@@ -373,6 +371,22 @@ export function createAvcReader(): TrackReader {
 	function endSample(sample: MediaSample, duration: number, output: TrackOutput): void {
 		const { pid, defects } = output
 
+		// RFC 826 contract rule 27. A slice can continue in the next PES packet, so the slice type is read here.
+		if (!sample.sync) {
+			let intra = false
+			let inter = false
+
+			for (const slice of slices) {
+				if (!isIntraSlice(sample.units[slice >> 1])) {
+					inter = true
+				} else if (slice & 1) {
+					intra = true
+				}
+			}
+
+			sample.sync = intra && !inter
+		}
+
 		for (const unit of sample.units) {
 			const type = unit[0] & 0x1f
 
@@ -438,10 +452,8 @@ export function createAvcReader(): TrackReader {
 
 		previousDts = dts
 		pending = { pts, dts, duration: 0, sync: false, units: [] }
-		hasIdr = false
 		hasSps = false
-		hasIntra = false
-		hasInter = false
+		slices = []
 		return true
 	}
 
@@ -552,16 +564,11 @@ export function createAvcReader(): TrackReader {
 			if (type === AVC_NAL_UNIT_TYPE_SPS) {
 				hasSps = true
 			} else if (type === AVC_NAL_UNIT_TYPE_IDR_SLICE) {
-				hasIdr = true
+				pending.sync = true
 			} else if (type === AVC_NAL_UNIT_TYPE_NON_IDR_SLICE && (spsHere || hasSps)) {
-				if (!isIntraSlice(unit)) {
-					hasInter = true
-				} else if (spsHere) {
-					hasIntra = true
-				}
+				slices.push(pending.units.length * 2 + (spsHere ? 1 : 0))
 			}
 
-			pending.sync = hasIdr || (hasIntra && !hasInter)
 			pending.units.push(unit)
 		}
 	}

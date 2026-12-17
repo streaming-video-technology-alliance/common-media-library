@@ -4,7 +4,9 @@ import { deepEqual, equal, ok } from 'node:assert'
 import { describe, it } from 'vite-plus/test'
 import { createBitWriter, toRbsp, writeU, writeUe } from './avc/bitWriter.ts'
 import { buildSps } from './avc/buildSps.ts'
+import { buildPes, concat } from './ts/tsBytes.ts'
 import {
+	annexB,
 	AUD,
 	codesOf,
 	createStream,
@@ -145,6 +147,33 @@ describe('avcCodec', () => {
 			[
 				[true, 5],
 				[false, 5],
+			],
+		)
+	})
+
+	it('reads the slice type of a slice that continues in the next PES packet from the whole slice', () => {
+		const stream = createStream().tables(TABLES)
+
+		// Each PES packet ends 3 bytes after the start of its slice. The next PES packet has the other bytes.
+		;[7, 0].forEach((sliceType, index) => {
+			const time = T + index * FRAME
+			const slice = sliceOf(sliceType)
+			const start = concat([
+				annexB([AUD, SPS, PPS]),
+				new Uint8Array([0, 0, 0, 1]),
+				slice.subarray(0, 3),
+			])
+
+			stream.pes(VIDEO_PID, buildPes(0xe0, start, { pts: time, bounded: false }))
+			stream.pes(VIDEO_PID, buildPes(0xe0, slice.subarray(3), { pts: time + 500, bounded: false }))
+		})
+		const samples = samplesOf(demux(stream), 'video')
+
+		deepEqual(
+			samples.map(sample => [sample.sync, sample.units.length, sample.units[3].length]),
+			[
+				[true, 4, 16],
+				[false, 4, 16],
 			],
 		)
 	})
