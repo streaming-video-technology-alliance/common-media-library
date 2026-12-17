@@ -356,6 +356,15 @@ Size of `writeMediaSegment` alone:
 
 Ruling 32 closes this point: the checks stay. The time of `% 1` on a real device with Chrome 53 is not measured.
 
+## RFC 827 edit with the trial results
+
+The lead wrote the edit on 2026-12-17 as the local commit 8908c8779, on top of dc76369ca. The commit is not pushed. A push needs the word of the maintainer.
+
+- The section "Trial build" now has the results: bundle sizes, time, playback on five targets, and the reader comparison.
+- The size table of the default configurations has the numbers of the trial session and its method.
+- Question 10 has its result. Question 26 is new and has ruling 32.
+- The reader comparison did not read the conformance files of MPEG. The edit states that fact. The download of those files needs the permission of the maintainer.
+
 ## Gaps of step A2
 
 RFC 827 did not state these behaviours. The A2 session selected a behaviour for each gap. Each gap now has a ruling.
