@@ -77,6 +77,8 @@ The maintainer ruled on each row. The words in quotation marks are the selected 
 | 26 | 2026-12-16 | `writeInitSegment` writes a `compatibleBrands` list of the caller as it is, also with no major brand. | "Write the list as it is" | RFC 827, A2 |
 | 27 | 2026-12-16 | The new exports of RFC 827 are part of `@svta/cml-iso-bmff` 3.0.0, not 3.1.0. This ruling replaces the decision of question 6 of RFC 827. | "We would like these new API members to be release in version 3" | RFC 827, A1, A2, R6 |
 | 28 | 2026-12-16 | `createDefaultReaderConfig` and `createDefaultWriterConfig` get `readAvcC`, `readEsds`, `writeAvcC`, and `writeEsds` in 3.0.0. This ruling answers question 13 of RFC 827 and replaces the decision of question 5. | "Yes, in 3.0.0" | RFC 827, A1 |
+| 29 | 2026-12-16 | `writeAvcC` writes the last four fields only if `chromaFormat` is not `undefined`, for every profile. The throw for the profiles 100, 110, 122, and 144 is removed. This ruling replaces the writer part of question 2 of RFC 827. | "Writer writes it" | RFC 827, A1 |
+| 30 | 2026-12-16 | `EsdBox` gets the optional field `descriptorLengthSize`, from 1 to 4. `readEsds` sets the field only if a length field has more bytes than its value needs and every length field has the same size. `readEsds` returns `undefined` if such length fields have different sizes. `writeEsds` writes every length field with that size. With no field, `writeEsds` writes the fewest bytes. `writeEsds` throws a `RangeError` for another value, and for an `ES_Descriptor` length that does not fit. | "Record the length size" | RFC 827, A1 |
 
 Additions of the lead that have no ruling:
 
@@ -148,7 +150,7 @@ No file has MPEG audio layer 1. The B2 session wrote the TS and PES readers from
 
 ## Open decisions
 
-One point of the A1 review has no ruling: the error message of `avcC` rule 5 names `chromaFormat` and does not name the profile.
+Ruling 29 removes the throw of `avcC` rule 5, so the point of the A1 review about its error message is closed.
 
 Two points of rule 23 of RFC 826 have no ruling:
 
@@ -164,7 +166,7 @@ Casey approved two TSDoc fixes for step B1 and step B2. Both fixes are done:
 
 The lead read both diffs. The diffs change TSDoc only. The session reports that the root `npm test` passed on both branches.
 
-The maintainer gave rulings 27 and 28 in the iso-bmff session, and that session reported them to the lead. The lead read the answer of ruling 28 in the transcript of that session. The lead did not read the message of ruling 27.
+The maintainer gave rulings 27 and 28 in the iso-bmff session, and that session reported them to the lead. The lead read the answer of ruling 28 in the transcript of that session. The lead did not read the message of ruling 27. Rulings 29 and 30 came the same way, and the lead did not read the messages of the maintainer for them.
 
 Rulings 27 and 28 have consequences with no ruling:
 
@@ -174,6 +176,13 @@ Rulings 27 and 28 have consequences with no ruling:
 - Step R6 in `steps.md` names release 3.1.0.
 - Step B3 needs step A1. If step A1 goes to `main`, `feat/transmux` gets step A1 by a merge of `main`.
 - The iso-bmff session has not measured the size of the default configurations with the four new functions.
+
+The iso-bmff session reports the cause of rulings 29 and 30. With ruling 28, three of the four `avcC` fixtures and three of the four `esds` fixtures did not read and write back to the same bytes:
+
+- Three files have a High profile `avcC` box with no last four fields: `240fps_go_pro_hero_4.mp4`, `test_frag.mp4`, and `time_to_sample.mp4`.
+- One file has `esds` length fields of 3 bytes, and two files have length fields of 4 bytes.
+
+The code of rulings 28 to 30 is on the branch `worktree/iso-bmff-segment-writers-v3`, which starts at `origin/main`. The branch is not on the remote yet. The lead has not read the code. RFC 827 needs an edit for rulings 29 and 30: the rules of `writeAvcC` and `readEsds`, the type `EsdBox`, question 2, and one row of the alternatives.
 
 ## Gaps of step A2
 
