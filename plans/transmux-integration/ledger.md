@@ -457,6 +457,50 @@ The session also reported results that follow from the rules:
 - One report of the session was wrong: Shaka Player does not clear its PMT at a discontinuity. Its parser never clears the PMT.
 - Payload bytes of a PID with no PES packet in progress give one `PARTIAL_PES_PACKET` for each run of such packets.
 
+### More gaps of step B3
+
+The session added 13 rows after two code reviews. The rows have the numbers 14 to 26 here. The note of the session uses the numbers 13 to 25 for the same rows. No ruling decides these rows yet.
+
+The lead read three sources for each row on 2026-12-17:
+
+- the code of the session at 2b79b255a, which is the pushed head of `worktree/transmux-ts-demuxer-a99f37`
+- hls.js at cd338d2fa
+- Shaka Player at 2ed47645f
+
+The lead also counted each case with a script of the lead, which is not committed. The input was the 109 test files of Shaka Player that start with a sync byte. An H.264 stream is in 77 of them, with 11,748 video PES packets.
+
+| Number | Case | Behaviour of the code now | hls.js | Shaka Player | Count |
+|---|---|---|---|---|---|
+| 14 | A packet with a payload repeats the counter of a previous packet with no payload | Not a duplicate packet. The result reports `CONTINUITY_ERROR`. | No duplicate rule | No duplicate rule | 0 packets |
+| 15 | The expected counter after a packet with `INVALID_ADAPTATION_FIELD` | The packet does not change the expected counter | No such defect | No such defect | 0 packets with `adaptation_field_control` 0 |
+| 16 | The PIDs that rule 24 checks | The PAT, the PMT, the selected streams, and the ID3 stream | No check by default. An option adds a check of the video PID. | No check | None |
+| 17 | The `time` of a defect | The PTS of the PES packet or of the sample, after rule 7. A defect of a TS packet or of a PES header has no `time`. | No such field | No such field | None |
+| 18 | The parameter sets of `DemuxedTrack.config`, and the SPS that gives `width`, `height`, and `codec` | Every SPS and PPS that the reader has by id after the first sample of the result. The last SPS gives the three values. | One SPS and one PPS. The first SPS stays until an SPS has another width, height, or pixel ratio. The PPS is the last one. | The first SPS and the first PPS of the segment | None |
+| 19 | NAL unit bytes before the first start code, with no NAL unit in progress | Removed with no report | Removed with no report | Removed with no report | None |
+| 20 | The PMT changes inside one input, and a PID leaves the PMT or changes its use | The PES packet in progress of that PID ends as at `flush`. A new codec starts a second track of the same type in the result. | The PES packet in progress ends at the next PES start of the new PID. One track for each type. | The packets of both PIDs go in one list. One track for each type. | 0 files |
+| 21 | The audio format changes inside one result | One track with the format of the first frame, no report | The format of the first frame, no report | The format of the last PES packet of the segment, no report | None |
+| 22 | NAL units before the first access unit delimiter of a PES packet, with no sample in progress | Form 1 throws `DTS_NOT_INCREASING`. In form 2, those NAL units are absent with no report. | An SPS or a PPS goes to the track configuration and to no sample. A slice starts a sample, and the delimiter starts a second sample with the same timestamps. | The same behaviour as hls.js | 0 files with form 1 |
+| 23 | Payload bytes after the `PES_packet_length` in the same TS packet | Removed with no report | Read as payload | Read as payload | None |
+| 24 | A PES packet with no optional header on a video PID, such as a `padding_stream` | The payload continues the previous NAL unit | No check of the `stream_id`. The bytes are read as an optional header. | The same behaviour as hls.js | 0 video PES packets with a `stream_id` outside 0xE0 to 0xEF |
+| 25 | `transport_error_indicator` 1, and `transport_scrambling_control` other than 0 | Read as any other packet | Neither field is read by default. An option removes a video PES packet with the error indicator. | Neither field is read | 0 packets of each |
+| 26 | A PMT with an `ES_info_length` that exceeds the section | The streams before that stream are the PMT | The list ends with that stream | The list ends with that stream | None |
+
+Form 1 of row 22 is the first PES packet after `reset` with an SPS, a PPS, a delimiter, and a slice. Form 2 is the first PES packet after `flush` with a slice and a later delimiter. In 925 video PES packets of 2 files, the delimiter is not the first NAL unit.
+
+The option of hls.js in rows 16 and 25 is `handleMpegTsVideoIntegrityErrors: 'skip'`. Its default is `'process'`.
+
+More results of the lead:
+
+- One more report of the session was wrong. The session wrote that both players keep the last SPS. Row 18 has the behaviour that the code of each player shows.
+- The session counted 25 files with a media packet before the first PMT. That count includes packets of PID 0x11. Without PID 0x11, the count is 7 files.
+- A stream with no delimiter can have a PES packet with no PTS that starts a NAL unit. Ruling 40 applies: the result reports `PES_WITHOUT_PTS`, and the new NAL units are absent.
+- The reader does not compare the PTS of an audio PES packet in which no frame starts.
+- A `TransmuxError` has no `defects`. The caller cannot read the defects that the demuxer found before the error.
+- A new PAT can name the PID of a selected stream as the PMT PID. The PES packet in progress of that PID then ends, and the stream gives no more samples.
+- Eight reader files of steps B2 and B3 name Wikipedia as the source of the TS layout. Each file states that ISO/IEC 13818-1 was not read.
+- The Mac has no copy of ISO/IEC 13818-1. ITU-T H.222.0 has the same text. The ITU page offers the edition of 08/23 as a free PDF of 6,823,252 bytes. The edition in force, 04/25, needs payment. A download needs the word of the maintainer.
+- Rows 14, 23, 24, 25, and 26 need the text of the standard before a recommendation.
+
 ## Points of step B2
 
 Step B2 reported nine points for step B3. Each point now has a result.
