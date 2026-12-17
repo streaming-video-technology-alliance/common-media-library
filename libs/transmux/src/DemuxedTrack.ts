@@ -18,8 +18,9 @@ export type DemuxedTrack = {
 	config?: IsoRawBox
 	width?: number
 	height?: number
-	/** The pixel aspect ratio of the SPS, as the two fields of the `pasp` box. Absent if the SPS states no ratio. */
+	/** The horizontal part of the pixel aspect ratio of the SPS, as the `hSpacing` field of the `pasp` box. Absent if the SPS states no ratio. */
 	hSpacing?: number
+	/** The vertical part of the pixel aspect ratio of the SPS, as the `vSpacing` field of the `pasp` box. Absent if the SPS states no ratio. */
 	vSpacing?: number
 	channelCount?: number
 	sampleRate?: number
