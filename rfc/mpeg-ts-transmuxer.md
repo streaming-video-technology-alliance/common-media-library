@@ -223,7 +223,7 @@ The `codec` must be an audio codec. A video codec is a compile error.
 
 ### Read MP3
 
-The transmuxers write no MP3 track. `mpegAudioCodec` is a codec for `createTsDemuxer` only. A player appends the frames of the demuxer to an `audio/mpeg` buffer.
+The transmuxers write no MP3 track. `mpegAudioCodec` is a codec for `createTsDemuxer` only. A player appends the frames of the demuxer to an `audio/mpeg` buffer. The `codec` string of the track is `mp3` for layers 1, 2, and 3, as in hls.js and Shaka Player.
 
 ```ts
 import { createTsDemuxer, mpegAudioCodec } from '@svta/cml-transmux'
@@ -260,7 +260,7 @@ A packed audio segment with MP3 needs no conversion. The player appends the segm
 | `mpegAudioCodec` | constant | The audio codec for MP3. For the demuxer only. |
 | `TransmuxError` | class | The error of the package, with a `code` |
 | `StreamDefectCode`, `TransmuxErrorCode` | constant and type | An object with one member for each code, and the type of its values |
-| `STREAM_DEFECT_CODE_AUDIO_GAP` and 19 more | constant | One constant for each code. See [Constants for the codes](#constants-for-the-codes). |
+| `STREAM_DEFECT_CODE_AUDIO_GAP` and 20 more | constant | One constant for each code. See [Constants for the codes](#constants-for-the-codes). |
 
 The segment writers are not in this package. See [Use of other packages](#use-of-other-packages). HEVC, AC-3, and E-AC-3 are later additions. See [Future possibilities](#future-possibilities).
 
@@ -476,13 +476,13 @@ The example writes no `pasp` box. An adopter adds that box to `boxes` as a raw b
 Input:
 
 1. A TS segment has 188-byte packets and one program. The demuxer reads the first program of the PAT.
-2. The demuxer reads the first video stream and the first audio stream of the PMT that have a codec in `codecs`.
+2. The demuxer reads the first video stream and the first audio stream of the PMT that have a codec in `codecs`. The ID3 stream is the first stream of the PMT with `stream_type` 0x15. The demuxer reads no descriptor of that stream.
 3. A PMT can arrive after the first media packet. The demuxer keeps the packets until it has the PMT. The first release does not support a TS playlist with an `EXT-X-MAP` tag. RFC 8216 permits a segment of such a playlist to have no PAT and no PMT. That segment gives the error `PROGRAM_TABLE_MISSING`.
 4. The caller decrypts an encrypted segment before the call.
 
 State:
 
-5. The demuxer keeps a partial packet, a partial PES packet, and a partial audio frame between calls. It also keeps the last parameter sets and the reference time for the rollover.
+5. The demuxer keeps a partial packet, a partial PES packet, and a partial audio frame between calls. It also keeps the last parameter sets and the reference time for the rollover. `flush` ends the input. `flush` removes the PAT, the PMT, the continuity counters, and the previous video DTS, so the next input needs its own PAT and PMT. `flush` also removes a partial packet and reports `PARTIAL_PACKET`. The end of the previous audio frame stays after `flush`. `flush` with no byte since the last `flush` or `reset` returns a result with no track and no defect.
 6. `flush` leaves a partial audio frame in the state. `flush` copies that frame, so the state has no view over an input buffer after `flush` returns. The next `push` or `flush` completes the frame. `reset` removes the frame and reports `PARTIAL_FRAME_DROPPED` in the next result.
 
 Timestamps:
@@ -491,7 +491,7 @@ Timestamps:
 8. The `tfdt` box has version 1 and holds the first DTS of the fragment in `timescale` units.
 9. The duration of an audio sample is the frame size of the codec, such as 1024 for AAC-LC. The time of an audio sample is the `tfdt` time plus the durations of the earlier samples. The PTS of a later PES packet does not change that time.
 10. The duration of a video sample is the DTS of the next sample minus its own DTS. `push` therefore keeps the last video sample until the next sample arrives.
-11. At `flush`, the last video sample takes the duration of the sample before it. This value is the one estimate in the output.
+11. At `flush`, the last video sample takes the duration of the sample before it. This value is the one estimate in the output. A single video sample with no sample before it has the duration 0.
 12. The `trun` box has version 1. A sample with a PTS before its DTS has a negative composition time offset.
 
 Output:
@@ -510,7 +510,7 @@ Runtime:
 Video samples:
 
 20. A video sample starts at each access unit delimiter NAL unit. If the demuxer found no access unit delimiter since the last `reset`, a video sample starts at each PES packet.
-21. A video sample has the PTS and the DTS of the PES packet in which the sample starts.
+21. A video sample has the PTS and the DTS of the PES packet in which the sample starts. If that PES packet has no PTS, the sample is absent, and the result reports `PES_WITHOUT_PTS`. NAL units before the start of that sample join the open sample.
 22. The demuxer reads the pixel aspect ratio of the SPS. If the ratio is present and is not 1:1, the `avc1` sample entry has a `pasp` box with that ratio.
 
 Input buffers:
@@ -520,8 +520,12 @@ Input buffers:
 Packets:
 
 24. The expected continuity counter of a packet with a payload is the previous counter of the same PID plus 1, modulo 16. For a packet with no payload, the expected counter is the previous counter. The first packet of a PID has no expected counter. Neither has a packet with the discontinuity indicator.
-25. A packet with a payload that repeats the counter of the previous packet of the same PID is a duplicate packet. The demuxer removes one duplicate packet after each original packet, with no report. See [Duplicate packets](#duplicate-packets).
+25. A packet with a payload that repeats the counter of the previous packet of the same PID is a duplicate packet. A packet with the discontinuity indicator is never a duplicate packet. The demuxer removes one duplicate packet after each original packet, with no report. See [Duplicate packets](#duplicate-packets).
 26. The demuxer does not check the `CRC_32` field of a PAT or a PMT.
+
+Sync samples:
+
+27. A video sample is a sync sample if it has an IDR slice. A sample with a slice of type I or SI is also a sync sample if an SPS is in the same PES packet. Both players have the same rule.
 
 The package writes no log output.
 
@@ -539,13 +543,14 @@ A defect has a defined output. The package writes the output and reports the def
 | `SAMPLE_WITHOUT_PARAMETER_SET` | A video sample arrived before any SPS and PPS | The sample is absent |
 | `PARAMETER_SET_CHANGE` | A parameter set differs from the sets of the last `init` | The set stays in its sample |
 | `PARTIAL_FRAME_DROPPED` | `reset` removed a partial frame | The frame is absent |
-| `PES_WITHOUT_PTS` | An audio PES packet has no PTS | The packet is absent |
+| `PES_WITHOUT_PTS` | An audio PES packet or an ID3 PES packet has no PTS, or a video sample starts in a PES packet with no PTS | The packet or the sample is absent |
 | `PTS_BEFORE_DTS` | A PTS is less than its DTS | Unchanged. The offset in the `trun` box is negative. |
-| `INVALID_ADAPTATION_FIELD` | The adaptation field of a packet is longer than the packet | The packet is absent |
-| `INVALID_PES_PACKET` | A PES packet does not start with the start code prefix | The PES packet is absent |
-| `PARTIAL_PES_PACKET` | A PES packet has no start in the input since the last `reset`, or is not complete at `flush` | The bytes of the PES packet are absent |
+| `INVALID_ADAPTATION_FIELD` | The adaptation field of a packet is longer than the packet, or `adaptation_field_control` is 0 | The packet is absent |
+| `INVALID_PES_PACKET` | A PES packet does not start with the start code prefix, or its header does not fit in the PES packet | The PES packet is absent |
+| `PARTIAL_PES_PACKET` | A PES packet has no start in the input since the last `reset`, is not complete at `flush`, or is not complete when the next PES packet of the PID starts | The bytes of the PES packet are absent |
+| `PARTIAL_PACKET` | The input has a partial TS packet at `flush` | The bytes of the partial packet are absent |
 
-A PES packet is not complete at `flush` if it has fewer bytes than its `PES_packet_length` field states. A PES packet with a length of 0 is complete at `flush`.
+A PES packet is not complete if it has fewer bytes than its `PES_packet_length` field states. A PES packet with a length of 0 is complete. The header of a PES packet does not fit in two cases. In the first case, the stated header length ends after the last byte of the PES packet. In the second case, the PTS and DTS fields end after the stated header length.
 
 An SPS that the demuxer cannot read counts as no SPS for `SAMPLE_WITHOUT_PARAMETER_SET`.
 
@@ -560,7 +565,7 @@ An error is an input that the demuxer cannot read or that the output cannot hold
 | `TransmuxError.code` | Meaning |
 |---|---|
 | `SYNC_BYTE_MISSING` | A packet does not start with 0x47 |
-| `PROGRAM_TABLE_MISSING` | The input ended and has no PAT or no PMT |
+| `PROGRAM_TABLE_MISSING` | The input ended, has at least one byte, and has no PAT or no PMT |
 | `NO_SUPPORTED_STREAM` | The PMT has no stream with a codec in `codecs` |
 | `INVALID_AUDIO_HEADER` | An audio frame header has a reserved or invalid value |
 | `UNSUPPORTED_AUDIO_FORMAT` | An audio frame is valid, and the package cannot convert it |
@@ -598,7 +603,7 @@ export const StreamDefectCode = {
 export type StreamDefectCode = ValueOf<typeof StreamDefectCode>
 ```
 
-The block shows one of the 13 codes of `StreamDefectCode`. `TransmuxErrorCode` has the same form for its 7 codes, with the prefix `TRANSMUX_ERROR_CODE_`. A comparison with the string also compiles, as in `defect.code === 'AUDIO_GAP'`.
+The block shows one of the 14 codes of `StreamDefectCode`. `TransmuxErrorCode` has the same form for its 7 codes, with the prefix `TRANSMUX_ERROR_CODE_`. A comparison with the string also compiles, as in `defect.code === 'AUDIO_GAP'`.
 
 ### Use of other packages
 
@@ -629,6 +634,7 @@ The Final Decision needs these measurements. The RFC has no numbers yet.
 | Parameter set change | A stream with a changed set inside a segment, with and without a key frame. Chrome, Firefox, Safari, Chrome 53, and the TV. |
 | Range errors | A check of each value, and a `catch` around the call of the segment writer. Bundle size and time for one segment. |
 | Pixel aspect ratio | An anamorphic stream with and without the `pasp` box. Chrome, Firefox, Safari, and the TV. |
+| One video sample | A fragment with a single video sample of duration 0 (rule 11). Chrome, Firefox, Safari, Chrome 53, and the TV. |
 | Captions | A stream with CEA-608 captions through the caption example of the guide. The text of the cues equals the text from hls.js for the same segments. |
 
 ## Drawbacks
