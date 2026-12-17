@@ -294,7 +294,9 @@ Time for one media segment, as the median in microseconds. The video input has 1
 
 Playback in Firefox 162, headless: the 5 cases play. Firefox accepts the append of the negative control and reports a decode error for its first sample.
 
-Safari 27.2 gave no result in two tries of the session. Casey then opened the page. Every append succeeds, and every buffered range is as expected. `play()` fails with `NotAllowedError` in all cases, so playback in Safari is not verified. The negative control fails with a decode error.
+Safari 27.2 gave no result in two tries of the session. Casey then opened the page. Every append succeeds, and every buffered range is as expected. `play()` fails with `NotAllowedError` in all cases of that run. The negative control fails with a decode error.
+
+The session then changed the page for Safari, and Casey ran it two more times. In the second run, the tab was hidden, and the two cases with video only stopped early. In the third run, the tab stayed in front, and the 5 cases play. The first case needed one click on a button of the page. Safari rejects the append of the negative control. The video element is muted, so the case with audio only proves that playback time reaches the end. It does not prove that sound came out. The lead compared the third run with `results/safari.json` and found no difference.
 
 ## Cause of the Chrome 53 time gap
 
