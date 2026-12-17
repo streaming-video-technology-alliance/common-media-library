@@ -358,12 +358,27 @@ Ruling 32 closes this point: the checks stay. The time of `% 1` on a real device
 
 ## RFC 827 edit with the trial results
 
-The lead wrote the edit on 2026-12-17 as the local commit 8908c8779, on top of dc76369ca. The commit is not pushed. A push needs the word of the maintainer.
+The lead wrote the edit on 2026-12-17 as a local commit on top of dc76369ca. The commit is 697b1bfba since the conformance result. The commit is not pushed. A push needs the word of the maintainer.
 
 - The section "Trial build" now has the results: bundle sizes, time, playback on five targets, and the reader comparison.
 - The size table of the default configurations has the numbers of the trial session and its method.
 - Question 10 has its result. Question 26 is new and has ruling 32.
-- The reader comparison did not read the conformance files of MPEG. The edit states that fact. The download of those files needs the permission of the maintainer.
+- The reader comparison now has a column for the conformance files of MPEG.
+
+The maintainer answered "Conformance first" on 2026-12-17. The session `writers-trial` then downloaded `conformance-files.tar.gz` of the release r20250529, with 183,949,681 bytes. The lead compared the counts with the raw data and the SHA-256 of the archive with the report. The lead ran no comparison.
+
+| Measure | Count |
+|---|---|
+| Files, unique | 224 |
+| `avcC` boxes | 33 |
+| `esds` boxes | 73 |
+| Boxes that a reader returns as `undefined`, or that throw | 0 |
+| Fields that differ from `mp4dump` | 0 |
+| Boxes with different bytes after a write | 1 |
+
+- The one box is the `avcC` box of `restricted.mp4`. It has 0 in one reserved bit, and `writeAvcC` writes 1.
+- `mp4dump` shows no box for 5 of the 106 boxes. No field of these 5 boxes is compared.
+- The box tree of the default configuration has 66 of the 106 boxes. The other 40 boxes are in a box that the default configuration does not read, such as an `mp4s` or `mp4v` sample entry. The session found those boxes by a search of the file bytes.
 
 ## Gaps of step A2
 
