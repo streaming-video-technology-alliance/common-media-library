@@ -24,7 +24,7 @@ States: `todo`, `in progress`, `in review`, `merged`, `done`, `blocked`. A step 
 | A1 | in review | `worktree/iso-bmff-segment-writers-v3` | | | Head 1bf2a2822, pushed. The branch starts at `origin/main` and has no plan file. The branch has the code of steps A1 and A2 and of rulings 28 to 30. The lead read the source changes of the head commit and found no defect. No pull request yet. The older branch `worktree/iso-bmff-codec-config-boxes-d4b75b` at ec94456e5 is out of date. |
 | A2 | in review | `worktree/iso-bmff-segment-writers-v3` | | | Same branch and head as step A1. The older branch `worktree/iso-bmff-segment-writers` at 79c601cef is out of date. That branch has the changes of rulings 21 to 26 and the test changes of the review. The lead read the source change and found no defect. The contract is RFC 827 at 919ca034a, with the `pssh` input of `writeInitSegment`. |
 | A3 | done | `rfc/iso-bmff-segment-writers` | 827 | | RFC 827 is at dc76369ca with rulings 27 to 30. Pull request 827 has the base `main`. |
-| A4 | in progress | | | | The session `writers-trial` (Opus, medium effort) started on 2026-12-16 after the word of the maintainer. The session tests playback in desktop Chrome, in Chrome 53, and on the TV. The harness and the results go to a local folder. The session commits nothing. |
+| A4 | done | | | | The session `writers-trial` tested playback of the code at 1bf2a2822 on 2026-12-16. Every case plays in desktop Chrome, in Chrome 53, and on the TV. "Result of step A4" has the details. The session committed nothing. |
 | A5 | todo | | 827 | | Needs the result of step A4. |
 | A6 | todo | `worktree/iso-bmff-segment-writers-v3` | | | Needs step A5. |
 | A7 | todo | | | | Needs step A6. |
@@ -197,6 +197,48 @@ The iso-bmff session reports the cause of rulings 29 and 30. With ruling 28, thr
 - One file has `esds` length fields of 3 bytes, and two files have length fields of 4 bytes.
 
 The code of rulings 28 to 30 is the head commit 1bf2a2822 of the branch `worktree/iso-bmff-segment-writers-v3`. The lead read its source changes and found no defect. The session reports that the root `npm test` passed with 427 files and 7078 tests. The lead found two small points. The default configurations have the key `esds` before the key `encv`, which is not the order of the alphabet. The TSDoc of `writeAvcC` names hls.js, Shaka Player, and "many encoders" as a reason. RFC 827 needs an edit for rulings 29 and 30. The edit changes the rules of `writeAvcC` and `readEsds`, the type `EsdBox`, question 2, and one row of the alternatives.
+
+## Result of step A4
+
+The session `writers-trial` wrote segments with `writeInitSegment` and `writeMediaSegment` from the samples of three local files. A page appended the segments to Media Source Extensions and played them. The lead compared the report with the raw result files and found no difference.
+
+| Target | Cases that play | Negative control |
+|---|---|---|
+| Desktop Chrome 159, headless | 5 of 5 | Rejected |
+| Chrome 53, Electron 1.4.16 | 5 of 5 | Rejected |
+| LG webOS 22 TV, Chrome 87 | 5 of 5, on an http page and on an https page | Rejected |
+
+The five cases:
+
+- Video and audio in two `SourceBuffer` objects
+- Video with `nalUnitLengthSize` 4 and one byte array for each NAL unit
+- Video with no `nalUnitLengthSize` and one byte array for each sample
+- Audio
+- A High profile `avcC` box with no last four fields
+
+Facts of the output, from a read with the readers of the package:
+
+- Each initialization segment has the brand `iso6` and the duration 0 in `mvhd`, `tkhd`, and `mdhd`.
+- No file has an `sdtp` box. This result answers question 10 of RFC 827 for Chrome 53 and for the TV.
+- Each video segment of the Main profile source has 46 to 49 samples with a negative composition offset.
+- The two video outputs have equal bytes in each of the 8 segments.
+- The negative control is a media segment with `data_offset` plus 1. Each target reports a decode error for it.
+
+Limits of the test:
+
+- The video with B-frames has the Main profile, 180 by 144 pixels, and segments of about 4 seconds.
+- The High profile source has no B-frames and 0.5 seconds of video.
+- No source has an `avcC` box with the last four fields.
+- On the TV, the audio case and the High profile case reached the end of the buffer with no `ended` event.
+- Firefox and Safari are not tested.
+
+The Trial build table of RFC 827 has three rows with no result:
+
+- The bundle sizes
+- The time and the allocated bytes
+- The comparison of `readAvcC` and `readEsds` with the conformance files
+
+The harness and the raw results are in a local folder of the maintainer. No file of the harness is in the repository.
 
 ## Gaps of step A2
 
