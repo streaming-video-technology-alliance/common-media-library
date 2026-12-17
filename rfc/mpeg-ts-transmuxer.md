@@ -482,7 +482,7 @@ Input:
 
 State:
 
-5. The demuxer keeps a partial packet, a partial PES packet, and a partial audio frame between calls. It also keeps the last parameter sets and the reference time for the rollover. `flush` ends the input. `flush` removes the PAT, the PMT, the continuity counters, and the previous video DTS, so the next input needs its own PAT and PMT. `flush` also removes a partial packet and reports `PARTIAL_PACKET`. The end of the previous audio frame stays after `flush`. `flush` with no byte since the last `flush` or `reset` returns a result with no track and no defect.
+5. The demuxer keeps a partial packet, a partial PES packet, and a partial audio frame between calls. It also keeps the last parameter sets and the reference time for the rollover. `flush` ends the input. `flush` removes the PAT, the PMT, the continuity counters, and the previous video DTS, so the next input needs its own PAT and PMT. `flush` also removes a partial packet and reports `PARTIAL_PACKET`. The end of the previous audio frame stays after `flush`. `flush` with no byte since the last `flush` or `reset` returns a result with no track. That result has no defect, except a `PARTIAL_FRAME_DROPPED` defect of `reset` (rule 6).
 6. `flush` leaves a partial audio frame in the state. `flush` copies that frame, so the state has no view over an input buffer after `flush` returns. The next `push` or `flush` completes the frame. `reset` removes the frame and reports `PARTIAL_FRAME_DROPPED` in the next result.
 
 Timestamps:
