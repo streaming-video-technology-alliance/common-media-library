@@ -414,6 +414,33 @@ A `code-reviewer` subagent reviewed commit 1330f71db. It found no wrong byte in 
 | 5 | `data` accepts any typed array at run time. The type excludes it. | Not checked by the lead |
 | 6 | The brand check allocates one array for each call. `sizes` grows with `push`. | Read, not measured |
 
+## Gaps of step B3
+
+The session `transmux-core` reported these gaps on 2026-12-17. RFC 826 and the rulings do not state the behaviour. No row has a ruling yet. The code has the behaviour of the last column until the ruling. The lead checked rows 1 and 10 against hls.js and Shaka Player.
+
+| Number | Case | Behaviour until the ruling |
+|---|---|---|
+| 1 | State after `flush`: the PAT, the PMT, the continuity counters, and the previous video DTS | `flush` removes them. The end of the previous audio frame stays. |
+| 2 | `flush` with no byte since the last `flush` or `reset` | `PROGRAM_TABLE_MISSING` |
+| 3 | A packet with the discontinuity indicator that repeats the counter of the previous packet | Removed as a duplicate packet |
+| 4 | A PES packet with fewer bytes than its `PES_packet_length` when the next PES packet starts | `PARTIAL_PES_PACKET`, bytes absent |
+| 5 | A video PES packet with no PTS in which a sample starts | `PES_WITHOUT_PTS`, sample absent |
+| 6 | An ID3 PES packet with no PTS | `PES_WITHOUT_PTS`, packet absent |
+| 7 | `flush` when the track has one video sample since `reset` | Duration 0 |
+| 8 | The `codec` string of a track of `mpegAudioCodec`, and layers 1 and 2 | `mp3`, and layers 1 and 2 give samples |
+| 9 | Which stream of the PMT is an ID3 stream | Every stream with `stream_type` 0x15 |
+| 10 | A partial TS packet at `flush` | Kept and copied. The next segment then throws `SYNC_BYTE_MISSING`. |
+| 11 | `adaptation_field_control` 0 | `INVALID_ADAPTATION_FIELD` |
+| 12 | A PES packet with a header that does not fit in the packet | `INVALID_PES_PACKET` |
+| 13 | Which sample is a sync sample | A sample with an IDR slice. hls.js and Shaka Player also accept an I slice after an SPS. |
+
+The session also reported results that follow from the rules:
+
+- Two frames in one PES packet get the same DTS, so the demuxer throws `DTS_NOT_INCREASING`. RFC 826 states this cost under "Drawbacks".
+- At 44.1 kHz, a run with chunks and a run with a whole segment can give different sample times. The difference is a fraction of a unit.
+- `reset` removes a kept video sample and a partial PES packet with no report.
+- Payload bytes of a PID with no PES packet in progress give one `PARTIAL_PES_PACKET` for each run of such packets.
+
 ## Points of step B2
 
 Step B2 reported nine points for step B3. Each point now has a result.
