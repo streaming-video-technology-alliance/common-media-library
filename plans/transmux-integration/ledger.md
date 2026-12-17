@@ -171,7 +171,7 @@ The maintainer gave rulings 27 and 28 in the iso-bmff session, and that session 
 
 Ruling 31 settles the route. `steps.md` has the new steps A3 to A8 in "Route of RFC 827 since ruling 31". Two points stay open:
 
-- RFC 827 at bc3613fbf states the old decisions in questions 5, 6, and 13, and in four other places. The RFC has no edit for rulings 27 to 30 yet.
+- The lead changed the base of pull request 827 to `main` on 2026-12-16. The RFC edit for rulings 27 to 30 is the local commit dc76369ca of the lead, on top of bc3613fbf. The commit is not pushed. The push needs the word of the maintainer.
 - Step B3 needs step A1, and step A1 reaches `feat/transmux` in step A7. Step A7 waits for the trial build and the Final Decision of RFC 827. No ruling says if step B3 waits for step A7.
 
 The iso-bmff session measured the default configurations with the four new functions, as minified and gzip bytes:
