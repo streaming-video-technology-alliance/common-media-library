@@ -13,26 +13,40 @@ Related files: [workers.md](workers.md) assigns each step to a session and a mod
 
 | Branch | Base | Purpose |
 |---|---|---|
-| `feat/transmux` | `main` at 319447003 | The integration branch. Every pull request of this plan targets it. |
+| `feat/transmux` | `main` at 319447003 | The integration branch. Every pull request for `@svta/cml-transmux` and for RFC 826 targets it. |
 | `rfc/mpeg-ts-transmuxer` | `feat/transmux` | RFC 826. Base changes from `main` in step R1. |
-| `rfc/iso-bmff-segment-writers` | `feat/transmux` | RFC 827. Base changes from `main` in step R1. |
-| One branch for each step | `feat/transmux` | The code of that step |
+| `rfc/iso-bmff-segment-writers` | `main` | RFC 827. Ruling 31 changes the base to `main` again. |
+| `worktree/iso-bmff-segment-writers-v3` | `main` | The code of steps A1 and A2 and of rulings 28 to 30 |
+| One branch for each step of `@svta/cml-transmux` | `feat/transmux` | The code of that step |
 
 Rules:
 
-1. No pull request of this plan targets `main`, except the pull request of step R5.
+1. No pull request for `@svta/cml-transmux` or for RFC 826 targets `main`, except the pull request of step R5. The pull requests for RFC 827 and for its code target `main` (ruling 31).
 2. Both RFCs have the status `draft`, and both need a trial build before the Final Decision. The code on `feat/transmux` is that trial build.
-3. Each RFC pull request stays open for review until the maintainer records the Final Decision. It then merges into `feat/transmux`.
+3. Each RFC pull request stays open for review until the maintainer records the Final Decision. The pull request of RFC 826 then merges into `feat/transmux`. The pull request of RFC 827 then merges into `main`.
 4. The ledger records one commit of each RFC. Each step implements the text of that commit. If an RFC branch gets a new commit, the lead session compares the two commits. It adds a step for each changed rule.
 5. Steps of one package merge in order, one at a time. Two open pull requests of one package conflict in the changelog, the API report, and the skills reference.
-6. Merge `main` into `feat/transmux` after each release on `main`.
+6. Merge `main` into `feat/transmux` after each release on `main`, and after the iso-bmff code merges into `main`.
 
 ## Conditions for the merge to `main`
 
 1. Both RFCs have the status `accepted`.
-2. `@svta/cml-iso-bmff` 3.0.0 is published. `main` has version 3.0.0-rc.0 today. RFC 827 puts the new exports in release 3.1.0. A merge before 3.0.0 puts them in 3.0.0.
+2. `@svta/cml-iso-bmff` 3.0.0 is published with the exports of RFC 827 (ruling 27). `feat/transmux` has a merge of that `main`.
 3. The `plans/` folders of this work are deleted.
 4. Root `npm test` passes on `feat/transmux`.
+
+## Route of RFC 827 since ruling 31
+
+Rulings 27 to 31 put RFC 827 and its code on `main` before release 3.0.0. The steps A1 and A2 keep their content. Their code is on one branch, `worktree/iso-bmff-segment-writers-v3`. The two older branches of steps A1 and A2 start at `feat/transmux` and are out of date.
+
+| Step | Content | Who |
+|---|---|---|
+| A3 | Write rulings 27 to 30 into RFC 827. Change the base of pull request 827 to `main`. | Lead, after approval |
+| A4 | Trial build of the two segment writers alone: playback of their output on Chrome 53 and on the TV. Question 10 of RFC 827 needs the result. | Measurements session |
+| A5 | Record the Final Decision of RFC 827. Merge pull request 827 into `main`. | Maintainer |
+| A6 | Open the pull request from `worktree/iso-bmff-segment-writers-v3` to `main`, and merge it. | Maintainer |
+| A7 | Merge `main` into `feat/transmux`. Step B3 can use step A1 after this merge. | Lead |
+| A8 | Release prep: a release candidate 3.0.0-rc.1, a check of the candidate in moq-playa, then 3.0.0. RFC 827 gets the status `implemented`. | Maintainer, lead |
 
 ## Steps for `@svta/cml-iso-bmff` (RFC 827)
 
@@ -125,10 +139,10 @@ Rules for the measurements:
 |---|---|---|
 | R1 | Push `feat/transmux`. Change the base of pull requests 826 and 827 to that branch. | Lead, after approval |
 | R2 | Get a ruling for each row of "Gaps in the RFC text" in the ledger. Commit each ruling to the RFC branch. | Maintainer, lead |
-| R3 | Write the numbers of M1 to M9 into both RFCs. Answer questions 1 to 4 of RFC 826 and question 13 of RFC 827. | Lead, maintainer |
-| R4 | Record both Final Decisions. Merge both RFC pull requests into `feat/transmux`. Compare each merged RFC with its recorded commit. | Maintainer, lead |
+| R3 | Write the numbers of M1 to M9 into both RFCs. Answer questions 1 to 4 of RFC 826. Ruling 28 answers question 13 of RFC 827. | Lead, maintainer |
+| R4 | Record the Final Decision of RFC 826. Merge its pull request into `feat/transmux`. Compare the merged RFC with its recorded commit. Step A5 has the Final Decision of RFC 827. | Maintainer, lead |
 | R5 | File an issue for each follow-up. Delete `plans/transmux-integration` and `plans/mpeg-ts-transmuxer`. Open the pull request from `feat/transmux` to `main` with a merge commit. | Lead, maintainer |
-| R6 | Release prep: `@svta/cml-iso-bmff` 3.1.0 and `@svta/cml-transmux` 0.1.0. Both RFCs get the status `implemented`. Then follow "Publishing a New Package" of `AGENTS.md`. | Lead, maintainer |
+| R6 | Release prep: `@svta/cml-transmux` 0.1.0 with the peer `@svta/cml-iso-bmff` 3.0.0. RFC 826 gets the status `implemented`. Then follow "Publishing a New Package" of `AGENTS.md`. | Lead, maintainer |
 
 Follow-up issues of step R5: the second release (HEVC, AC-3, E-AC-3, with `hvcC`, `dac3`, and `dec3`), SAMPLE-AES, and the repairs as separate exports.
 

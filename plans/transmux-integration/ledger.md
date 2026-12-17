@@ -21,8 +21,8 @@ States: `todo`, `in progress`, `in review`, `merged`, `done`, `blocked`. A step 
 | R1 | done | `feat/transmux` | 826, 827 | | The branch is pushed. Both RFC pull requests have the new base (2026-12-16). |
 | R2 | done | Both RFC branches | 826, 827 | | Rulings 1 to 3 and 13 to 20 are in RFC 826 at 96c870e6e. Rulings 9 to 12 and 21 to 26 are in RFC 827 at bc3613fbf. |
 | F1 | done | | | | The survey is in "Fixture sources". Ruling 8 has the decision. |
-| A1 | in review | `worktree/iso-bmff-codec-config-boxes-d4b75b` | | | Head ec94456e5, pushed. The commit has the changes of rulings 9 to 12. The lead read its two source files and found no defect. No pull request yet. |
-| A2 | in review | `worktree/iso-bmff-segment-writers` | | | Head 79c601cef, pushed. The branch starts at the A1 head. The head has the changes of rulings 21 to 26 and the test changes of the review. The lead read the source change and found no defect. No pull request yet. The contract is RFC 827 at 919ca034a, with the `pssh` input of `writeInitSegment`. |
+| A1 | in review | `worktree/iso-bmff-segment-writers-v3` | | | Head 1bf2a2822, pushed. The branch starts at `origin/main` and has no plan file. The branch has the code of steps A1 and A2 and of rulings 28 to 30. The lead read the source changes of the head commit and found no defect. No pull request yet. The older branch `worktree/iso-bmff-codec-config-boxes-d4b75b` at ec94456e5 is out of date. |
+| A2 | in review | `worktree/iso-bmff-segment-writers-v3` | | | Same branch and head as step A1. The older branch `worktree/iso-bmff-segment-writers` at 79c601cef is out of date. That branch has the changes of rulings 21 to 26 and the test changes of the review. The lead read the source change and found no defect. The contract is RFC 827 at 919ca034a, with the `pssh` input of `writeInitSegment`. |
 | B1 | in review | `worktree/transmux-package-types-526fdb` | | | Head 6b4921d81, pushed. The branch has the 13 defect codes, the 7 error codes, and the fields `hSpacing` and `vSpacing`. Each of the two fields has a TSDoc comment. No pull request yet. |
 | B2 | in review | `worktree/transmux-internal-readers` | | | Head 8b684b899, pushed. The branch has a merge of step B1 at 6b4921d81 and the three throws of ruling 19. The TSDoc of the audio readers states the throws. No pull request yet. |
 | B3 | todo | | | | Needs A1 and B2. Rulings 15 to 20 and the table in "Points of step B2" apply. |
@@ -40,7 +40,7 @@ States: `todo`, `in progress`, `in review`, `merged`, `done`, `blocked`. A step 
 | M9 | todo | | | | |
 | R3 | todo | | | | |
 | R4 | todo | | | | |
-| R5 | todo | | | | Condition: iso-bmff 3.0.0 published |
+| R5 | todo | | | | Condition: iso-bmff 3.0.0 published with the exports of RFC 827 |
 | R6 | todo | | | | |
 
 ## Rulings
@@ -79,6 +79,7 @@ The maintainer ruled on each row. The words in quotation marks are the selected 
 | 28 | 2026-12-16 | `createDefaultReaderConfig` and `createDefaultWriterConfig` get `readAvcC`, `readEsds`, `writeAvcC`, and `writeEsds` in 3.0.0. This ruling answers question 13 of RFC 827 and replaces the decision of question 5. | "Yes, in 3.0.0" | RFC 827, A1 |
 | 29 | 2026-12-16 | `writeAvcC` writes the last four fields only if `chromaFormat` is not `undefined`, for every profile. The throw for the profiles 100, 110, 122, and 144 is removed. This ruling replaces the writer part of question 2 of RFC 827. | "Writer writes it" | RFC 827, A1 |
 | 30 | 2026-12-16 | `EsdBox` gets the optional field `descriptorLengthSize`, from 1 to 4. `readEsds` sets the field only if a length field has more bytes than its value needs and every length field has the same size. `readEsds` returns `undefined` if such length fields have different sizes. `writeEsds` writes every length field with that size. With no field, `writeEsds` writes the fewest bytes. `writeEsds` throws a `RangeError` for another value, and for an `ES_Descriptor` length that does not fit. | "Record the length size" | RFC 827, A1 |
+| 31 | 2026-12-16 | Pull request 827 and the code of steps A1 and A2 go to `main` before release 3.0.0, not to `feat/transmux`. The work for `@svta/cml-transmux` and RFC 826 stays on `feat/transmux`. | "Yes, to main" | Plan, RFC 827, A1, A2 |
 
 Additions of the lead that have no ruling:
 
@@ -168,21 +169,28 @@ The lead read both diffs. The diffs change TSDoc only. The session reports that 
 
 The maintainer gave rulings 27 and 28 in the iso-bmff session, and that session reported them to the lead. The lead read the answer of ruling 28 in the transcript of that session. The lead did not read the message of ruling 27. Rulings 29 and 30 came the same way, and the lead did not read the messages of the maintainer for them.
 
-Rulings 27 and 28 have consequences with no ruling:
+Ruling 31 settles the route. `steps.md` has the new steps A3 to A8 in "Route of RFC 827 since ruling 31". Two points stay open:
 
-- Condition 2 of the merge to `main` in `steps.md` waits for release 3.0.0. Ruling 27 needs the iso-bmff code on `main` before that release. The plan cannot meet both statements.
-- The iso-bmff session proposes that PR 827 and the code of steps A1 and A2 go to `main` and not to `feat/transmux`. That session builds a branch from `origin/main` with the commits of steps A1 and A2 and with the change of ruling 28. The first request of the maintainer puts all work on `feat/transmux`.
-- RFC 827 at bc3613fbf states the old decisions in questions 5, 6, and 13, and in four other places. The RFC has no edit for rulings 27 and 28 yet.
-- Step R6 in `steps.md` names release 3.1.0.
-- Step B3 needs step A1. If step A1 goes to `main`, `feat/transmux` gets step A1 by a merge of `main`.
-- The iso-bmff session has not measured the size of the default configurations with the four new functions.
+- RFC 827 at bc3613fbf states the old decisions in questions 5, 6, and 13, and in four other places. The RFC has no edit for rulings 27 to 30 yet.
+- Step B3 needs step A1, and step A1 reaches `feat/transmux` in step A7. Step A7 waits for the trial build and the Final Decision of RFC 827. No ruling says if step B3 waits for step A7.
+
+The iso-bmff session measured the default configurations with the four new functions, as minified and gzip bytes:
+
+| Export | Before | After |
+|---|---|---|
+| `createDefaultReaderConfig` | 14,974 and 5,029 | 16,522 and 5,598 |
+| `createDefaultWriterConfig` | 15,931 and 5,275 | 17,466 and 5,850 |
+| `readEsds` | 1,193 and 674 | 1,477 and 788 |
+| `writeEsds` | 2,579 and 1,269 | 2,862 and 1,384 |
+
+The lead did not measure these sizes.
 
 The iso-bmff session reports the cause of rulings 29 and 30. With ruling 28, three of the four `avcC` fixtures did not read and write back to the same bytes. Three of the four `esds` fixtures had the same result. The causes:
 
 - Three files have a High profile `avcC` box with no last four fields: `240fps_go_pro_hero_4.mp4`, `test_frag.mp4`, and `time_to_sample.mp4`.
 - One file has `esds` length fields of 3 bytes, and two files have length fields of 4 bytes.
 
-The code of rulings 28 to 30 is on the branch `worktree/iso-bmff-segment-writers-v3`, which starts at `origin/main`. The branch is not on the remote yet. The lead has not read the code. RFC 827 needs an edit for rulings 29 and 30. The edit changes the rules of `writeAvcC` and `readEsds`, the type `EsdBox`, question 2, and one row of the alternatives.
+The code of rulings 28 to 30 is the head commit 1bf2a2822 of the branch `worktree/iso-bmff-segment-writers-v3`. The lead read its source changes and found no defect. The session reports that the root `npm test` passed with 427 files and 7078 tests. The lead found two small points. The default configurations have the key `esds` before the key `encv`, which is not the order of the alphabet. The TSDoc of `writeAvcC` names hls.js, Shaka Player, and "many encoders" as a reason. RFC 827 needs an edit for rulings 29 and 30. The edit changes the rules of `writeAvcC` and `readEsds`, the type `EsdBox`, question 2, and one row of the alternatives.
 
 ## Gaps of step A2
 
