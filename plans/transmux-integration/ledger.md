@@ -592,6 +592,10 @@ Rulings 49, 51, 54, and 57 to 64 change the code of step B3. Rulings 50, 52, 53,
 
 The maintainer asked for one more fact in each question: which option is more spec compliant. The lead now reads the standard before each recommendation.
 
+The RFC edit for rulings 49 to 64 is two local commits, b41671051 and 7062da943, on top of 8dc072e40. The local head of RFC 826 is 7062da943, four commits after the pushed commit c149d7b0e. A push needs the word of the maintainer. The edit changes rules 20, 21, and 24 to 27, and adds rules 28 to 32. The defect table has the new row `SCRAMBLED_PACKET`. The section "Duplicate packets" now has the text of the standard. Unresolved question 5 is new: the output of the transmuxer for two tracks of one type.
+
+The lead sent rulings 49 to 64 to the session `transmux-core` on 2026-12-17, and the session started. The message also asks the session to compare the eight reader files with the standard.
+
 ## Points of step B2
 
 Step B2 reported nine points for step B3. Each point now has a result.
