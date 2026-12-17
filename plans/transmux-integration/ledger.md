@@ -596,6 +596,45 @@ The RFC edit for rulings 49 to 64 is two local commits, b41671051 and 7062da943,
 
 The lead sent rulings 49 to 64 to the session `transmux-core` on 2026-12-17, and the session started. The message also asks the session to compare the eight reader files with the standard.
 
+### Step B3 after rulings 49 to 64
+
+The session pushed commit ea88b146b to `worktree/transmux-ts-demuxer-a99f37` on 2026-12-17. Two commits follow 2ce4aaa8d. Commit a3ac6dfb6 has rulings 49 to 64. Commit ea88b146b corrects the slice type of a slice that continues in the next PES packet. No pull request is open.
+
+The lead checked the commit on 2026-12-17:
+
+- The lead ran the root `npm test` at ea88b146b. The run passed with 459 test files and 7,521 tests.
+- The lead read the code change of `createTsDemuxer.ts`, of the readers in `ts/`, and of `createAvcReader.ts`. The code has the behaviour of rulings 49 to 64.
+- By the report of the session, both review agents read ea88b146b and found no defect.
+
+### Gap rows 29 to 46
+
+The session reported these rows with the commit. Rows 29 to 34 are cases that rulings 49 to 64 leave open. Rows 35 to 44 are differences between a reader and the standard. Rows 45 and 46 are from the two reviews. No ruling decides these rows yet.
+
+The lead read the clause of each row in ITU-T H.222.0 (08/23) or ITU-T H.264 (06/26). The lead also read the code at ea88b146b and both players, and counted each case in the 109 test files of Shaka Player. Those files have 272,298 packets, 1,657 PAT sections, 1,657 PMT sections, and 23,304 PES packets.
+
+| Number | Case | Text of the standard | Behaviour of the code now | Both players | Count |
+|---|---|---|---|---|---|
+| 29 | Rule 28: the first slice names a PPS or an SPS that the reader does not keep, or the first sample has no slice | H.264, 7.4.1.2.1: a set is available before its activation | The last SPS gives `width`, `height`, and `codec`, with no report | No id is read | 0 files |
+| 30 | Rule 27 for a sample with more than one PES packet | H.264 has no PES packet | The SPS must be in the PES packet of an I or SI slice. A slice of another type in a later PES packet ends the sync state. | The SPS flag is for one PES packet | 15 of 11,301 video PES packets have no delimiter |
+| 31 | Rule 20: how long the demuxer keeps "the stream has delimiters" | H.264, 7.4.1.2.3: a delimiter is optional for each access unit | Until `reset`. A later input with no delimiter then gives no video sample and no report. | hls.js keeps it for the track. Shaka Player keeps it for one segment. | 0 files start with a PES packet with no delimiter |
+| 32 | A scrambled packet with no payload | 2.4.3.3: the field is the scrambling mode of the payload | `SCRAMBLED_PACKET` | Not read | 0 scrambled packets |
+| 33 | The PES packet in progress at a scrambled packet with the `payload_unit_start_indicator` | 2.4.3.3: the header is not scrambled. The value 1 states that a PES packet starts. | The PES packet in progress stays, and later clear packets continue it | Not read | 0 scrambled packets |
+| 34 | A PES packet with one of the eight `stream_id` values and fewer bytes than its length | No text | `PARTIAL_PES_PACKET` | No such check | 0 such PES packets |
+| 35 | A PAT with more than one section | 2.4.4.4 and 2.4.4.6: `section_number` and `last_section_number` | Each section is read alone | The first entry of each PAT packet | 0 of 1,657 |
+| 36 | The `program_number` of a PMT section | 2.4.4.9: the `program_number` identifies the section. One PID can have the sections of several programs. | Not read | Not read | 0 of 1,657 with another program |
+| 37 | A second section that starts in the same packet | 2.4.4.1 and 2.4.4.3: a packet can have more than one section | Not read | Not read | 0 packets |
+| 38 | A `PES_packet_length` of 0 on a stream that is not video | 2.4.3.7: 0 is allowed only for video | Accepted | Accepted | 0 of 23,304 |
+| 39 | A `program_info_length` that passes the end of the section | 2.4.4.10: the byte count of the descriptors | A PMT with no stream, so `NO_SUPPORTED_STREAM` | A PMT with no stream, no error | 0 of 1,657 |
+| 40 | A PMT section with no stream (`section_length` 13) | 2.4.3.5: this section follows a PSI version discontinuity. A complete PMT comes after it. | `NO_SUPPORTED_STREAM` | No error | 0 of 1,657 |
+| 41 | `section_syntax_indicator`, the first two bits of each length, and `section_length` above 1021 | 2.4.4.6 and 2.4.4.10: fixed values | Not checked | Not checked | 0 sections with another value |
+| 42 | The PTS and DTS prefix, the marker bits, `PTS_DTS_flags` '01', and more than 32 stuffing bytes | Table 2-21 and 2.4.3.7: fixed values. The flags '01' are forbidden. | Not checked. The flags '01' give `PES_WITHOUT_PTS`. | Not checked. The flags '01' are read as a PTS and a DTS. | 0 of 23,304 |
+| 43 | A packet that repeats the counter and has other bytes | 2.4.3.3: each byte of a duplicate packet equals the original packet, but a PCR | Removed as a duplicate packet | No duplicate rule | 0 packets repeat a counter |
+| 44 | The limits for the discontinuity indicator on a PCR_PID and in three packets | 2.4.3.5 | Each packet with the indicator has no expected counter | No check | 6 packets with the indicator in 5 files |
+| 45 | An SPS or a PPS in a sample that is absent | H.264, 7.4.1.2.1: a received set replaces the set with the same id | Not kept | A set in a dropped sample still goes to the configuration | No count |
+| 46 | A section that is not a PMT, after a valid PMT of the same input | No text. Rule 26 excludes the CRC_32. | The earlier PMT stays, with no report | The later section is read | 0 of 1,657 |
+
+Rows 34 and 46 follow from rulings 39 and 62, so the lead asks no question for them. Row 43 includes the cost of ruling 49 that the session reported.
+
 ## Points of step B2
 
 Step B2 reported nine points for step B3. Each point now has a result.
