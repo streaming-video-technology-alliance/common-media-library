@@ -35,14 +35,14 @@ States: `todo`, `in progress`, `in review`, `merged`, `done`, `blocked`. A step 
 | B4 | todo | | | | Needs A2 |
 | B5 | todo | | | | |
 | B6 | todo | | | | |
-| M1 | in progress | | | | The part for RFC 827 runs in the session `writers-trial` since 2026-12-16. The part for RFC 826 waits for step B4. |
-| M2 | in progress | | | | The part for RFC 827 runs in the session `writers-trial`, on Node, on Chrome 53, and on the TV. The part for RFC 826 waits for step B4. |
+| M1 | in progress | | | | The part for RFC 827 is done, with no size check in the repository. "Results of the other trial rows" has the numbers. The part for RFC 826 waits for step B4. |
+| M2 | in progress | | | | The part for RFC 827 is done on Node, on Chrome 53, and on the TV. `writeMediaSegment` is the slowest writer on Chrome 53. The part for RFC 826 waits for step B4. |
 | M3 | todo | | | | |
 | M4 | todo | | | | Human step: TV |
-| M5 | in progress | | | | Human step: Firefox, Safari. The part for RFC 827 runs in the session `writers-trial`. Step A4 has the result for Chrome. |
+| M5 | in progress | | | | The part for RFC 827 passed in Firefox 162. Safari has no result: the maintainer must open the page in a visible tab. Step A4 has the result for Chrome. |
 | M6 | todo | | | | Human step: TV, Firefox, Safari |
 | M7 | todo | | | | |
-| M8 | in progress | | | | The session `writers-trial` runs this step. |
+| M8 | in progress | | | | Done for 155 local files against `mp4dump`. The conformance files of MPEG are not on the computer of the maintainer. The download needs the word of the maintainer. |
 | M9 | todo | | | | |
 | R3 | todo | | | | |
 | R4 | todo | | | | |
@@ -239,6 +239,60 @@ The Trial build table of RFC 827 has three rows with no result:
 - The comparison of `readAvcC` and `readEsds` with the conformance files
 
 The harness and the raw results are in a local folder of the maintainer. No file of the harness is in the repository.
+
+## Results of the other trial rows
+
+The session `writers-trial` measured the code at 1bf2a2822 on 2026-12-17. The lead compared the report with the result files and found no difference. The lead ran no measurement.
+
+Bundle sizes, as minified bytes and gzip bytes. Each number includes the existing functions that the export calls.
+
+| Export | Minified | gzip |
+|---|---|---|
+| `writeInitSegment` | 8,178 | 3,055 |
+| `writeMediaSegment` | 4,411 | 1,951 |
+| `readAvcC` | 976 | 533 |
+| `writeAvcC` | 2,470 | 1,147 |
+| `readEsds` | 1,445 | 752 |
+| `writeEsds` | 2,830 | 1,349 |
+| `createDefaultReaderConfig`, `main` | 14,936 | 4,986 |
+| `createDefaultReaderConfig`, trial | 16,485 | 5,557 |
+| `createDefaultWriterConfig`, `main` | 15,893 | 5,206 |
+| `createDefaultWriterConfig`, trial | 17,429 | 5,804 |
+
+The growth of each default configuration agrees with the numbers of the iso-bmff session within 1 byte. Each absolute number is 37 or 38 minified bytes smaller. The session removes the source map comment before the count. RFC 827 at dc76369ca has the numbers of the iso-bmff session.
+
+The readers against `mp4dump` of Bento4:
+
+| Measure | Count |
+|---|---|
+| Files, unique | 155 |
+| `avcC` boxes | 36 |
+| `esds` boxes | 23 |
+| Boxes that a reader returns as `undefined` | 0 |
+| Fields that differ | 0 |
+| Boxes with different bytes after a write | 1 |
+
+The one box has 0 in the reserved bits of `avcC`, and `writeAvcC` writes 1. `mp4dump` does not print the last four fields of `avcC`. The 7 boxes with these fields have the same bytes after a write.
+
+Time for one media segment, as the median in microseconds. The video input has 180 samples and 1,760,515 bytes. The audio input has 281 samples and 83,541 bytes.
+
+| Input | Variant | Node | Chrome 53 | TV |
+|---|---|---|---|---|
+| Video | `writeMediaSegment`, one array for each NAL unit | 100.3 | 768 | 3,779 |
+| Video | `writeMediaSegment`, one array for each sample | 95.9 | 711 | 3,928 |
+| Video | `MP4.moof` of hls.js and its `mdat` loop | 104.0 | 688 | 4,404 |
+| Video | `segmentData` of Shaka Player | 97.8 | 628 | 4,005 |
+| Audio | `writeMediaSegment`, one array for each frame | 13.7 | 148 | 224 |
+| Audio | `MP4.moof` of hls.js and its `mdat` loop | 23.6 | 95 | 304 |
+| Audio | `segmentData` of Shaka Player | 19.3 | 59 | 258 |
+
+- Node and the TV: no video difference is outside the range of the runs. For audio, `writeMediaSegment` is the fastest on Node.
+- Chrome 53: no two ranges overlap, and `writeMediaSegment` is the slowest variant for both inputs.
+- The session names a possible cause and did not test it. The write cursor writes each field with a `DataView` method. Both players write single bytes into a `Uint8Array`.
+- On Node, `writeMediaSegment` allocates ArrayBuffer memory equal to its result. Both players allocate about 10 kB more for video and about 18 kB more for audio.
+- The hls.js variant has a copy of the `mdat` loop of its remuxer in the harness, with no timestamp code.
+
+Playback in Firefox 162, headless: the 5 cases play. Firefox accepts the append of the negative control and reports a decode error for its first sample. Safari 27.2 loaded the page and gave no result in two tries.
 
 ## Gaps of step A2
 
