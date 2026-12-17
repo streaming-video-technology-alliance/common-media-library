@@ -31,7 +31,7 @@ States: `todo`, `in progress`, `in review`, `merged`, `done`, `blocked`. A step 
 | A8 | todo | | | | Needs step A6. |
 | B1 | in review | `worktree/transmux-package-types-526fdb` | | | Head 6b4921d81, pushed. The branch has the 13 defect codes, the 7 error codes, and the fields `hSpacing` and `vSpacing`. Each of the two fields has a TSDoc comment. No pull request yet. |
 | B2 | in review | `worktree/transmux-internal-readers` | | | Head 8b684b899, pushed. The branch has a merge of step B1 at 6b4921d81 and the three throws of ruling 19. The TSDoc of the audio readers states the throws. No pull request yet. |
-| B3 | todo | | | | Needs A1 and B2. Rulings 15 to 20 and the table in "Points of step B2" apply. |
+| B3 | in progress | | | | The session `transmux-core` started on 2026-12-17 (ruling 35). Its worktree starts at step B2, and its first commit is a merge of `worktree/iso-bmff-segment-writers-v3` at 1bf2a2822. Rulings 15 to 20, 33, and 34 and the table in "Points of step B2" apply. |
 | B4 | todo | | | | Needs A2 |
 | B5 | todo | | | | |
 | B6 | todo | | | | |
@@ -163,7 +163,7 @@ No file has MPEG audio layer 1. The B2 session wrote the TS and PES readers from
 
 Ruling 29 removes the throw of `avcC` rule 5, so the point of the A1 review about its error message is closed.
 
-Rulings 33 and 34 close the two points of rule 23 of RFC 826. RFC 826 needs an edit of rules 6 and 23 for them.
+Rulings 33 and 34 close the two points of rule 23 of RFC 826. The RFC edit of rules 6 and 23 is the local commit c149d7b0e, on top of 96c870e6e. The commit is not pushed. A push needs the word of the maintainer. The brief of step B3 has the two new texts.
 
 The questions of both RFCs are part of step R3.
 
