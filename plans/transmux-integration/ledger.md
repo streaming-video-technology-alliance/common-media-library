@@ -9,7 +9,7 @@ The lead session is the only writer of this file. It updates a row after each me
 | Item | Commit | Date |
 |---|---|---|
 | `feat/transmux` base on `main` | 319447003 | 2026-12-16 |
-| RFC 826, `rfc/mpeg-ts-transmuxer` | 7062da943 | 2026-12-17 |
+| RFC 826, `rfc/mpeg-ts-transmuxer` | 65c8e71e0 | 2026-12-17 |
 | RFC 827, `rfc/iso-bmff-segment-writers` | 697b1bfba | 2026-12-17 |
 
 ## Steps
@@ -676,7 +676,7 @@ Rulings 65 to 78 and 80 change the code of step B3. Ruling 79 confirms the code.
 
 The lead sent rulings 65 to 80 to the session `transmux-core` on 2026-12-17, and the session started.
 
-The RFC edit for rulings 65 to 80 is the local commit 65c8e71e0, on top of 7062da943. The lead has not pushed it. The edit changes rules 1, 20, and 25 to 28, and four rows of the defect table. Rule 32 gets the two limits that the demuxer does not check. Rules 33 to 37 are new. Rules 34 to 37 are the group "Program tables". The rows of `PROGRAM_TABLE_MISSING` and `NO_SUPPORTED_STREAM` have the PMT with no stream entry.
+The RFC edit for rulings 65 to 80 is the local commit 65c8e71e0, on top of 7062da943. The lead pushed it on 2026-12-17 after the word of the maintainer ("Push it"). The edit changes rules 1, 20, and 25 to 28, and four rows of the defect table. Rule 32 gets the two limits that the demuxer does not check. Rules 33 to 37 are new. Rules 34 to 37 are the group "Program tables". The rows of `PROGRAM_TABLE_MISSING` and `NO_SUPPORTED_STREAM` have the PMT with no stream entry.
 
 ## Points of step B2
 
@@ -708,3 +708,4 @@ Step B2 reported nine points for step B3. Each point now has a result.
 | 2026-12-17 | 827 | dc76369ca | 697b1bfba | None. The commit has the results of the trial build and ruling 32 as question 26. No rule of the RFC changes. |
 | 2026-12-17 | 826 | 96c870e6e | c149d7b0e | None. The commit has rulings 33 and 34 in contract rules 6 and 23. The brief of step B3 has the same text. |
 | 2026-12-17 | 826 | c149d7b0e | 7062da943 | Step B3 is in progress with the same rulings, 36 to 64. Step B1 needs two more constants, for `PARTIAL_PACKET` and `SCRAMBLED_PACKET`. Step B4 has a new point for two tracks of one type. |
+| 2026-12-17 | 826 | 7062da943 | 65c8e71e0 | Step B3 is in progress with the same rulings, 65 to 80. The commit adds no code, so step B1 needs no new constant. |
