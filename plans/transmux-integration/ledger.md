@@ -90,6 +90,19 @@ The maintainer ruled on each row. The words in quotation marks are the selected 
 | 33 | 2026-12-17 | A result of `createTsDemuxer` can hold views over an input buffer of `push`. Rule 23 of RFC 826 gets a second sentence: the caller of the demuxer must not change a `push` buffer while it uses a result with data of that buffer. | "Views, state the rule" | RFC 826, B3 |
 | 34 | 2026-12-17 | `flush` copies the partial audio frame of rule 6 into a buffer that the state owns. Rule 23 of RFC 826 keeps its end. The same rule applies to every other byte that the state keeps after `flush` returns. | "Copy at flush" | RFC 826, B3 |
 | 35 | 2026-12-17 | Step B3 starts now, on top of step B2 and the iso-bmff code branch. Step B3 does not wait for step A7. | "Start B3" | B3 |
+| 36 | 2026-12-17 | `flush` ends the input. `flush` removes the PAT, the PMT, the continuity counters, and the previous video DTS. The end of the previous audio frame stays. | "Flush removes them" | RFC 826, B3 |
+| 37 | 2026-12-17 | `flush` with no byte since the last `flush` or `reset` returns an empty result. `PROGRAM_TABLE_MISSING` needs at least one byte of input. | "An empty result" | RFC 826, B3 |
+| 38 | 2026-12-17 | A packet with the discontinuity indicator is never a duplicate packet. Rule 25 gets that condition. | "Never a duplicate" | RFC 826, B3 |
+| 39 | 2026-12-17 | A PES packet with fewer bytes than its `PES_packet_length` when the next PES packet of the PID starts gives `PARTIAL_PES_PACKET`. The bytes are absent. | "PARTIAL_PES_PACKET" | RFC 826, B3 |
+| 40 | 2026-12-17 | A video sample that starts in a PES packet with no PTS is absent, with `PES_WITHOUT_PTS`. NAL units before the start of the sample join the open sample. | "PES_WITHOUT_PTS" | RFC 826, B3 |
+| 41 | 2026-12-17 | An ID3 PES packet with no PTS is absent, with `PES_WITHOUT_PTS`. | "PES_WITHOUT_PTS" | RFC 826, B3 |
+| 42 | 2026-12-17 | A single video sample at `flush`, with no sample before it, has the duration 0. A browser test of such a fragment is owed before the Final Decision of RFC 826. | "Duration 0" | RFC 826, B3 |
+| 43 | 2026-12-17 | A track of `mpegAudioCodec` has the `codec` string `mp3` for every layer. Layers 1 and 2 give samples. | "mp3, all layers" | RFC 826, B3 |
+| 44 | 2026-12-17 | The ID3 stream is the first stream of the PMT with `stream_type` 0x15. The demuxer reads no descriptor. | "First stream of 0x15" | RFC 826, B3 |
+| 45 | 2026-12-17 | `flush` removes a partial TS packet, and the result has the new defect code `PARTIAL_PACKET`. The package has 14 defect codes. | "Removed, new defect" | RFC 826, B3 |
+| 46 | 2026-12-17 | A packet with `adaptation_field_control` 0 is absent, with `INVALID_ADAPTATION_FIELD`. | "INVALID_ADAPTATION_FIELD" | RFC 826, B3 |
+| 47 | 2026-12-17 | A PES packet with a header that does not fit is absent, with `INVALID_PES_PACKET`. | "INVALID_PES_PACKET" | RFC 826, B3 |
+| 48 | 2026-12-17 | A video sample is a sync sample if it has an IDR slice. A sample with an I or SI slice is also a sync sample if an SPS is in the same PES packet. | "IDR, or I slice after SPS" | RFC 826, B3 |
 
 Additions of the lead that have no ruling:
 
@@ -416,7 +429,7 @@ A `code-reviewer` subagent reviewed commit 1330f71db. It found no wrong byte in 
 
 ## Gaps of step B3
 
-The session `transmux-core` reported these gaps on 2026-12-17. RFC 826 and the rulings do not state the behaviour. No row has a ruling yet. The code has the behaviour of the last column until the ruling. The lead checked rows 1 and 10 against hls.js and Shaka Player.
+The session `transmux-core` reported these gaps on 2026-12-17. RFC 826 and the rulings did not state the behaviour. Rulings 36 to 48 now decide rows 1 to 13, in that order. The last column is the behaviour of the code before the rulings. Rulings 37, 38, 44, 45, and 48 change that behaviour. The lead read the code of hls.js at cd338d2fa and of Shaka Player at 2ed47645f for each row before the question.
 
 | Number | Case | Behaviour until the ruling |
 |---|---|---|
@@ -439,6 +452,7 @@ The session also reported results that follow from the rules:
 - Two frames in one PES packet get the same DTS, so the demuxer throws `DTS_NOT_INCREASING`. RFC 826 states this cost under "Drawbacks".
 - At 44.1 kHz, a run with chunks and a run with a whole segment can give different sample times. The difference is a fraction of a unit.
 - `reset` removes a kept video sample and a partial PES packet with no report.
+- One report of the session was wrong: Shaka Player does not clear its PMT at a discontinuity. Its parser never clears the PMT.
 - Payload bytes of a PID with no PES packet in progress give one `PARTIAL_PES_PACKET` for each run of such packets.
 
 ## Points of step B2
