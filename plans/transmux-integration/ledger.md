@@ -499,7 +499,7 @@ More results of the lead:
 - A `TransmuxError` has no `defects`. The caller cannot read the defects that the demuxer found before the error.
 - A new PAT can name the PID of a selected stream as the PMT PID. The PES packet in progress of that PID then ends, and the stream gives no more samples.
 - Eight reader files of steps B2 and B3 name Wikipedia as the source of the TS layout. Each file states that ISO/IEC 13818-1 was not read.
-- The Mac has no copy of ISO/IEC 13818-1. ITU-T H.222.0 has the same text. The ITU page offers the edition of 08/23 as a free PDF of 6,823,252 bytes. The edition in force, 04/25, needs payment. A download needs the word of the maintainer.
+- The Mac had no copy of ISO/IEC 13818-1 at that time. ITU-T H.222.0 has the same text. The ITU page offers the edition of 08/23 as a free PDF of 6,823,252 bytes. The edition in force, 04/25, needs payment. A download needs the word of the maintainer.
 - Rows 14, 23, 24, 25, and 26 need the text of the standard before a recommendation.
 
 ### Step B3 after rulings 36 to 48
@@ -519,6 +519,38 @@ Open points of the commit:
 - Row 27 is new. It comes from the report of the session about ruling 48.
 - The slice length check differs between the players by the NAL unit header byte. The code has the form of hls.js.
 - A `flush` with no byte after `reset` returns the `PARTIAL_FRAME_DROPPED` defect of `reset`, by rule 6. The local RFC commit 8dc072e40 states that in rule 5. The commit is on top of b69de1b5f and is not pushed.
+
+### Text of the standard for the gap rows
+
+The maintainer approved the download on 2026-12-17 ("Download it"). The file is the 08/23 edition of ITU-T H.222.0, which is also ISO/IEC 13818-1:2023. The source is the ITU page of that edition. The file has 6,823,252 bytes and 350 pages. It is in `~/Downloads/itu-t-h222-0-2023-08/` and is not in the repository. Its SHA-256 starts with 2c758bbc.
+
+The lead read these clauses. Each row names the gap rows that the clause decides or informs.
+
+| Clause | Text of the standard | Rows |
+|---|---|---|
+| 2.4.3.3, `continuity_counter` | Duplicate packets are two consecutive packets of one PID, and only two. Both have the same counter and an `adaptation_field_control` of '01' or '11'. | 14 |
+| 2.4.3.3, `continuity_counter` | The counter does not increment for an `adaptation_field_control` of '00' or '10'. | 14, 15 |
+| 2.4.3.3, `adaptation_field_control` | A decoder discards a packet with the value '00'. | 15 |
+| 2.4.3.5, discontinuity state | With the discontinuity state true, the second of two consecutive payload packets with one counter may be discarded. A stream must not lose PES payload or section data by that. | Ruling 38 |
+| 2.4.3.5, `adaptation_field_length` | The value is 0 to 182 for '11' and 183 for '10'. Stuffing in the adaptation field is the only stuffing for a packet with PES data. | 23, 28 |
+| 2.4.3.3, `payload_unit_start_indicator` | With the value 0, no PES packet starts in the packet. With the value 1, one PES packet starts, and only one. | 23 |
+| 2.4.3.6, Table 2-21 | Eight `stream_id` values have no optional header. One of them is `padding_stream`. | 24 |
+| 2.4.3.7, `padding_byte` | The decoder discards the padding bytes. | 24 |
+| 2.4.3.3, `transport_error_indicator` | The value 1 states at least one bit error in the packet that was not corrected. The clause has no rule for a decoder. | 25 |
+| 2.4.3.3, `transport_scrambling_control` | The field states the scrambling mode of the payload. Each value other than '00' is user-defined. | 25 |
+| 2.4.4.10, `ES_info_length` | The first two bits are '00'. The other 10 bits are the byte count of the descriptors. | 26 |
+
+The eight `stream_id` values are 0xBC, 0xBE, 0xBF, 0xF0, 0xF1, 0xF2, 0xF8, and 0xFF.
+
+Results of the lead from that text:
+
+- Row 14: the code agrees with clause 2.4.3.3. A duplicate packet needs an original packet with a payload.
+- Ruling 38 does not agree with clause 2.4.3.5. The clause permits the removal of that packet and states that the removal loses no data. The lead recommended ruling 38 from the hls.js code, before the standard was available. The maintainer must decide if ruling 38 stays.
+- Row 23: such bytes belong to no PES packet. The code removes them with no report. The same bytes in the next TS packet give `PARTIAL_PES_PACKET`.
+- Row 24: the reader of step B2 finds the header form from the marker bits '10'. Table 2-21 finds it from the `stream_id`.
+- Row 28 is new. The 109 test files have 148 packets with `adaptation_field_control` '11' and an `adaptation_field_length` of 183. All are in 8 files of one stream. The counter increments in each of them. The code reads such a packet as a packet with an empty payload, with no report. hls.js and Shaka Player skip the packet.
+- The 109 test files have 14,527 PES packets with a `PES_packet_length`. None has more bytes or fewer bytes than that length.
+- No file has `adaptation_field_control` '10' with another length than 183.
 
 ## Points of step B2
 
