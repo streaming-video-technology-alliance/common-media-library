@@ -534,7 +534,7 @@ Track configuration:
 Changes inside one result:
 
 29. A PMT can change inside one input. The PES packet in progress of a PID that leaves the PMT then ends as at `flush`. A track continues on a new PID if the codec is the same. Another codec ends the track and starts a new track of the same type.
-30. An audio format change inside one result also ends the track and starts a new track of the same type. The audio format is the profile, the sample rate, and the channel count of AAC, or the layer and the sample rate of MPEG audio. A demuxer result can therefore have two tracks of one type.
+30. An audio format change inside one result also ends the track and starts a new track of the same type. The audio format is the `codec` string, the sample rate, the channel count, and the `config` of the track. A demuxer result can therefore have two tracks of one type.
 
 Fields of a packet:
 
