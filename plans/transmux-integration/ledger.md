@@ -708,4 +708,4 @@ Step B2 reported nine points for step B3. Each point now has a result.
 | 2026-12-17 | 827 | dc76369ca | 697b1bfba | None. The commit has the results of the trial build and ruling 32 as question 26. No rule of the RFC changes. |
 | 2026-12-17 | 826 | 96c870e6e | c149d7b0e | None. The commit has rulings 33 and 34 in contract rules 6 and 23. The brief of step B3 has the same text. |
 | 2026-12-17 | 826 | c149d7b0e | 7062da943 | Step B3 is in progress with the same rulings, 36 to 64. Step B1 needs two more constants, for `PARTIAL_PACKET` and `SCRAMBLED_PACKET`. Step B4 has a new point for two tracks of one type. |
-| 2026-12-17 | 826 | 7062da943 | 65c8e71e0 | Step B3 is in progress with the same rulings, 65 to 80. The commit adds no code, so step B1 needs no new constant. |
+| 2026-12-17 | 826 | 7062da943 | 65c8e71e0 | Step B3 is in progress with the same rulings, 65 to 80. The commit adds no defect code and no error code, so step B1 needs no new constant. |
