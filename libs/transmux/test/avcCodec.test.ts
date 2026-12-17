@@ -173,6 +173,33 @@ describe('avcCodec', () => {
 		)
 	})
 
+	it('describes a track with the last SPS of the stream, also when the reader has that SPS', () => {
+		const second = buildSps({
+			profileIdc: 100,
+			levelIdc: 11,
+			seqParameterSetId: 1,
+			chromaFormatIdc: 1,
+			picWidthInMbsMinus1: 19,
+			picHeightInMapUnitsMinus1: 11,
+		})
+		const demuxer = createTsDemuxer({ codecs: [avcCodec] })
+		const widths = [
+			[AUD, SPS, PPS, idr()],
+			[AUD, second, idr()],
+			[AUD, SPS, idr()],
+		].map(
+			(units, index) =>
+				demuxer.flush(
+					createStream()
+						.tables(TABLES)
+						.video(T + index * FRAME, T + index * FRAME, units)
+						.bytes(),
+				).tracks[0].width,
+		)
+
+		deepEqual(widths, [160, 320, 160])
+	})
+
 	it('shares the avcC box between results while the parameter sets do not change', () => {
 		const demuxer = createTsDemuxer({ codecs: [avcCodec] })
 		const first = demuxer.flush(createStream().tables(TABLES).video(T, T, keyFrame(0)).bytes())

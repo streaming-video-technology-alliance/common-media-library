@@ -93,12 +93,12 @@ function findCodec(
  * `push` returns the samples that are complete after its data. `flush` ends the input and returns the remaining samples.
  * `reset` removes all state. Call `reset` before a segment that does not follow the previous segment.
  *
- * The demuxer reads the first program of the PAT. It reads the first video stream and the first audio stream of the PMT
- * that have a codec in `config.codecs`. It returns the payload of each ID3 PES packet in `metadata`.
+ * The demuxer reads the first program of the PAT. It reads one video stream and one audio stream of the PMT.
+ * Each is the first stream of its type that has a codec in `config.codecs`. It returns the payload of each ID3 PES packet in `metadata`.
  * Each input between two `flush` calls needs a PAT and a PMT. The demuxer keeps the packets before the PMT.
  *
  * The demuxer extends each PTS and DTS past the rollover of the 33-bit field.
- * The duration of a video sample is the DTS of the next sample minus its own DTS, so `push` keeps the last video sample.
+ * The duration of a video sample is the DTS of the next sample minus its own DTS. So `push` keeps the last video sample.
  * At `flush`, the last video sample gets the duration of the sample before it, or 0 if the stream had no earlier sample.
  * The first audio sample of a result has the time of its PES header. Each later audio sample of that result follows the sample before it.
  *
@@ -127,9 +127,11 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 	let pmtPid = -1
 	// The last PMT section, to find a change.
 	let pmt: Uint8Array | undefined
-	// The packets before the PMT, as a buffer and an offset for each packet.
-	let queuedBuffers: Uint8Array[] = []
+	// The packets before the PMT, as a buffer and an offset for each packet. `undefined` for a packet that `readQueuedPmt` read.
+	let queuedBuffers: (Uint8Array | undefined)[] = []
 	let queuedOffsets: number[] = []
+	// The queue indices of the packets of each PID.
+	let queuedIndices = new Map<number, number[]>()
 	let video: Track | undefined
 	let audio: Track | undefined
 	let metadataReference: number | undefined
@@ -201,9 +203,38 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 
 		queuedBuffers = []
 		queuedOffsets = []
+		queuedIndices = new Map()
 
 		for (let i = 0; i < buffers.length; i++) {
-			onPacket(buffers[i], offsets[i])
+			const buffer = buffers[i]
+
+			if (buffer) {
+				onPacket(buffer, offsets[i])
+			}
+		}
+	}
+
+	// Reads the queued packets of the PMT PID, until one of them has a PMT.
+	function readQueuedPmt(): void {
+		const indices = queuedIndices.get(pmtPid)
+		const buffers = queuedBuffers
+
+		if (!indices) {
+			return
+		}
+
+		queuedIndices.delete(pmtPid)
+
+		for (const index of indices) {
+			const buffer = buffers[index]
+
+			// `drainQueue` read the later packets.
+			if (!buffer || buffers !== queuedBuffers) {
+				return
+			}
+
+			buffers[index] = undefined
+			onPacket(buffer, queuedOffsets[index])
 		}
 	}
 
@@ -227,9 +258,37 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 		}
 	}
 
+	// Ends a track that a new PMT replaced. The result keeps its samples.
+	function endTrack(track: Track | undefined, current: Track | undefined): void {
+		if (!track || track === current) {
+			return
+		}
+
+		track.reader.flush(track)
+
+		if (track.reader.hasPartialFrame()) {
+			addDefect(result.defects, STREAM_DEFECT_CODE_PARTIAL_FRAME_DROPPED, track.pid)
+		}
+
+		if (track.track) {
+			result.tracks.push(track.track)
+		}
+	}
+
+	// Ends the PES packet in progress of each PID that is not in `pids` with the same use.
+	function endRemovedPids(previous: Map<number, Pid>): void {
+		previous.forEach(entry => {
+			if (pids.get(entry.pid) !== entry) {
+				flushPes(entry.pes, entry.onPes)
+			}
+		})
+	}
+
 	// RFC 826 contract rule 2.
 	function selectStreams(streams: PmtStream[]): void {
 		const previous = pids
+		const previousVideo = video
+		const previousAudio = audio
 		let videoPid = -1
 		let audioPid = -1
 		let supported = false
@@ -276,6 +335,10 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 				`PMT: expected a stream with a codec in codecs, received the stream types ${streams.map(stream => stream.streamType).join(', ')}`,
 			)
 		}
+
+		endRemovedPids(previous)
+		endTrack(previousVideo, video)
+		endTrack(previousAudio, audio)
 	}
 
 	// Keeps the state of a PID if the PID has the same use as before. Returns `false` if the PID needs a new state.
@@ -297,10 +360,17 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 			return
 		}
 
+		const replaced = pids.get(pid)
+
 		pids.delete(pmtPid)
 		pmtPid = pid
 		createPid(pid)
-		drainQueue()
+
+		if (replaced) {
+			flushPes(replaced.pes, replaced.onPes)
+		}
+
+		readQueuedPmt()
 	}
 
 	function onPmt(section: Uint8Array): void {
@@ -322,6 +392,14 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 
 		// RFC 826 contract rule 3.
 		if (pid !== PAT_PID && (pmtPid < 0 || (pid !== pmtPid && !pmt))) {
+			const indices = queuedIndices.get(pid)
+
+			if (indices) {
+				indices.push(queuedBuffers.length)
+			} else {
+				queuedIndices.set(pid, [queuedBuffers.length])
+			}
+
 			queuedBuffers.push(packet)
 			queuedOffsets.push(offset)
 			return
@@ -416,6 +494,7 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 		pmt = undefined
 		queuedBuffers = []
 		queuedOffsets = []
+		queuedIndices = new Map()
 	}
 
 	createPid(PAT_PID)
@@ -462,8 +541,6 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 		},
 
 		reset(time?: number): void {
-			carried = []
-
 			// RFC 826 contract rule 6.
 			if (audio && audio.reader.hasPartialFrame()) {
 				addDefect(carried, STREAM_DEFECT_CODE_PARTIAL_FRAME_DROPPED, audio.pid)

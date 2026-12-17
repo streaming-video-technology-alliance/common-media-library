@@ -2,6 +2,7 @@ import {
 	aacCodec,
 	avcCodec,
 	createTsDemuxer,
+	mpegAudioCodec,
 	TransmuxError,
 	type DemuxResult,
 	type TsDemuxer,
@@ -29,6 +30,8 @@ import {
 	idr,
 	keyFrame,
 	loadFixture,
+	mp3,
+	MPEG1_AUDIO,
 	nonIdr,
 	plain,
 	PMT_PID,
@@ -153,6 +156,43 @@ describe('createTsDemuxer contract', () => {
 				result.defects.map(defect => defect.pid),
 				[0x110, VIDEO_PID, 0x120],
 			)
+		})
+
+		it('rule 2: a PMT that selects an audio stream with another codec keeps the earlier samples of the result', () => {
+			const stream = createStream()
+				.tables([{ streamType: AAC, pid: AUDIO_PID }])
+				.audio(T, [adts(13, 1), adts(13, 2), adts(60, 3).subarray(0, 30)])
+				.pmt([{ streamType: MPEG1_AUDIO, pid: 0x103 }])
+				.audio(T + 2 * AAC_FRAME, [mp3(1)], 0x103)
+			const result = createTsDemuxer({ codecs: [aacCodec, mpegAudioCodec] }).flush(stream.bytes())
+
+			deepEqual(
+				result.tracks.map(track => [track.codec, track.pid, track.samples.length]),
+				[
+					['mp4a.40.2', AUDIO_PID, 2],
+					['mp3', 0x103, 1],
+				],
+			)
+			deepEqual(result.defects, [{ code: 'PARTIAL_FRAME_DROPPED', pid: AUDIO_PID }])
+		})
+
+		it('rule 2: a PMT that moves the video stream to another PID keeps the PES packet in progress', () => {
+			const stream = createStream()
+				.tables([{ streamType: H264, pid: VIDEO_PID }])
+				.video(T, T, keyFrame(1))
+				.video(T + FRAME, T + FRAME, deltaFrame(1))
+				.pmt([{ streamType: H264, pid: 0x200 }])
+				.video(T + 2 * FRAME, T + 2 * FRAME, deltaFrame(2), 0x200)
+				.video(T + 3 * FRAME, T + 3 * FRAME, deltaFrame(3), 0x200)
+			const result = demux(stream)
+
+			deepEqual(times(result, 'video'), [
+				[T, T, FRAME],
+				[T + FRAME, T + FRAME, FRAME],
+				[T + 2 * FRAME, T + 2 * FRAME, FRAME],
+				[T + 3 * FRAME, T + 3 * FRAME, FRAME],
+			])
+			deepEqual(result.defects, [])
 		})
 	})
 
@@ -845,6 +885,55 @@ describe('createTsDemuxer contract', () => {
 				[2, SPS.length, PPS.length, 600],
 			)
 			deepEqual(Array.from(samples[0].units[3]), Array.from(slice))
+			deepEqual(result.defects, [])
+		})
+
+		it('rule 21: a sample that starts after the end of a NAL unit over three PES packets has the timestamps of its PES packet', () => {
+			const slice = idr(600, 3)
+			const code = new Uint8Array([0, 0, 0, 1])
+			const stream = createStream().tables()
+			const pes = (pts: number | undefined, payload: Uint8Array): void => {
+				stream.pes(VIDEO_PID, buildPes(0xe0, payload, { pts, bounded: false }))
+			}
+			pes(T, concat([code, AUD, code, SPS, code, PPS, code, slice.subarray(0, 200)]))
+			pes(undefined, slice.subarray(200, 400))
+			pes(T + FRAME, concat([slice.subarray(400), code, AUD, code, nonIdr(16, 1)]))
+			stream.video(T + 2 * FRAME, T + 2 * FRAME, deltaFrame(2))
+			const result = demux(stream)
+
+			deepEqual(times(result, 'video'), [
+				[T, T, FRAME],
+				[T + FRAME, T + FRAME, FRAME],
+				[T + 2 * FRAME, T + 2 * FRAME, FRAME],
+			])
+			deepEqual(Array.from(samplesOf(result, 'video')[0].units[3]), Array.from(slice))
+			deepEqual(result.defects, [])
+		})
+
+		it('rule 21: a NAL unit after a start code at the end of the previous PES packet has the timestamps of its own PES packet', () => {
+			const code = new Uint8Array([0, 0, 0, 1])
+			const stream = createStream().tables()
+			const pes = (pts: number, payload: Uint8Array): void => {
+				stream.pes(VIDEO_PID, buildPes(0xe0, payload, { pts, bounded: false }))
+			}
+			pes(T, concat([code, AUD, code, SPS, code, PPS, code, idr(24, 1), code]))
+			pes(T + FRAME, concat([AUD, code, nonIdr(16, 1), new Uint8Array([0, 0])]))
+			pes(T + 2 * FRAME, concat([new Uint8Array([1]), AUD, code, nonIdr(16, 2)]))
+			const result = demux(stream)
+
+			deepEqual(times(result, 'video'), [
+				[T, T, FRAME],
+				[T + FRAME, T + FRAME, FRAME],
+				[T + 2 * FRAME, T + 2 * FRAME, FRAME],
+			])
+			deepEqual(
+				samplesOf(result, 'video').map(sample => sample.units.map(unit => unit.length)),
+				[
+					[2, SPS.length, PPS.length, 24],
+					[2, 16],
+					[2, 16],
+				],
+			)
 			deepEqual(result.defects, [])
 		})
 	})

@@ -161,6 +161,19 @@ describe('createTsDemuxer defects', () => {
 			deepEqual(demux(build(1 - AAC_FRAME)).defects, [])
 		})
 
+		it('AUDIO_GAP and AUDIO_OVERLAP: a PES packet in which no frame starts has no report', () => {
+			const third = adts(60, 3)
+			const stream = createStream()
+				.tables()
+				.audio(T, [adts(13, 1), adts(13, 2), third.subarray(0, 30)])
+				.audio(T + 50 * AAC_FRAME, [third.subarray(30)])
+				.audio(T + 3 * AAC_FRAME, [adts(13, 4)])
+			const result = demux(stream)
+
+			deepEqual(result.defects, [])
+			deepEqual(audioTimes(result), [T, T + AAC_FRAME, T + 2 * AAC_FRAME, T + 3 * AAC_FRAME])
+		})
+
 		it('AUDIO_GAP: the end of a frame is the PTS of its PES packet plus the frame sizes, so one gap has one report', () => {
 			const stream = build(AAC_FRAME).audio(T + 5 * AAC_FRAME, [adts(13, 5)])
 			const result = demux(stream)
@@ -425,6 +438,28 @@ describe('createTsDemuxer defects', () => {
 			deepEqual(first.defects, [])
 			deepEqual(second.defects, [{ code: 'PARTIAL_FRAME_DROPPED', pid: AUDIO_PID }])
 			equal(samplesOf(second, 'audio').length, 1)
+		})
+
+		it('PARTIAL_FRAME_DROPPED: a second reset keeps the report', () => {
+			const demuxer = create()
+			demuxer.flush(
+				createStream()
+					.tables()
+					.audio(T, [adts(13, 1), adts(60, 2).subarray(0, 30)])
+					.bytes(),
+			)
+			demuxer.reset()
+			demuxer.reset()
+
+			deepEqual(
+				demuxer.flush(
+					createStream()
+						.tables()
+						.audio(T, [adts(13, 3)])
+						.bytes(),
+				).defects,
+				[{ code: 'PARTIAL_FRAME_DROPPED', pid: AUDIO_PID }],
+			)
 		})
 
 		it('PARTIAL_FRAME_DROPPED: reports a partial MP3 frame', () => {

@@ -24,6 +24,7 @@ import {
 	idr,
 	keyFrame,
 	loadFixture,
+	PMT_PID,
 	PPS,
 	samplesOf,
 	SPS,
@@ -316,6 +317,66 @@ describe('createTsDemuxer with defective input', () => {
 
 			equal(samplesOf(result, 'video')[0].units[3].length, 100 + 6000 * 170)
 			ok(Date.now() - start < 2000)
+		})
+
+		it('ends in linear time for 16,000 PES packets of one byte after a NAL unit of 1 MB', () => {
+			const stream = createStream()
+				.tables()
+				.video(T, T, [AUD, SPS, PPS, idr(1 << 20)])
+			for (let i = 0; i < 16000; i++) {
+				stream.pes(VIDEO_PID, buildPes(0xe0, new Uint8Array([i % 2]), { bounded: false }))
+			}
+			const start = Date.now()
+			const result = create().flush(stream.bytes())
+
+			equal(samplesOf(result, 'video')[0].units[3].length, (1 << 20) + 16000)
+			ok(Date.now() - start < 2000)
+		})
+
+		it('ends in linear time for 16,000 PES packets with only a start code after a NAL unit of 1 MB', () => {
+			const stream = createStream()
+				.tables()
+				.video(T, T, [AUD, SPS, PPS, idr(1 << 20)])
+			for (let i = 0; i < 16000; i++) {
+				stream.pes(
+					VIDEO_PID,
+					buildPes(0xe0, new Uint8Array(i % 2 ? [0, 0, 1] : [0, 0, 0]), { bounded: false }),
+				)
+			}
+			const start = Date.now()
+			const result = create().flush(stream.bytes())
+
+			equal(samplesOf(result, 'video')[0].units[3].length, 1 << 20)
+			ok(Date.now() - start < 2000)
+		})
+
+		it('ends in linear time for 16,000 PAT packets that change the PMT PID after 16,000 media packets', () => {
+			const stream = createStream()
+			for (let i = 0; i < 16000; i++) {
+				stream.packet({ pid: VIDEO_PID, payload: new Uint8Array(184).fill(0x55) })
+			}
+			for (let i = 0; i < 16000; i++) {
+				stream.pat([[1, PMT_PID + (i % 2)]])
+			}
+			const start = Date.now()
+
+			throws(() => create().flush(stream.bytes()), { code: 'PROGRAM_TABLE_MISSING' })
+			ok(Date.now() - start < 2000)
+		})
+
+		it('reads a PMT that arrives before the PAT and before a PAT that changes the PMT PID', () => {
+			const other = PMT_PID + 1
+			const stream = createStream()
+				.pmt(undefined, other)
+				.video(T, T, keyFrame(1))
+				.pat([[1, PMT_PID]])
+				.video(T + FRAME, T + FRAME, deltaFrame(1))
+				.pat([[1, other]])
+				.video(T + 2 * FRAME, T + 2 * FRAME, deltaFrame(2))
+			const result = create().flush(stream.bytes())
+
+			equal(samplesOf(result, 'video').length, 3)
+			deepEqual(result.defects, [])
 		})
 
 		it('ends for a stream of start codes with no NAL unit', () => {

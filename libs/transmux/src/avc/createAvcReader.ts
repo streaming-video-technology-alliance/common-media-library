@@ -36,6 +36,8 @@ import { readNalUnits } from './readNalUnits.ts'
 type ParameterSet = {
 	readonly id: number
 	readonly bytes: Uint8Array
+	// The fields of an SPS.
+	readonly sps: AvcSps | undefined
 }
 
 type Description = {
@@ -80,23 +82,16 @@ function joinAll(pieces: Uint8Array[]): Uint8Array {
 	return joinPieces(pieces, length)
 }
 
-// Returns `true` if `payload` has a start code, or if a start code spans the end of `previous` and the start of `payload`.
-function hasStartCode(previous: Uint8Array, payload: Uint8Array): boolean {
-	const end = previous.length
+// Returns `true` if a start code ends in `payload`. `zeros` is the count of zero bytes before `payload`, at most 2.
+function endsStartCode(zeros: number, payload: Uint8Array): boolean {
 	const length = payload.length
 
-	// The two last bytes of a shorter piece are not both in the piece. A join gives the exact answer.
-	if (end < 2 || length < 2) {
-		return true
-	}
+	if (zeros > 0) {
+		const first = payload[0]
 
-	const zero = previous[end - 1] === 0
-
-	if (
-		zero &&
-		((previous[end - 2] === 0 && payload[0] === 1) || (payload[0] === 0 && payload[1] === 1))
-	) {
-		return true
+		if ((zeros === 2 && first === 1) || (first === 0 && length > 1 && payload[1] === 1)) {
+			return true
+		}
 	}
 
 	let i = 0
@@ -114,6 +109,29 @@ function hasStartCode(previous: Uint8Array, payload: Uint8Array): boolean {
 	}
 
 	return false
+}
+
+// Returns the count of zero bytes at the end of `data`, at most 2. `zeros` is that count for the bytes before `data`.
+function countEndZeros(zeros: number, data: Uint8Array): number {
+	const length = data.length
+
+	if (data[length - 1] !== 0) {
+		return 0
+	}
+
+	if (length === 1) {
+		return zeros < 2 ? zeros + 1 : 2
+	}
+
+	return data[length - 2] === 0 ? 2 : 1
+}
+
+// Returns a start code and `zeros` zero bytes.
+function createStartCode(zeros: number): Uint8Array {
+	const bytes = new Uint8Array(3 + zeros)
+
+	bytes[2] = 1
+	return bytes
 }
 
 // The profiles whose `avcC` box has the chroma format and the bit depths. Source: the TSDoc of `writeAvcC`.
@@ -162,7 +180,7 @@ function describe(sps: AvcSps, spsList: ParameterSet[], ppsList: ParameterSet[])
 export function createAvcReader(): TrackReader {
 	const spsList: ParameterSet[] = []
 	const ppsList: ParameterSet[] = []
-	// The last SPS that changed `spsList`.
+	// The last SPS of the stream that is in `spsList`.
 	let sps: AvcSps | undefined
 	let description: Description | undefined
 	// `true` after the first access unit delimiter.
@@ -173,13 +191,13 @@ export function createAvcReader(): TrackReader {
 	let skipping = false
 	// The sample in progress. It waits for the DTS of the next sample.
 	let pending: MediaSample | undefined
-	// The bytes of the NAL unit that the next payload can continue. The first piece starts with a start code.
+	// The bytes that the next payload can continue. The first piece starts with a start code.
+	// After a start code with no NAL unit, the only piece is a start code and its zero bytes, at most 2.
 	let open: Uint8Array[] = []
-	// The last NAL unit of the previous payloads. `undefined` if `open` has a start code and no NAL unit.
+	// The NAL unit in `open`. `undefined` if `open` has a start code and no NAL unit.
 	let lastUnit: Uint8Array | undefined
-	// The timestamps of the PES packet with the second piece of `open`.
-	let openPts: number | undefined
-	let openDts: number | undefined
+	// The count of zero bytes at the end of `open`, at most 2.
+	let zeros = 0
 	let previousDts: number | undefined
 	let lastDuration = 0
 
@@ -188,6 +206,11 @@ export function createAvcReader(): TrackReader {
 
 		for (const set of list) {
 			if (equalBytes(set.bytes, unit)) {
+				if (set.sps && set.sps !== sps) {
+					sps = set.sps
+					description = undefined
+				}
+
 				return
 			}
 		}
@@ -197,9 +220,10 @@ export function createAvcReader(): TrackReader {
 		}
 
 		let id: number
+		let next: AvcSps | undefined
 
 		if (isSps) {
-			const next = readAvcSps(unit)
+			next = readAvcSps(unit)
 
 			if (!next) {
 				return
@@ -213,7 +237,6 @@ export function createAvcReader(): TrackReader {
 			}
 
 			id = next.seqParameterSetId
-			sps = next
 		} else {
 			id = readAvcPpsId(unit)
 
@@ -222,7 +245,7 @@ export function createAvcReader(): TrackReader {
 			}
 		}
 
-		const set = { id, bytes: unit.slice() }
+		const set = { id, bytes: unit.slice(), sps: next }
 		let index = 0
 
 		while (index < list.length && list[index].id !== id) {
@@ -235,10 +258,16 @@ export function createAvcReader(): TrackReader {
 
 		list[index] = set
 		description = undefined
+
+		if (next) {
+			sps = next
+		}
 	}
 
 	function createTrack(pid: number, current: AvcSps): DemuxedTrack {
-		description = description ?? describe(current, spsList, ppsList)
+		if (!description) {
+			description = describe(current, spsList, ppsList)
+		}
 
 		const { width, height, hSpacing, vSpacing } = description.sps
 		const track: DemuxedTrack = {
@@ -287,7 +316,13 @@ export function createAvcReader(): TrackReader {
 		}
 
 		sample.duration = duration
-		const track = output.track ?? (output.track = createTrack(pid, sps))
+
+		let track = output.track
+
+		if (!track) {
+			track = output.track = createTrack(pid, sps)
+		}
+
 		track.samples.push(sample)
 	}
 
@@ -326,6 +361,7 @@ export function createAvcReader(): TrackReader {
 	}
 
 	// Reads the NAL units of `data`. With `joined`, `data` starts with the bytes of `open`.
+	// `pts` and `dts` are the timestamps of the PES packet with the last bytes of `data`.
 	function read(
 		data: Uint8Array,
 		joined: boolean,
@@ -349,12 +385,35 @@ export function createAvcReader(): TrackReader {
 			index = 1
 		}
 
+		zeros = countEndZeros(0, data)
+
+		const length = data.length
+		let ended = joined || startsWithStartCode(data)
+
+		lastUnit = undefined
+
 		if (count > 0) {
-			lastUnit = units[count - 1]
-			open = [data.subarray(lastUnit.byteOffset - data.byteOffset - 3)]
-		} else {
-			lastUnit = undefined
-			open = joined || startsWithStartCode(data) ? [data] : []
+			const unit = units[count - 1]
+			const start = unit.byteOffset - data.byteOffset
+			let end = start + unit.length
+
+			while (end < length && data[end] === 0) {
+				end++
+			}
+
+			// With no start code after the last NAL unit, the next payload can continue that unit.
+			ended = end < length
+
+			if (!ended) {
+				lastUnit = unit
+				open = [data.subarray(start - 3)]
+			}
+		}
+
+		if (ended) {
+			open = [createStartCode(zeros)]
+		} else if (count === 0) {
+			open = []
 		}
 
 		for (; index < count; index++) {
@@ -384,10 +443,10 @@ export function createAvcReader(): TrackReader {
 		}
 	}
 
-	// Joins the pieces of `open` that wait for a copy, and reads them.
+	// Joins the pieces of `open` that wait for a copy, and reads them. Those pieces start no NAL unit.
 	function settle(output: TrackOutput): void {
 		if (open.length > 1) {
-			read(joinAll(open), true, openPts, openDts, output)
+			read(joinAll(open), true, undefined, undefined, output)
 		}
 	}
 
@@ -399,18 +458,17 @@ export function createAvcReader(): TrackReader {
 				return
 			}
 
-			const previous = open[open.length - 1]
-
-			if (open.length === 1) {
-				openPts = pts
-				openDts = dts
+			if (payload.length === 0) {
+				return
 			}
 
 			open.push(payload)
 
-			// A payload with no start code needs no copy now. One copy joins the pieces later.
-			if (hasStartCode(previous, payload)) {
-				read(joinAll(open), true, openPts, openDts, output)
+			// A NAL unit that starts in this payload has the timestamps of this PES packet (rule 21).
+			if (!lastUnit || endsStartCode(zeros, payload)) {
+				read(joinAll(open), true, pts, dts, output)
+			} else {
+				zeros = countEndZeros(zeros, payload)
 			}
 		},
 

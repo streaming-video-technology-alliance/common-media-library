@@ -14,9 +14,10 @@ import type { AudioFormat } from './AudioFormat.ts'
 /**
  * Creates the reader of one audio stream. The reader follows RFC 826 contract rules 6 and 9 and the rules of the two audio defects.
  *
- * The time of a frame from the PES headers is the PTS of the PES packet in which the frame starts,
- * plus the durations of the earlier frames that start in that PES packet.
- * The first sample of a result has that time. Each later sample of the result has the time of the sample before it plus one duration.
+ * A frame has a time from the PES headers. The first frame that starts in a PES packet has the PTS of that packet.
+ * Each later frame of the packet has the time of the frame before it plus one duration.
+ * The first sample of a result has the time from the PES headers. Each later sample of the result follows the sample before it.
+ * The reader compares a PTS with the previous frame only if a frame starts in the PES packet.
  *
  * @param format - The functions of the audio format.
  *
@@ -83,6 +84,12 @@ export function createAudioReader<F>(format: AudioFormat<F>): TrackReader {
 				}
 
 				addSample(list[0], partialTime, output)
+
+				// No frame starts in this PES packet, so its PTS is the time of no frame.
+				if (list.length === 1 && frames.length === 0) {
+					return
+				}
+
 				index = 1
 			}
 
@@ -108,7 +115,13 @@ export function createAudioReader<F>(format: AudioFormat<F>): TrackReader {
 
 		flush(): void {
 			if (frames.length > 0) {
-				frames.pieces = [joinPieces(frames.pieces, frames.length).slice()]
+				const pieces = frames.pieces
+
+				frames.pieces = [
+					pieces.length === 1
+						? pieces[0].slice(0, frames.length)
+						: joinPieces(pieces, frames.length),
+				]
 			}
 		},
 
