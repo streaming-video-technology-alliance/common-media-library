@@ -14,12 +14,15 @@ export type AdtsHeader = {
 	readonly samplingFrequencyIndex: number
 	/** The sample rate in Hz that belongs to `samplingFrequencyIndex`. */
 	readonly sampleRate: number
-	/** The channel_configuration field. 0 means the channels are in a program_config_element. */
+	/** The channel_configuration field, from 1 to 7. `readAdtsHeader` throws for the value 0. */
 	readonly channelConfiguration: number
 	/** The aac_frame_length field, in bytes, including the header and the CRC. */
 	readonly frameLength: number
 	/** The length of the header in bytes: 7 without a CRC and 9 with a CRC. */
 	readonly headerLength: number
-	/** The number_of_raw_data_blocks_in_frame field. The frame holds this value plus 1 raw data blocks. */
+	/**
+	 * The number_of_raw_data_blocks_in_frame field. The value is always 0, so the frame holds one raw data block.
+	 * `readAdtsHeader` throws for a larger value.
+	 */
 	readonly rawDataBlocks: number
 }

@@ -19,7 +19,8 @@ const FIXED_HEADER_LENGTH = 7
  * @param state - The state from `createFrameReaderState`. The caller owns it.
  * @param data - The next bytes of the audio stream.
  * @returns The frames that are complete after this call.
- * @throws A `TransmuxError` with the code `INVALID_AUDIO_HEADER` if a header is not valid.
+ * @throws A `TransmuxError` with the code `INVALID_AUDIO_HEADER` if a header is not valid,
+ * and with the code `UNSUPPORTED_AUDIO_FORMAT` if a frame has more than one raw data block or a channel_configuration of 0.
  *
  * @internal
  */
