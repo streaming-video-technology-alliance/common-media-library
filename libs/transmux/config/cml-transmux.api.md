@@ -8,6 +8,15 @@ import { IsoRawBox } from '@svta/cml-iso-bmff';
 import { ValueOf } from '@svta/cml-utils';
 
 // @public
+export const aacCodec: TransmuxCodec<"audio">;
+
+// @public
+export const avcCodec: TransmuxCodec<"video">;
+
+// @public
+export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer;
+
+// @public
 export type DemuxCodec<T extends "video" | "audio" = "video" | "audio"> = {
     readonly type: T;
 };
@@ -43,6 +52,9 @@ export type MediaSample = {
     sync: boolean;
     units: Uint8Array[];
 };
+
+// @public
+export const mpegAudioCodec: DemuxCodec<"audio">;
 
 // @public
 export type PackedAudioTransmuxerConfig = {

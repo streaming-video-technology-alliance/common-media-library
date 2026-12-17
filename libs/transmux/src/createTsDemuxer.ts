@@ -1,0 +1,480 @@
+import type { DemuxCodec } from './DemuxCodec.ts'
+import type { DemuxCodecImplementation } from './codec/DemuxCodecImplementation.ts'
+import type { TrackOutput } from './codec/TrackOutput.ts'
+import type { TrackReader } from './codec/TrackReader.ts'
+import { addDefect } from './codec/addDefect.ts'
+import type { DemuxedTrack } from './DemuxedTrack.ts'
+import type { DemuxResult } from './DemuxResult.ts'
+import type { StreamDefect } from './StreamDefect.ts'
+import {
+	STREAM_DEFECT_CODE_CONTINUITY_ERROR,
+	STREAM_DEFECT_CODE_INVALID_ADAPTATION_FIELD,
+	STREAM_DEFECT_CODE_INVALID_PES_PACKET,
+	STREAM_DEFECT_CODE_PARTIAL_FRAME_DROPPED,
+	STREAM_DEFECT_CODE_PARTIAL_PES_PACKET,
+	STREAM_DEFECT_CODE_PES_WITHOUT_PTS,
+	STREAM_DEFECT_CODE_UNSUPPORTED_STREAM,
+} from './StreamDefectCode.ts'
+import { TransmuxError } from './TransmuxError.ts'
+import {
+	TRANSMUX_ERROR_CODE_NO_SUPPORTED_STREAM,
+	TRANSMUX_ERROR_CODE_PROGRAM_TABLE_MISSING,
+} from './TransmuxErrorCode.ts'
+import { createPesState } from './ts/createPesState.ts'
+import { createPsiSectionState } from './ts/createPsiSectionState.ts'
+import { createTsPacketHeader } from './ts/createTsPacketHeader.ts'
+import { createTsPacketReaderState } from './ts/createTsPacketReaderState.ts'
+import { extendTimestamp } from './ts/extendTimestamp.ts'
+import { flushPes } from './ts/flushPes.ts'
+import { isContinuityError } from './ts/isContinuityError.ts'
+import type { PesState } from './ts/PesState.ts'
+import type { PmtStream } from './ts/PmtStream.ts'
+import type { PsiSectionState } from './ts/PsiSectionState.ts'
+import { pushPesPayload } from './ts/pushPesPayload.ts'
+import { readPat } from './ts/readPat.ts'
+import { readPesPacket } from './ts/readPesPacket.ts'
+import { readPmt } from './ts/readPmt.ts'
+import { readPsiSections } from './ts/readPsiSections.ts'
+import { readTsPacketHeader } from './ts/readTsPacketHeader.ts'
+import { readTsPackets } from './ts/readTsPackets.ts'
+import type { TsDemuxer } from './TsDemuxer.ts'
+import type { TsDemuxerConfig } from './TsDemuxerConfig.ts'
+import { equalBytes } from './util/equalBytes.ts'
+
+const PAT_PID = 0
+// The `stream_type` of timed metadata in a PES packet. HLS carries ID3 with this type.
+const ID3_STREAM_TYPE = 0x15
+
+// The state of one track. It stays until `reset`, and until the PMT selects another codec for the type.
+type Track = TrackOutput & {
+	readonly codec: DemuxCodecImplementation
+	readonly reader: TrackReader
+	// The last timestamp of the stream, as the reference for the rollover extension.
+	reference: number | undefined
+}
+
+// The state of one PID. It stays until `flush` or `reset`.
+type Pid = {
+	readonly pid: number
+	// The continuity_counter of the last packet, or -1.
+	counter: number
+	// `true` if the last packet has a payload.
+	payload: boolean
+	// `true` after the demuxer removed a duplicate of the last packet.
+	duplicate: boolean
+	// `true` while the payloads belong to no PES packet.
+	orphan: boolean
+	readonly psi: PsiSectionState
+	readonly pes: PesState
+	// The track of the PID. `undefined` for the PAT, the PMT, and an ID3 stream.
+	track: Track | undefined
+	readonly onPes: (pes: Uint8Array<ArrayBuffer>, truncated: boolean) => void
+}
+
+// A codec object of the package has the members of `DemuxCodecImplementation`. Another object matches no stream.
+function findCodec(
+	codecs: readonly DemuxCodec[],
+	streamType: number,
+): DemuxCodecImplementation | undefined {
+	for (const codec of codecs) {
+		const { streamTypes } = codec as Partial<DemuxCodecImplementation>
+
+		if (streamTypes && streamTypes.indexOf(streamType) >= 0) {
+			return codec as DemuxCodecImplementation
+		}
+	}
+
+	return undefined
+}
+
+/**
+ * Create a demuxer that reads the samples of MPEG-2 TS segments.
+ *
+ * `push` returns the samples that are complete after its data. `flush` ends the input and returns the remaining samples.
+ * `reset` removes all state. Call `reset` before a segment that does not follow the previous segment.
+ *
+ * The demuxer reads the first program of the PAT. It reads the first video stream and the first audio stream of the PMT
+ * that have a codec in `config.codecs`. It returns the payload of each ID3 PES packet in `metadata`.
+ * Each input between two `flush` calls needs a PAT and a PMT. The demuxer keeps the packets before the PMT.
+ *
+ * The demuxer extends each PTS and DTS past the rollover of the 33-bit field.
+ * The duration of a video sample is the DTS of the next sample minus its own DTS, so `push` keeps the last video sample.
+ * At `flush`, the last video sample gets the duration of the sample before it, or 0 if the stream had no earlier sample.
+ * The first audio sample of a result has the time of its PES header. Each later audio sample of that result follows the sample before it.
+ *
+ * The demuxer repairs nothing. The result lists each defect of the stream in `defects`.
+ *
+ * The demuxer can keep views over a buffer of `push`. Do not change that buffer before the next `flush` or `reset` returns.
+ * The samples of a result are views over buffers that the demuxer allocates.
+ *
+ * @param config - The codecs that the demuxer reads.
+ * @returns The demuxer.
+ *
+ * @throws A `TransmuxError`. The `code` is one of `SYNC_BYTE_MISSING`, `PROGRAM_TABLE_MISSING`, `NO_SUPPORTED_STREAM`,
+ * `INVALID_AUDIO_HEADER`, `UNSUPPORTED_AUDIO_FORMAT`, `DTS_NOT_INCREASING`, and `VALUE_OUT_OF_RANGE`.
+ * After an error, the state is not defined. Call `reset`.
+ *
+ * @example
+ * {@includeCode ../test/createTsDemuxer.test.ts#example}
+ *
+ * @public
+ */
+export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
+	const codecs = config.codecs
+	const header = createTsPacketHeader()
+	let packets = createTsPacketReaderState()
+	let pids = new Map<number, Pid>()
+	let pmtPid = -1
+	// The last PMT section, to find a change.
+	let pmt: Uint8Array | undefined
+	// The packets before the PMT, as a buffer and an offset for each packet.
+	let queuedBuffers: Uint8Array[] = []
+	let queuedOffsets: number[] = []
+	let video: Track | undefined
+	let audio: Track | undefined
+	let metadataReference: number | undefined
+	let expectedTime: number | undefined
+	// The defects of `reset`, for the next result.
+	let carried: StreamDefect[] = []
+	let result: DemuxResult = { tracks: [], metadata: [], defects: [] }
+
+	function onPes(entry: Pid, pes: Uint8Array<ArrayBuffer>, truncated: boolean): void {
+		const { pid, track } = entry
+		const { defects } = result
+		const packet = truncated ? undefined : readPesPacket(pes)
+
+		if (!packet) {
+			addDefect(
+				defects,
+				truncated ? STREAM_DEFECT_CODE_PARTIAL_PES_PACKET : STREAM_DEFECT_CODE_INVALID_PES_PACKET,
+				pid,
+			)
+			if (track) {
+				track.reader.drop()
+			}
+			return
+		}
+
+		let { pts, dts } = packet
+
+		// RFC 826 contract rule 7.
+		if (pts !== undefined) {
+			pts = extendTimestamp(pts, track ? track.reference : metadataReference)
+			dts = dts === undefined ? pts : extendTimestamp(dts, pts)
+
+			if (track) {
+				track.reference = dts
+			} else {
+				metadataReference = dts
+			}
+		}
+
+		if (track) {
+			track.reader.push(pts, dts, packet.payload, track)
+		} else if (pts === undefined) {
+			addDefect(defects, STREAM_DEFECT_CODE_PES_WITHOUT_PTS, pid)
+		} else {
+			result.metadata.push({ pts, data: packet.payload })
+		}
+	}
+
+	function createPid(pid: number, track?: Track): Pid {
+		const entry: Pid = {
+			pid,
+			counter: -1,
+			payload: false,
+			duplicate: false,
+			orphan: false,
+			psi: createPsiSectionState(),
+			pes: createPesState(),
+			track,
+			onPes: (pes, truncated) => onPes(entry, pes, truncated),
+		}
+
+		pids.set(pid, entry)
+		return entry
+	}
+
+	function drainQueue(): void {
+		const buffers = queuedBuffers
+		const offsets = queuedOffsets
+
+		queuedBuffers = []
+		queuedOffsets = []
+
+		for (let i = 0; i < buffers.length; i++) {
+			onPacket(buffers[i], offsets[i])
+		}
+	}
+
+	function selectTrack(
+		current: Track | undefined,
+		codec: DemuxCodecImplementation,
+		pid: number,
+	): Track {
+		if (current && current.codec === codec) {
+			current.pid = pid
+			return current
+		}
+
+		return {
+			pid,
+			track: undefined,
+			defects: result.defects,
+			codec,
+			reader: codec.createReader(),
+			reference: expectedTime,
+		}
+	}
+
+	// RFC 826 contract rule 2.
+	function selectStreams(streams: PmtStream[]): void {
+		const previous = pids
+		let videoPid = -1
+		let audioPid = -1
+		let supported = false
+
+		pids = new Map()
+		keepPid(previous, PAT_PID)
+		keepPid(previous, pmtPid)
+
+		for (const { pid, streamType } of streams) {
+			if (pids.has(pid)) {
+				continue
+			}
+
+			const codec = findCodec(codecs, streamType)
+
+			if (streamType === ID3_STREAM_TYPE) {
+				if (!keepPid(previous, pid, undefined)) {
+					createPid(pid)
+				}
+			} else if (!codec) {
+				addDefect(result.defects, STREAM_DEFECT_CODE_UNSUPPORTED_STREAM, pid)
+			} else {
+				supported = true
+
+				if (codec.type === 'video' && videoPid < 0) {
+					videoPid = pid
+					video = selectTrack(video, codec, pid)
+					if (!keepPid(previous, pid, video)) {
+						createPid(pid, video)
+					}
+				} else if (codec.type === 'audio' && audioPid < 0) {
+					audioPid = pid
+					audio = selectTrack(audio, codec, pid)
+					if (!keepPid(previous, pid, audio)) {
+						createPid(pid, audio)
+					}
+				}
+			}
+		}
+
+		if (!supported) {
+			throw new TransmuxError(
+				TRANSMUX_ERROR_CODE_NO_SUPPORTED_STREAM,
+				`PMT: expected a stream with a codec in codecs, received the stream types ${streams.map(stream => stream.streamType).join(', ')}`,
+			)
+		}
+	}
+
+	// Keeps the state of a PID if the PID has the same use as before. Returns `false` if the PID needs a new state.
+	function keepPid(previous: Map<number, Pid>, pid: number, track?: Track): boolean {
+		const entry = previous.get(pid)
+
+		if (!entry || entry.track !== track) {
+			return false
+		}
+
+		pids.set(pid, entry)
+		return true
+	}
+
+	function onPat(section: Uint8Array): void {
+		const pid = readPat(section)
+
+		if (pid === undefined || pid === pmtPid) {
+			return
+		}
+
+		pids.delete(pmtPid)
+		pmtPid = pid
+		createPid(pid)
+		drainQueue()
+	}
+
+	function onPmt(section: Uint8Array): void {
+		const streams = readPmt(section)
+
+		if (!streams || (pmt && equalBytes(pmt, section))) {
+			return
+		}
+
+		pmt = section.slice()
+		selectStreams(streams)
+		drainQueue()
+	}
+
+	function onPacket(packet: Uint8Array, offset: number): void {
+		readTsPacketHeader(packet, offset, header)
+
+		const pid = header.pid
+
+		// RFC 826 contract rule 3.
+		if (pid !== PAT_PID && (pmtPid < 0 || (pid !== pmtPid && !pmt))) {
+			queuedBuffers.push(packet)
+			queuedOffsets.push(offset)
+			return
+		}
+
+		const entry = pids.get(pid)
+
+		if (!entry) {
+			return
+		}
+
+		const { defects } = result
+
+		if (header.invalidAdaptationField) {
+			addDefect(defects, STREAM_DEFECT_CODE_INVALID_ADAPTATION_FIELD, pid)
+			return
+		}
+
+		const counter = header.continuityCounter
+		const hasPayload = header.hasPayload
+
+		// RFC 826 contract rule 25. The original packet has a payload.
+		if (counter !== entry.counter) {
+			entry.duplicate = false
+		} else if (hasPayload && entry.payload && !entry.duplicate) {
+			entry.duplicate = true
+			return
+		}
+
+		// RFC 826 contract rule 24.
+		if (isContinuityError(entry.counter, header)) {
+			addDefect(defects, STREAM_DEFECT_CODE_CONTINUITY_ERROR, pid)
+		}
+
+		entry.counter = counter
+		entry.payload = hasPayload
+
+		if (!hasPayload) {
+			return
+		}
+
+		const start = header.payloadStart
+		const end = header.payloadEnd
+		const unitStart = header.payloadUnitStart
+
+		if (pid === PAT_PID) {
+			readPsiSections(entry.psi, packet, start, end, unitStart, onPat)
+		} else if (pid === pmtPid) {
+			readPsiSections(entry.psi, packet, start, end, unitStart, onPmt)
+		} else if (unitStart || entry.pes.length > 0) {
+			entry.orphan = false
+			pushPesPayload(entry.pes, packet.subarray(start, end), unitStart, entry.onPes)
+		} else if (end > start && !entry.orphan) {
+			entry.orphan = true
+			addDefect(defects, STREAM_DEFECT_CODE_PARTIAL_PES_PACKET, pid)
+		}
+	}
+
+	function begin(): DemuxResult {
+		result = { tracks: [], metadata: [], defects: carried }
+		carried = []
+
+		if (video) {
+			video.track = undefined
+			video.defects = result.defects
+		}
+		if (audio) {
+			audio.track = undefined
+			audio.defects = result.defects
+		}
+
+		return result
+	}
+
+	function end(): DemuxResult {
+		const tracks: DemuxedTrack[] = result.tracks
+
+		if (video && video.track) {
+			tracks.push(video.track)
+		}
+		if (audio && audio.track) {
+			tracks.push(audio.track)
+		}
+
+		return result
+	}
+
+	function removeInputState(): void {
+		pids = new Map()
+		createPid(PAT_PID)
+		pmtPid = -1
+		pmt = undefined
+		queuedBuffers = []
+		queuedOffsets = []
+	}
+
+	createPid(PAT_PID)
+
+	return {
+		push(data: Uint8Array): DemuxResult {
+			begin()
+			readTsPackets(packets, data, onPacket)
+			return end()
+		},
+
+		flush(data?: Uint8Array): DemuxResult {
+			begin()
+
+			if (data) {
+				readTsPackets(packets, data, onPacket)
+			}
+
+			if (!pmt) {
+				throw new TransmuxError(
+					TRANSMUX_ERROR_CODE_PROGRAM_TABLE_MISSING,
+					pmtPid < 0
+						? 'TS input: expected a PAT before the end of the input, received none'
+						: `TS input: expected a PMT on PID ${pmtPid} before the end of the input, received none`,
+				)
+			}
+
+			pids.forEach(entry => flushPes(entry.pes, entry.onPes))
+
+			if (video) {
+				video.reader.flush(video)
+			}
+			if (audio) {
+				audio.reader.flush(audio)
+			}
+
+			// RFC 826 contract rule 23: after `flush`, the state has no view over an input buffer.
+			if (packets.partial) {
+				packets.partial = packets.partial.slice()
+			}
+
+			removeInputState()
+			return end()
+		},
+
+		reset(time?: number): void {
+			carried = []
+
+			// RFC 826 contract rule 6.
+			if (audio && audio.reader.hasPartialFrame()) {
+				addDefect(carried, STREAM_DEFECT_CODE_PARTIAL_FRAME_DROPPED, audio.pid)
+			}
+
+			packets = createTsPacketReaderState()
+			video = undefined
+			audio = undefined
+			expectedTime = time
+			metadataReference = time
+			removeInputState()
+		},
+	}
+}

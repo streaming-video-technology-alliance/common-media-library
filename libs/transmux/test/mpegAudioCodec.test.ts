@@ -1,0 +1,91 @@
+import { createTsDemuxer, mpegAudioCodec } from '@svta/cml-transmux'
+import { deepEqual, equal, ok } from 'node:assert'
+import { describe, it } from 'vite-plus/test'
+import { readMpegAudioHeader } from '../src/mpegAudio/readMpegAudioHeader.ts'
+import {
+	AUDIO_PID,
+	createStream,
+	loadFixture,
+	mp3,
+	MPEG1_AUDIO,
+	MPEG2_AUDIO,
+} from './util/stream.ts'
+
+// #region example
+const demuxer = createTsDemuxer({ codecs: [mpegAudioCodec] })
+
+function readMp3Frames(segment: Uint8Array): Uint8Array[] {
+	const frames: Uint8Array[] = []
+
+	for (const track of demuxer.flush(segment).tracks) {
+		for (const sample of track.samples) {
+			frames.push(...sample.units)
+		}
+	}
+
+	return frames
+}
+// #endregion example
+
+describe('mpegAudioCodec', () => {
+	it('has the type audio and no container', () => {
+		equal(mpegAudioCodec.type, 'audio')
+		equal('container' in mpegAudioCodec, false)
+	})
+
+	it('reads the frames of an ffmpeg file with MP3 at 44.1 kHz', () => {
+		const frames = readMp3Frames(loadFixture('mp3.mpegts'))
+
+		equal(frames.length, 40)
+		for (const frame of frames) {
+			const header = readMpegAudioHeader(frame, 0)
+			equal(header.layer, 3)
+			equal(header.sampleRate, 44100)
+			equal(header.frameLength, frame.length)
+		}
+	})
+
+	it('returns a track with no config, and each sample is one whole frame', () => {
+		const [audio] = createTsDemuxer({ codecs: [mpegAudioCodec] }).flush(
+			loadFixture('mp3.mpegts'),
+		).tracks
+
+		equal(audio.type, 'audio')
+		equal(audio.codec, 'mp3')
+		equal('config' in audio, false)
+		equal(audio.timescale, 44100)
+		equal(audio.sampleRate, 44100)
+		equal(audio.channelCount, 1)
+		ok(
+			audio.samples.every(
+				sample => sample.duration === 1152 && sample.sync && sample.units.length === 1,
+			),
+		)
+	})
+
+	it('rule 9: an MP3 sample has the frame size as its duration, and the first sample has the first PTS', () => {
+		const result = createTsDemuxer({ codecs: [mpegAudioCodec] }).flush(loadFixture('mp3.mpegts'))
+		const samples = result.tracks[0].samples
+		const duration = (1152 * 90000) / 44100
+
+		equal(samples[0].pts, 126000)
+		samples.forEach((sample, i) => ok(Math.abs(sample.pts - (126000 + i * duration)) < 0.001))
+		deepEqual(result.defects, [])
+	})
+
+	it('reads the stream types 0x03 and 0x04', () => {
+		for (const streamType of [MPEG1_AUDIO, MPEG2_AUDIO]) {
+			const stream = createStream()
+				.tables([{ streamType, pid: AUDIO_PID }])
+				.audio(900000, [mp3(1), mp3(2)])
+			const [audio] = createTsDemuxer({ codecs: [mpegAudioCodec] }).flush(stream.bytes()).tracks
+
+			equal(audio.pid, AUDIO_PID)
+			equal(audio.channelCount, 2)
+			deepEqual(
+				audio.samples.map(sample => Array.from(sample.units[0])),
+				[Array.from(mp3(1)), Array.from(mp3(2))],
+			)
+		}
+	})
+})

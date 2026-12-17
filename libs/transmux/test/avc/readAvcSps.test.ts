@@ -4,98 +4,13 @@ import type { AvcSps } from '../../src/avc/AvcSps.ts'
 import { readAvcSps } from '../../src/avc/readAvcSps.ts'
 import {
 	addEmulationPrevention,
-	type BitWriter,
 	createBitWriter,
 	toRbsp,
 	writeSe,
 	writeU,
 	writeUe,
 } from './bitWriter.ts'
-
-type SpsFields = {
-	profileIdc: number
-	constraintSetFlags?: number
-	levelIdc: number
-	seqParameterSetId?: number
-	chromaFormatIdc?: number
-	separateColourPlaneFlag?: number
-	bitDepthLumaMinus8?: number
-	bitDepthChromaMinus8?: number
-	/** One entry for each scaling list: `undefined` for no list, or the delta_scale values. */
-	scalingLists?: (number[] | undefined)[]
-	picOrderCntType?: number
-	offsetsForRefFrame?: number[]
-	picWidthInMbsMinus1: number
-	picHeightInMapUnitsMinus1: number
-	frameMbsOnlyFlag?: number
-	crop?: [left: number, right: number, top: number, bottom: number]
-}
-
-function writeSpsFields(writer: BitWriter, fields: SpsFields): void {
-	writeU(writer, fields.profileIdc, 8)
-	writeU(writer, fields.constraintSetFlags ?? 0, 8)
-	writeU(writer, fields.levelIdc, 8)
-	writeUe(writer, fields.seqParameterSetId ?? 0)
-	if (fields.chromaFormatIdc !== undefined) {
-		writeUe(writer, fields.chromaFormatIdc)
-		if (fields.chromaFormatIdc === 3) {
-			writeU(writer, fields.separateColourPlaneFlag ?? 0, 1)
-		}
-		writeUe(writer, fields.bitDepthLumaMinus8 ?? 0)
-		writeUe(writer, fields.bitDepthChromaMinus8 ?? 0)
-		writeU(writer, 0, 1) // qpprime_y_zero_transform_bypass_flag
-		const lists = fields.scalingLists
-		writeU(writer, lists ? 1 : 0, 1)
-		if (lists) {
-			for (const list of lists) {
-				writeU(writer, list ? 1 : 0, 1)
-				for (const delta of list ?? []) {
-					writeSe(writer, delta)
-				}
-			}
-		}
-	}
-	writeUe(writer, 0) // log2_max_frame_num_minus4
-	const picOrderCntType = fields.picOrderCntType ?? 0
-	writeUe(writer, picOrderCntType)
-	if (picOrderCntType === 0) {
-		writeUe(writer, 2) // log2_max_pic_order_cnt_lsb_minus4
-	} else if (picOrderCntType === 1) {
-		const offsets = fields.offsetsForRefFrame ?? []
-		writeU(writer, 0, 1) // delta_pic_order_always_zero_flag
-		writeSe(writer, -1) // offset_for_non_ref_pic
-		writeSe(writer, 3) // offset_for_top_to_bottom_field
-		writeUe(writer, offsets.length)
-		for (const offset of offsets) {
-			writeSe(writer, offset)
-		}
-	}
-	writeUe(writer, 4) // max_num_ref_frames
-	writeU(writer, 0, 1) // gaps_in_frame_num_value_allowed_flag
-	writeUe(writer, fields.picWidthInMbsMinus1)
-	writeUe(writer, fields.picHeightInMapUnitsMinus1)
-	const frameMbsOnlyFlag = fields.frameMbsOnlyFlag ?? 1
-	writeU(writer, frameMbsOnlyFlag, 1)
-	if (frameMbsOnlyFlag === 0) {
-		writeU(writer, 1, 1) // mb_adaptive_frame_field_flag
-	}
-	writeU(writer, 1, 1) // direct_8x8_inference_flag
-	writeU(writer, fields.crop ? 1 : 0, 1)
-	if (fields.crop) {
-		for (const offset of fields.crop) {
-			writeUe(writer, offset)
-		}
-	}
-}
-
-/** Build an SPS NAL unit: header 0x67, the fields, no VUI, the trailing bits, and emulation prevention. */
-function buildSps(fields: SpsFields): Uint8Array {
-	const writer = createBitWriter()
-	writeU(writer, 0x67, 8)
-	writeSpsFields(writer, fields)
-	writeU(writer, 0, 1) // vui_parameters_present_flag
-	return addEmulationPrevention(toRbsp(writer))
-}
+import { buildSps, type SpsFields } from './buildSps.ts'
 
 function checkSps(actual: AvcSps | undefined, expected: AvcSps): void {
 	ok(actual)
@@ -108,6 +23,8 @@ function checkSps(actual: AvcSps | undefined, expected: AvcSps): void {
 	equal(actual.bitDepthChromaMinus8, expected.bitDepthChromaMinus8)
 	equal(actual.width, expected.width)
 	equal(actual.height, expected.height)
+	equal(actual.hSpacing, expected.hSpacing)
+	equal(actual.vSpacing, expected.vSpacing)
 }
 
 const HIGH_1080: SpsFields = {
@@ -138,6 +55,8 @@ describe('readAvcSps', () => {
 			bitDepthChromaMinus8: 0,
 			width: 1280,
 			height: 720,
+			hSpacing: undefined,
+			vSpacing: undefined,
 		})
 	})
 
@@ -163,6 +82,8 @@ describe('readAvcSps', () => {
 			bitDepthChromaMinus8: 0,
 			width: 640,
 			height: 360,
+			hSpacing: undefined,
+			vSpacing: undefined,
 		})
 	})
 
@@ -177,6 +98,8 @@ describe('readAvcSps', () => {
 			bitDepthChromaMinus8: 0,
 			width: 1920,
 			height: 1080,
+			hSpacing: undefined,
+			vSpacing: undefined,
 		})
 	})
 
@@ -206,6 +129,8 @@ describe('readAvcSps', () => {
 			bitDepthChromaMinus8: 0,
 			width: 1920,
 			height: 1080,
+			hSpacing: undefined,
+			vSpacing: undefined,
 		})
 	})
 
@@ -233,6 +158,8 @@ describe('readAvcSps', () => {
 			bitDepthChromaMinus8: 2,
 			width: 1916,
 			height: 1080,
+			hSpacing: undefined,
+			vSpacing: undefined,
 		})
 	})
 
@@ -262,6 +189,8 @@ describe('readAvcSps', () => {
 			bitDepthChromaMinus8: 6,
 			width: 1276,
 			height: 716,
+			hSpacing: undefined,
+			vSpacing: undefined,
 		})
 	})
 
@@ -342,6 +271,76 @@ describe('readAvcSps', () => {
 		writeUe(writer, 4294967294) // num_ref_frames_in_pic_order_cnt_cycle
 		writeSe(writer, 0)
 		equal(readAvcSps(addEmulationPrevention(toRbsp(writer))), undefined)
+	})
+
+	it('reads no aspect ratio from an SPS with no VUI parameters or with no aspect ratio', () => {
+		equal(readAvcSps(buildSps(HIGH_1080))?.hSpacing, undefined)
+		equal(readAvcSps(buildSps({ ...HIGH_1080, vui: {} }))?.hSpacing, undefined)
+		equal(readAvcSps(buildSps({ ...HIGH_1080, vui: {} }))?.vSpacing, undefined)
+	})
+
+	it('reads each aspect_ratio_idc of Table E-1', () => {
+		const table = [
+			[1, 1],
+			[12, 11],
+			[10, 11],
+			[16, 11],
+			[40, 33],
+			[24, 11],
+			[20, 11],
+			[32, 11],
+			[80, 33],
+			[18, 11],
+			[15, 11],
+			[64, 33],
+			[160, 99],
+			[4, 3],
+			[3, 2],
+			[2, 1],
+		]
+
+		table.forEach(([hSpacing, vSpacing], index) => {
+			const sps = readAvcSps(buildSps({ ...HIGH_1080, vui: { aspectRatioIdc: index + 1 } }))
+			equal(sps?.hSpacing, hSpacing)
+			equal(sps?.vSpacing, vSpacing)
+			equal(sps?.width, 1920)
+		})
+	})
+
+	it('reads an Extended_SAR', () => {
+		const sps = readAvcSps(
+			buildSps({ ...HIGH_1080, vui: { aspectRatioIdc: 255, sarWidth: 110, sarHeight: 109 } }),
+		)
+		equal(sps?.hSpacing, 110)
+		equal(sps?.vSpacing, 109)
+	})
+
+	it('reads no aspect ratio from an unspecified or reserved aspect_ratio_idc', () => {
+		for (const aspectRatioIdc of [0, 17, 254]) {
+			const sps = readAvcSps(buildSps({ ...HIGH_1080, vui: { aspectRatioIdc } }))
+			ok(sps)
+			equal(sps.hSpacing, undefined)
+			equal(sps.vSpacing, undefined)
+		}
+	})
+
+	it('reads no aspect ratio from an Extended_SAR with a width or a height of 0', () => {
+		for (const [sarWidth, sarHeight] of [
+			[0, 9],
+			[16, 0],
+		]) {
+			const sps = readAvcSps(
+				buildSps({ ...HIGH_1080, vui: { aspectRatioIdc: 255, sarWidth, sarHeight } }),
+			)
+			ok(sps)
+			equal(sps.hSpacing, undefined)
+			equal(sps.vSpacing, undefined)
+		}
+	})
+
+	it('returns undefined for an SPS that ends inside the aspect ratio fields', () => {
+		const sps = buildSps({ ...HIGH_1080, vui: { aspectRatioIdc: 255, sarWidth: 4, sarHeight: 3 } })
+		equal(readAvcSps(sps.subarray(0, sps.length - 4)), undefined)
 	})
 })
 

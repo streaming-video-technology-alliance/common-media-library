@@ -1,0 +1,1097 @@
+import {
+	aacCodec,
+	avcCodec,
+	createTsDemuxer,
+	TransmuxError,
+	type DemuxResult,
+	type TsDemuxer,
+} from '@svta/cml-transmux'
+import { deepEqual, equal, ok, throws } from 'node:assert'
+import { describe, it } from 'vite-plus/test'
+import { buildSps } from './avc/buildSps.ts'
+import { buildPes, concat } from './ts/tsBytes.ts'
+import {
+	AAC,
+	AAC_FRAME,
+	AC3,
+	adts,
+	AUD,
+	AUDIO_PID,
+	chunksOf,
+	codesOf,
+	collect,
+	createStream,
+	deltaFrame,
+	FRAME,
+	H264,
+	ID3,
+	ID3_PID,
+	idr,
+	keyFrame,
+	loadFixture,
+	nonIdr,
+	plain,
+	PMT_PID,
+	PPS,
+	PPS_BASELINE,
+	samplesOf,
+	SPS,
+	SPS_BASELINE,
+	VIDEO_PID,
+	type Stream,
+} from './util/stream.ts'
+
+// The numbered rules of the section "Contract" of RFC 826 that belong to the demuxer.
+
+const T = 900000
+const WRAP = 2 ** 33
+
+function create(): TsDemuxer {
+	return createTsDemuxer({ codecs: [avcCodec, aacCodec] })
+}
+
+function demux(stream: Stream): DemuxResult {
+	return create().flush(stream.bytes())
+}
+
+// Tables, then `count` video frames from `T`. The first frame is a key frame.
+function videoStream(count: number, start = T): Stream {
+	const stream = createStream().tables()
+	for (let i = 0; i < count; i++) {
+		stream.video(start + i * FRAME, start + i * FRAME, i === 0 ? keyFrame(i) : deltaFrame(i))
+	}
+	return stream
+}
+
+function times(result: DemuxResult, type: 'video' | 'audio'): number[][] {
+	return samplesOf(result, type).map(sample => [sample.pts, sample.dts, sample.duration])
+}
+
+describe('createTsDemuxer contract', () => {
+	describe('rule 1: 188-byte packets and the first program of the PAT', () => {
+		it('rule 1: reads the first program of a PAT with two programs', () => {
+			const stream = createStream()
+				.pat([
+					[1, PMT_PID],
+					[2, 0x1001],
+				])
+				.pmt()
+				.pmt([{ streamType: H264, pid: 0x200 }], 0x1001)
+				.video(T, T, keyFrame())
+				.video(T, T, keyFrame(), 0x200)
+				.video(T + FRAME, T + FRAME, deltaFrame(), 0x200)
+			const result = demux(stream)
+
+			equal(result.tracks.length, 1)
+			equal(result.tracks[0].pid, VIDEO_PID)
+			equal(result.tracks[0].samples.length, 1)
+		})
+
+		it('rule 1: does not read the network PID of program number 0', () => {
+			const stream = createStream()
+				.pat([
+					[0, 0x10],
+					[1, PMT_PID],
+				])
+				.pmt()
+				.video(T, T, keyFrame())
+
+			equal(demux(stream).tracks[0].pid, VIDEO_PID)
+		})
+
+		it('rule 1: throws for packets of another length', () => {
+			const packets = videoStream(2).packets.map(packet => concat([packet, new Uint8Array(4)]))
+
+			throws(
+				() => create().flush(concat(packets)),
+				(error: unknown) => error instanceof TransmuxError && error.code === 'SYNC_BYTE_MISSING',
+			)
+		})
+	})
+
+	describe('rule 2: the first video stream and the first audio stream with a codec', () => {
+		const streams = [
+			{ streamType: AC3, pid: 0x110 },
+			{ streamType: AAC, pid: AUDIO_PID },
+			{ streamType: AAC, pid: 0x111 },
+			{ streamType: H264, pid: VIDEO_PID },
+			{ streamType: H264, pid: 0x120 },
+		]
+
+		function build(): Stream {
+			return createStream()
+				.tables(streams)
+				.video(T, T, keyFrame(), VIDEO_PID)
+				.video(T, T, keyFrame(), 0x120)
+				.audio(T, [adts()], AUDIO_PID)
+				.audio(T, [adts(), adts()], 0x111)
+				.audio(T, [adts()], 0x110)
+		}
+
+		it('rule 2: reads the first stream of each type that has a codec in codecs', () => {
+			const result = demux(build())
+
+			deepEqual(
+				result.tracks.map(track => [track.type, track.pid, track.samples.length]),
+				[
+					['video', VIDEO_PID, 1],
+					['audio', AUDIO_PID, 1],
+				],
+			)
+			// The second stream of a type has a codec, so it is absent with no defect.
+			deepEqual(result.defects, [{ code: 'UNSUPPORTED_STREAM', pid: 0x110 }])
+		})
+
+		it('rule 2: does not read a stream whose codec is not in codecs', () => {
+			const result = createTsDemuxer({ codecs: [aacCodec] }).flush(build().bytes())
+
+			deepEqual(
+				result.tracks.map(track => [track.type, track.pid]),
+				[['audio', AUDIO_PID]],
+			)
+			deepEqual(
+				result.defects.map(defect => defect.pid),
+				[0x110, VIDEO_PID, 0x120],
+			)
+		})
+	})
+
+	describe('rule 3: a PMT after the first media packet', () => {
+		it('rule 3: keeps the packets before the PAT and the PMT', () => {
+			const stream = createStream()
+				.video(T, T, keyFrame())
+				.audio(T, [adts(13, 1), adts(13, 2)])
+				.video(T + FRAME, T + FRAME, deltaFrame())
+				.tables()
+				.video(T + 2 * FRAME, T + 2 * FRAME, deltaFrame())
+			const expected = createStream()
+				.tables()
+				.video(T, T, keyFrame())
+				.audio(T, [adts(13, 1), adts(13, 2)])
+				.video(T + FRAME, T + FRAME, deltaFrame())
+				.video(T + 2 * FRAME, T + 2 * FRAME, deltaFrame())
+			const result = demux(stream)
+
+			equal(samplesOf(result, 'video').length, 3)
+			equal(samplesOf(result, 'audio').length, 2)
+			deepEqual(
+				result.tracks.map(track => track.samples.map(plain)),
+				demux(expected).tracks.map(track => track.samples.map(plain)),
+			)
+			deepEqual(result.defects, [])
+		})
+
+		it('rule 3: reads a PMT that comes before the PAT', () => {
+			const stream = createStream()
+				.video(T, T, keyFrame())
+				.pmt()
+				.video(T + FRAME, T + FRAME, deltaFrame())
+				.pat()
+				.video(T + 2 * FRAME, T + 2 * FRAME, deltaFrame())
+
+			equal(samplesOf(demux(stream), 'video').length, 3)
+		})
+
+		it('rule 3: keeps the packets of an earlier push call', () => {
+			const stream = createStream()
+				.video(T, T, keyFrame())
+				.video(T + FRAME, T + FRAME, deltaFrame())
+			const mediaLength = stream.bytes().length
+			stream.tables().video(T + 2 * FRAME, T + 2 * FRAME, deltaFrame())
+			const bytes = stream.bytes()
+			const demuxer = create()
+			const first = demuxer.push(bytes.slice(0, mediaLength))
+			const rest = collect([demuxer.push(bytes.slice(mediaLength)), demuxer.flush()])
+
+			deepEqual(first, { tracks: [], metadata: [], defects: [] })
+			equal(samplesOf(rest, 'video').length, 3)
+			deepEqual(rest.defects, [])
+		})
+
+		it('rule 3: throws PROGRAM_TABLE_MISSING for a segment with no PAT and no PMT', () => {
+			const stream = createStream()
+				.video(T, T, keyFrame())
+				.video(T + FRAME, T + FRAME, deltaFrame())
+
+			throws(
+				() => demux(stream),
+				(error: unknown) =>
+					error instanceof TransmuxError && error.code === 'PROGRAM_TABLE_MISSING',
+			)
+		})
+	})
+
+	describe('rule 5: the state between calls', () => {
+		it('rule 5: keeps a partial packet between calls', () => {
+			const bytes = videoStream(3).bytes()
+			const demuxer = create()
+			const results = [
+				demuxer.push(bytes.slice(0, 500)),
+				demuxer.push(bytes.slice(500, 501)),
+				demuxer.flush(bytes.slice(501)),
+			]
+
+			deepEqual(times(collect(results), 'video'), times(demux(videoStream(3)), 'video'))
+		})
+
+		it('rule 5: keeps a partial PES packet between calls', () => {
+			const stream = createStream()
+				.tables()
+				.audio(T, [adts(400, 1), adts(400, 2)])
+			const demuxer = create()
+			const bytes = stream.bytes()
+			// The audio PES packet has 5 packets. The first call ends after its second packet.
+			const first = demuxer.push(bytes.slice(0, 4 * 188))
+			const second = demuxer.push(bytes.slice(4 * 188))
+
+			equal(first.tracks.length, 0)
+			equal(samplesOf(second, 'audio').length, 2)
+			deepEqual(samplesOf(second, 'audio').map(plain), samplesOf(demux(stream), 'audio').map(plain))
+		})
+
+		it('rule 5: keeps a partial audio frame between calls', () => {
+			const frame = adts(60, 2)
+			const stream = createStream()
+				.tables()
+				.audio(T, [adts(13, 1), frame.subarray(0, 30)])
+				.audio(T + 2 * AAC_FRAME, [frame.subarray(30), adts(13, 3)])
+			const demuxer = create()
+			const bytes = stream.bytes()
+			const first = demuxer.push(bytes.slice(0, 3 * 188))
+			const second = demuxer.push(bytes.slice(3 * 188))
+
+			deepEqual(times(first, 'audio'), [[T, T, 1024]])
+			deepEqual(times(second, 'audio'), [
+				[T + AAC_FRAME, T + AAC_FRAME, 1024],
+				[T + 2 * AAC_FRAME, T + 2 * AAC_FRAME, 1024],
+			])
+			deepEqual(Array.from(samplesOf(second, 'audio')[0].units[0]), Array.from(frame.subarray(7)))
+			deepEqual(second.defects, [])
+		})
+
+		it('rule 5: keeps the last parameter sets after flush', () => {
+			const demuxer = create()
+			const first = demuxer.flush(videoStream(2).bytes())
+			const next = createStream()
+				.tables()
+				.video(T + 2 * FRAME, T + 2 * FRAME, deltaFrame(2))
+				.video(T + 3 * FRAME, T + 3 * FRAME, deltaFrame(3))
+			const second = demuxer.flush(next.bytes())
+
+			equal(samplesOf(second, 'video').length, 2)
+			deepEqual(second.defects, [])
+			deepEqual(second.tracks[0].config, first.tracks[0].config)
+			equal(second.tracks[0].codec, 'avc1.64000b')
+		})
+
+		it('rule 5: keeps the reference time for the rollover after flush', () => {
+			const demuxer = create()
+			demuxer.flush(videoStream(2, WRAP - 2 * FRAME).bytes())
+			const second = demuxer.flush(videoStream(2, 0).bytes())
+
+			deepEqual(times(second, 'video'), [
+				[WRAP, WRAP, FRAME],
+				[WRAP + FRAME, WRAP + FRAME, FRAME],
+			])
+		})
+	})
+
+	describe('rule 6: a partial audio frame at flush and at reset', () => {
+		const frame = adts(60, 2)
+
+		function firstSegment(): Stream {
+			return createStream()
+				.tables()
+				.audio(T, [adts(13, 1), frame.subarray(0, 30)])
+		}
+
+		function secondSegment(): Stream {
+			return createStream()
+				.tables()
+				.audio(T + 2 * AAC_FRAME, [frame.subarray(30), adts(13, 3)])
+		}
+
+		it('rule 6: flush leaves a partial audio frame, and the next flush completes it', () => {
+			const demuxer = create()
+			const first = demuxer.flush(firstSegment().bytes())
+			const second = demuxer.flush(secondSegment().bytes())
+
+			deepEqual(times(first, 'audio'), [[T, T, 1024]])
+			deepEqual(first.defects, [])
+			deepEqual(times(second, 'audio'), [
+				[T + AAC_FRAME, T + AAC_FRAME, 1024],
+				[T + 2 * AAC_FRAME, T + 2 * AAC_FRAME, 1024],
+			])
+			deepEqual(Array.from(samplesOf(second, 'audio')[0].units[0]), Array.from(frame.subarray(7)))
+			deepEqual(second.defects, [])
+		})
+
+		it('rule 6: the next push completes the frame', () => {
+			const demuxer = create()
+			demuxer.flush(firstSegment().bytes())
+			const second = demuxer.push(secondSegment().bytes())
+
+			equal(samplesOf(second, 'audio').length, 2)
+		})
+
+		it('rule 6: flush copies the partial frame, so a change of the input after flush has no effect', () => {
+			const demuxer = create()
+			const input = firstSegment().bytes()
+			const first = demuxer.flush(input)
+			const firstUnit = Array.from(samplesOf(first, 'audio')[0].units[0])
+			input.fill(0xff)
+			const second = demuxer.flush(secondSegment().bytes())
+
+			deepEqual(Array.from(samplesOf(second, 'audio')[0].units[0]), Array.from(frame.subarray(7)))
+			// The samples of the first result are views over a buffer of the demuxer.
+			deepEqual(Array.from(samplesOf(first, 'audio')[0].units[0]), firstUnit)
+		})
+
+		it('rule 6: flush copies the partial frame, so a change of a result has no effect', () => {
+			const demuxer = create()
+			const first = demuxer.flush(firstSegment().bytes())
+			const unit = samplesOf(first, 'audio')[0].units[0]
+			new Uint8Array(unit.buffer).fill(0xff)
+			const second = demuxer.flush(secondSegment().bytes())
+
+			deepEqual(Array.from(samplesOf(second, 'audio')[0].units[0]), Array.from(frame.subarray(7)))
+		})
+
+		it('rule 6: reset removes the frame and reports PARTIAL_FRAME_DROPPED in the next result', () => {
+			const demuxer = create()
+			demuxer.flush(firstSegment().bytes())
+			demuxer.reset()
+			const next = demuxer.flush(
+				createStream()
+					.tables()
+					.audio(T, [adts(13, 4), adts(13, 5)])
+					.bytes(),
+			)
+			const later = demuxer.flush(
+				createStream()
+					.tables()
+					.audio(T + 2 * AAC_FRAME, [adts(13, 6)])
+					.bytes(),
+			)
+
+			deepEqual(next.defects, [{ code: 'PARTIAL_FRAME_DROPPED', pid: AUDIO_PID }])
+			equal(samplesOf(next, 'audio').length, 2)
+			deepEqual(later.defects, [])
+		})
+
+		it('rule 6: reset reports no defect if the state has no partial frame', () => {
+			const demuxer = create()
+			demuxer.flush(
+				createStream()
+					.tables()
+					.audio(T, [adts(13, 4), adts(13, 5)])
+					.bytes(),
+			)
+			demuxer.reset()
+
+			deepEqual(demuxer.flush(createStream().tables().audio(T, [adts()]).bytes()).defects, [])
+		})
+	})
+
+	describe('rule 7: the rollover extension', () => {
+		it('rule 7: adds 2^33 to a timestamp after the rollover', () => {
+			const stream = createStream().tables()
+			const raw = [WRAP - 2 * FRAME, WRAP - FRAME, 0, FRAME]
+			raw.forEach((time, i) => stream.video(time, time, i === 0 ? keyFrame(i) : deltaFrame(i)))
+
+			deepEqual(
+				samplesOf(demux(stream), 'video').map(sample => sample.dts),
+				[WRAP - 2 * FRAME, WRAP - FRAME, WRAP, WRAP + FRAME],
+			)
+		})
+
+		it('rule 7: subtracts 2^33 from a PTS before the rollover that follows a DTS after it', () => {
+			// The stream starts just after a rollover. The PTS of an earlier picture in display order is before it.
+			const stream = createStream()
+				.tables()
+				.video(2 * FRAME, 0, keyFrame())
+				.video(WRAP - FRAME, FRAME, deltaFrame())
+			const result = demux(stream)
+
+			deepEqual(
+				samplesOf(result, 'video').map(sample => [sample.pts, sample.dts]),
+				[
+					[2 * FRAME, 0],
+					[-FRAME, FRAME],
+				],
+			)
+			deepEqual(codesOf(result), ['PTS_BEFORE_DTS'])
+		})
+
+		it('rule 7: extends the PTS and the DTS of an ffmpeg file with a rollover', () => {
+			const result = createTsDemuxer({ codecs: [avcCodec, aacCodec] }).flush(
+				loadFixture('rollover.mpegts'),
+			)
+			const video = samplesOf(result, 'video')
+			const audio = samplesOf(result, 'audio')
+
+			equal(video.length, 25)
+			ok(video[0].dts < WRAP)
+			ok(video[video.length - 1].dts > WRAP)
+			video.forEach((sample, i) => {
+				equal(sample.dts, video[0].dts + i * FRAME)
+				ok(sample.pts >= sample.dts)
+				ok(sample.pts - sample.dts <= 4 * FRAME)
+			})
+			ok(audio[0].pts < WRAP)
+			audio.forEach((sample, i) => equal(sample.pts, audio[0].pts + i * AAC_FRAME))
+			ok(audio[audio.length - 1].pts > WRAP)
+			deepEqual(result.defects, [])
+		})
+
+		it('rule 7: uses expectedTime of reset in place of the previous timestamp', () => {
+			const demuxer = create()
+			demuxer.reset(WRAP + 50)
+			const first = demuxer.flush(videoStream(2, 100).bytes())
+
+			deepEqual(times(first, 'video'), [
+				[WRAP + 100, WRAP + 100, FRAME],
+				[WRAP + 100 + FRAME, WRAP + 100 + FRAME, FRAME],
+			])
+
+			demuxer.reset(3 * WRAP - 1000)
+			deepEqual(times(demuxer.flush(videoStream(1, 100).bytes()), 'video'), [
+				[3 * WRAP + 100, 3 * WRAP + 100, 0],
+			])
+		})
+
+		it('rule 7: uses expectedTime for each stream', () => {
+			const demuxer = create()
+			demuxer.reset(WRAP)
+			const stream = createStream()
+				.tables([
+					...[
+						{ streamType: H264, pid: VIDEO_PID },
+						{ streamType: AAC, pid: AUDIO_PID },
+					],
+					{ streamType: ID3, pid: ID3_PID },
+				])
+				.video(100, 100, keyFrame())
+				.audio(200, [adts()])
+				.id3(300, new Uint8Array([0x49, 0x44, 0x33]))
+			const result = demuxer.flush(stream.bytes())
+
+			equal(samplesOf(result, 'video')[0].pts, WRAP + 100)
+			equal(samplesOf(result, 'audio')[0].pts, WRAP + 200)
+			equal(result.metadata[0].pts, WRAP + 300)
+		})
+
+		it('rule 7: can extend the first timestamp below 0', () => {
+			const demuxer = create()
+			demuxer.reset(0)
+
+			deepEqual(times(demuxer.flush(videoStream(1, WRAP - 100).bytes()), 'video'), [
+				[-100, -100, 0],
+			])
+		})
+
+		it('rule 7: leaves the first timestamp as it is after reset with no argument', () => {
+			const demuxer = create()
+			demuxer.flush(videoStream(2, 100).bytes())
+			demuxer.reset()
+
+			deepEqual(times(demuxer.flush(videoStream(1, WRAP - 100).bytes()), 'video'), [
+				[WRAP - 100, WRAP - 100, 0],
+			])
+		})
+
+		it('rule 7: changes no timestamp for a difference of exactly 2^32', () => {
+			const tables = [
+				{ streamType: AAC, pid: AUDIO_PID },
+				{ streamType: ID3, pid: ID3_PID },
+			]
+			const data = new Uint8Array([0x49, 0x44, 0x33])
+			const exact = create()
+			exact.reset(0)
+			const more = create()
+			more.reset(0)
+
+			equal(
+				exact.flush(
+					createStream()
+						.tables(tables)
+						.audio(0, [adts()])
+						.id3(2 ** 32, data)
+						.bytes(),
+				).metadata[0].pts,
+				2 ** 32,
+			)
+			equal(
+				more.flush(
+					createStream()
+						.tables(tables)
+						.audio(0, [adts()])
+						.id3(2 ** 32 + 1, data)
+						.bytes(),
+				).metadata[0].pts,
+				2 ** 32 + 1 - WRAP,
+			)
+		})
+	})
+
+	describe('rule 9: the duration and the time of an audio sample', () => {
+		it('rule 9: an AAC sample has the duration 1024, and the timescale is the sample rate', () => {
+			const result = demux(
+				createStream()
+					.tables()
+					.audio(T, [adts(13, 1), adts(20, 2)]),
+			)
+			const [audio] = result.tracks
+
+			equal(audio.timescale, 48000)
+			deepEqual(
+				audio.samples.map(sample => sample.duration),
+				[1024, 1024],
+			)
+		})
+
+		it('rule 9: the time of a sample is the first PTS plus the durations of the earlier samples', () => {
+			// The second PES packet is 100 units late. That is less than one frame, so no defect.
+			const stream = createStream()
+				.tables()
+				.audio(T, [adts(13, 1), adts(13, 2)])
+				.audio(T + 2 * AAC_FRAME + 100, [adts(13, 3), adts(13, 4)])
+			const result = demux(stream)
+
+			deepEqual(
+				samplesOf(result, 'audio').map(sample => sample.pts),
+				[T, T + AAC_FRAME, T + 2 * AAC_FRAME, T + 3 * AAC_FRAME],
+			)
+			ok(samplesOf(result, 'audio').every(sample => sample.dts === sample.pts))
+			deepEqual(result.defects, [])
+		})
+
+		it('rule 9: the first sample of each result has the time of its PES header', () => {
+			const demuxer = create()
+			const first = demuxer.flush(
+				createStream()
+					.tables()
+					.audio(T, [adts(13, 1), adts(13, 2)])
+					.bytes(),
+			)
+			const second = demuxer.flush(
+				createStream()
+					.tables()
+					.audio(T + 2 * AAC_FRAME + 100, [adts(13, 3), adts(13, 4)])
+					.bytes(),
+			)
+
+			deepEqual(
+				samplesOf(first, 'audio').map(sample => sample.pts),
+				[T, T + AAC_FRAME],
+			)
+			deepEqual(
+				samplesOf(second, 'audio').map(sample => sample.pts),
+				[T + 2 * AAC_FRAME + 100, T + 3 * AAC_FRAME + 100],
+			)
+		})
+
+		it('rule 9: a sample time at 44.1 kHz can have a fraction of a 90 kHz unit', () => {
+			const frames = [1, 2, 3].map(seed => adts(13, seed, { index: 4 }))
+			const [audio] = demux(createStream().tables().audio(T, frames)).tracks
+			const duration = (1024 * 90000) / 44100
+
+			equal(audio.timescale, 44100)
+			deepEqual(
+				audio.samples.map(sample => sample.pts),
+				[T, T + duration, T + duration + duration],
+			)
+		})
+	})
+
+	describe('rules 10 and 11: the duration of a video sample', () => {
+		function build(): Stream {
+			return createStream()
+				.tables()
+				.video(T, T, keyFrame(0))
+				.video(T + FRAME, T + FRAME, deltaFrame(1))
+				.video(T + 2 * FRAME + 1800, T + 2 * FRAME + 1800, deltaFrame(2))
+		}
+
+		it('rule 10: the duration is the DTS of the next sample minus the DTS of the sample', () => {
+			deepEqual(
+				samplesOf(demux(build()), 'video')
+					.map(sample => sample.duration)
+					.slice(0, 2),
+				[FRAME, FRAME + 1800],
+			)
+		})
+
+		it('rule 10: the duration uses the DTS and not the PTS', () => {
+			const stream = createStream()
+				.tables()
+				.video(T + 2 * FRAME, T, keyFrame(0))
+				.video(T + 5 * FRAME, T + FRAME, deltaFrame(1))
+				.video(T + 3 * FRAME, T + 2 * FRAME, deltaFrame(2))
+
+			deepEqual(times(demux(stream), 'video'), [
+				[T + 2 * FRAME, T, FRAME],
+				[T + 5 * FRAME, T + FRAME, FRAME],
+				[T + 3 * FRAME, T + 2 * FRAME, FRAME],
+			])
+		})
+
+		it('rule 10: push keeps the last video sample until the next sample arrives', () => {
+			const demuxer = create()
+			const pushed = demuxer.push(build().bytes())
+			const flushed = demuxer.flush()
+
+			// The third PES packet has no end yet, so the second sample has no next DTS.
+			deepEqual(times(pushed, 'video'), [[T, T, FRAME]])
+			deepEqual(times(flushed, 'video'), [
+				[T + FRAME, T + FRAME, FRAME + 1800],
+				[T + 2 * FRAME + 1800, T + 2 * FRAME + 1800, FRAME + 1800],
+			])
+		})
+
+		it('rule 11: at flush, the last video sample takes the duration of the sample before it', () => {
+			const samples = samplesOf(demux(build()), 'video')
+
+			equal(samples.length, 3)
+			equal(samples[2].duration, samples[1].duration)
+			equal(samples[2].duration, FRAME + 1800)
+		})
+
+		it('rule 11: the sample before the last sample can be in an earlier result', () => {
+			const demuxer = create()
+			demuxer.flush(build().bytes())
+			const next = createStream()
+				.tables()
+				.video(T + 4 * FRAME, T + 4 * FRAME, deltaFrame(4))
+
+			deepEqual(times(demuxer.flush(next.bytes()), 'video'), [
+				[T + 4 * FRAME, T + 4 * FRAME, FRAME + 1800],
+			])
+		})
+
+		it('rule 11: a stream with one video sample since reset has no sample before it, and the duration is 0', () => {
+			deepEqual(times(demux(videoStream(1)), 'video'), [[T, T, 0]])
+		})
+	})
+
+	describe('rule 12: a PTS before its DTS', () => {
+		it('rule 12: keeps a PTS before its DTS in the sample', () => {
+			const stream = createStream()
+				.tables()
+				.video(T, T, keyFrame(0))
+				.video(T + FRAME - 900, T + FRAME, deltaFrame(1))
+			const result = demux(stream)
+
+			deepEqual(
+				samplesOf(result, 'video').map(sample => [sample.pts, sample.dts]),
+				[
+					[T, T],
+					[T + FRAME - 900, T + FRAME],
+				],
+			)
+			deepEqual(result.defects, [{ code: 'PTS_BEFORE_DTS', pid: VIDEO_PID, time: T + FRAME - 900 }])
+		})
+	})
+
+	describe('rule 19: synchronous functions', () => {
+		it('rule 19: push, flush, and reset return in the same task', () => {
+			const demuxer = create()
+			const bytes = videoStream(3).bytes()
+			const pushed = demuxer.push(bytes.slice(0, 1000))
+			const flushed = demuxer.flush(bytes.slice(1000))
+
+			ok(Array.isArray(pushed.tracks))
+			equal(samplesOf(collect([pushed, flushed]), 'video').length, 3)
+			equal(demuxer.reset(), undefined)
+		})
+
+		it('rule 19: a caller can limit one task with chunks', () => {
+			const demuxer = create()
+			const results = chunksOf(videoStream(20).bytes(), 376).map(chunk => demuxer.push(chunk))
+
+			ok(results.filter(result => result.tracks.length > 0).length > 5)
+		})
+	})
+
+	describe('rules 20 and 21: where a video sample starts', () => {
+		it('rule 20: a video sample starts at each access unit delimiter', () => {
+			// The first access unit has two PES packets. The second PES packet has no delimiter.
+			const second = nonIdr(16, 9)
+			const stream = createStream()
+				.tables()
+				.video(T, T, keyFrame(0))
+				.video(T + 500, T + 500, [second])
+				.video(T + FRAME, T + FRAME, deltaFrame(1))
+				.video(T + 2 * FRAME, T + 2 * FRAME, deltaFrame(2))
+			const samples = samplesOf(demux(stream), 'video')
+
+			equal(samples.length, 3)
+			deepEqual(
+				samples[0].units.map(unit => unit[0] & 0x1f),
+				[9, 7, 8, 5, 1],
+			)
+			deepEqual(Array.from(samples[0].units[4]), Array.from(second))
+			deepEqual(
+				samples[1].units.map(unit => unit[0] & 0x1f),
+				[9, 1],
+			)
+		})
+
+		it('rule 21: a sample has the PTS and the DTS of the PES packet in which the sample starts', () => {
+			const stream = createStream()
+				.tables()
+				.video(T + FRAME, T, keyFrame(0))
+				.video(T + 500, T + 500, [nonIdr(16, 9)])
+				.video(T + 2 * FRAME, T + FRAME, deltaFrame(1))
+
+			deepEqual(times(demux(stream), 'video'), [
+				[T + FRAME, T, FRAME],
+				[T + 2 * FRAME, T + FRAME, FRAME],
+			])
+		})
+
+		it('rule 20: with no access unit delimiter, a video sample starts at each PES packet', () => {
+			const stream = createStream()
+				.tables()
+				.video(T, T, [SPS, PPS, idr(24, 0), idr(24, 1)])
+				.video(T + FRAME, T + FRAME, [nonIdr(16, 1), nonIdr(16, 2)])
+				.video(T + 2 * FRAME, T + 2 * FRAME, [nonIdr(16, 3)])
+			const result = demux(stream)
+			const samples = samplesOf(result, 'video')
+
+			deepEqual(times(result, 'video'), [
+				[T, T, FRAME],
+				[T + FRAME, T + FRAME, FRAME],
+				[T + 2 * FRAME, T + 2 * FRAME, FRAME],
+			])
+			deepEqual(
+				samples.map(sample => sample.units.map(unit => unit[0] & 0x1f)),
+				[[7, 8, 5, 5], [1, 1], [1]],
+			)
+			deepEqual(
+				samples.map(sample => sample.sync),
+				[true, false, false],
+			)
+		})
+
+		it('rule 20: the rule for PES packets ends at the first access unit delimiter', () => {
+			const stream = createStream()
+				.tables()
+				.video(T, T, [SPS, PPS, idr(24, 0)])
+				.video(T + FRAME, T + FRAME, [nonIdr(16, 1)])
+				.video(T + 2 * FRAME, T + 2 * FRAME, deltaFrame(2))
+				.video(T + 2 * FRAME + 500, T + 2 * FRAME + 500, [nonIdr(16, 3)])
+				.video(T + 3 * FRAME, T + 3 * FRAME, deltaFrame(4))
+			const samples = samplesOf(demux(stream), 'video')
+
+			deepEqual(
+				samples.map(sample => sample.units.map(unit => unit[0] & 0x1f)),
+				[[7, 8, 5], [1], [9, 1, 1], [9, 1]],
+			)
+		})
+
+		it('rule 20: reset removes the fact that the stream has an access unit delimiter', () => {
+			const demuxer = create()
+			demuxer.flush(videoStream(2).bytes())
+			demuxer.reset()
+			const stream = createStream()
+				.tables()
+				.video(T, T, [SPS, PPS, idr(24, 0)])
+				.video(T + FRAME, T + FRAME, [nonIdr(16, 1)])
+
+			equal(samplesOf(demuxer.flush(stream.bytes()), 'video').length, 2)
+		})
+
+		it('rule 20: without reset, a PES packet with no delimiter starts no sample', () => {
+			const demuxer = create()
+			demuxer.flush(videoStream(2).bytes())
+			const stream = createStream()
+				.tables()
+				.video(T + 2 * FRAME, T + 2 * FRAME, deltaFrame(2))
+				.video(T + 3 * FRAME, T + 3 * FRAME, [nonIdr(16, 3)])
+
+			deepEqual(
+				samplesOf(demuxer.flush(stream.bytes()), 'video').map(sample => sample.units.length),
+				[3],
+			)
+		})
+
+		it('rule 20: a NAL unit that continues in the next PES packet stays one NAL unit', () => {
+			const slice = idr(600, 3)
+			const first = concat([
+				new Uint8Array([0, 0, 0, 1]),
+				AUD,
+				new Uint8Array([0, 0, 0, 1]),
+				SPS,
+				new Uint8Array([0, 0, 0, 1]),
+				PPS,
+				new Uint8Array([0, 0, 0, 1]),
+				slice.subarray(0, 200),
+			])
+			const stream = createStream().tables()
+			const pes = (pts: number | undefined, payload: Uint8Array): void => {
+				stream.pes(VIDEO_PID, buildPes(0xe0, payload, { pts, bounded: false }))
+			}
+			pes(T, first)
+			pes(undefined, slice.subarray(200, 400))
+			pes(undefined, slice.subarray(400))
+			stream.video(T + FRAME, T + FRAME, deltaFrame(1))
+			const result = demux(stream)
+			const samples = samplesOf(result, 'video')
+
+			equal(samples.length, 2)
+			deepEqual(
+				samples[0].units.map(unit => unit.length),
+				[2, SPS.length, PPS.length, 600],
+			)
+			deepEqual(Array.from(samples[0].units[3]), Array.from(slice))
+			deepEqual(result.defects, [])
+		})
+	})
+
+	describe('rule 22: the pixel aspect ratio of the SPS', () => {
+		it('rule 22: reads a ratio of 110:109', () => {
+			const stream = createStream().tables().video(T, T, [AUD, SPS_BASELINE, PPS_BASELINE, idr()])
+			const [video] = demux(stream).tracks
+
+			equal(video.hSpacing, 110)
+			equal(video.vSpacing, 109)
+			equal(video.width, 256)
+			equal(video.height, 110)
+		})
+
+		it('rule 22: reads a ratio of 1:1', () => {
+			const [video] = demux(videoStream(1)).tracks
+
+			equal(video.hSpacing, 1)
+			equal(video.vSpacing, 1)
+		})
+
+		it('rule 22: has no ratio if the SPS states none', () => {
+			const sps = buildSps({
+				profileIdc: 66,
+				levelIdc: 30,
+				picWidthInMbsMinus1: 19,
+				picHeightInMapUnitsMinus1: 14,
+			})
+			const [video] = demux(createStream().tables().video(T, T, [AUD, sps, PPS, idr()])).tracks
+
+			equal(video.width, 320)
+			equal(video.height, 240)
+			equal('hSpacing' in video, false)
+			equal('vSpacing' in video, false)
+		})
+	})
+
+	describe('rule 23: input buffers', () => {
+		it('rule 23: after flush returns, the state has no view over an input buffer', () => {
+			const frame = adts(60, 2)
+			const first = createStream()
+				.tables()
+				.video(T, T, keyFrame(0))
+				.audio(T, [adts(13, 1), frame.subarray(0, 30)])
+				.video(T + FRAME, T + FRAME, deltaFrame(1))
+			const second = createStream()
+				.tables()
+				.video(T + 2 * FRAME, T + 2 * FRAME, deltaFrame(2))
+				.audio(T + 2 * AAC_FRAME, [frame.subarray(30), adts(13, 3)])
+			const firstBytes = first.bytes()
+			const secondBytes = second.bytes()
+			// The first input ends inside a packet. The second input starts with the rest of that packet.
+			const inputs = [
+				firstBytes.slice(0, 700),
+				firstBytes.slice(700),
+				secondBytes.slice(0, 100),
+				secondBytes.slice(100),
+			]
+
+			const reference = create()
+			const expected = [
+				collect([
+					reference.push(inputs[0].slice()),
+					reference.flush(concat([inputs[1], inputs[2]])),
+				]),
+				reference.flush(inputs[3].slice()),
+			]
+
+			const demuxer = create()
+			const one = collect([demuxer.push(inputs[0]), demuxer.flush(concat([inputs[1], inputs[2]]))])
+			const kept = one.tracks.map(track => track.samples.map(plain))
+			inputs[0].fill(0xff)
+			inputs[1].fill(0xff)
+			inputs[2].fill(0xff)
+			const two = demuxer.flush(inputs[3])
+
+			deepEqual(
+				two.tracks.map(track => track.samples.map(plain)),
+				expected[1].tracks.map(track => track.samples.map(plain)),
+			)
+			deepEqual(two.defects, expected[1].defects)
+			deepEqual(
+				kept,
+				expected[0].tracks.map(track => track.samples.map(plain)),
+			)
+			// The samples of a result are views over buffers of the demuxer, so the change of the inputs does not reach them.
+			deepEqual(
+				one.tracks.map(track => track.samples.map(plain)),
+				kept,
+			)
+		})
+
+		it('rule 23: reset removes each view over an input buffer', () => {
+			const demuxer = create()
+			const input = videoStream(3).bytes().slice(0, 700)
+			demuxer.push(input)
+			demuxer.reset()
+			input.fill(0xff)
+
+			deepEqual(
+				times(demuxer.flush(videoStream(2).bytes()), 'video'),
+				times(demux(videoStream(2)), 'video'),
+			)
+		})
+	})
+
+	describe('rules 24 and 25: the continuity counter and duplicate packets', () => {
+		// A key frame of 3 packets, then two more frames.
+		function build(): Stream {
+			return createStream()
+				.tables()
+				.video(T, T, [AUD, SPS, PPS, idr(400, 0)])
+				.video(T + FRAME, T + FRAME, deltaFrame(1))
+				.video(T + 2 * FRAME, T + 2 * FRAME, deltaFrame(2))
+		}
+
+		function videoPackets(stream: Stream): number[] {
+			return stream.packets.flatMap((packet, index) =>
+				(((packet[1] & 0x1f) << 8) | packet[2]) === VIDEO_PID ? [index] : [],
+			)
+		}
+
+		it('rule 24: reports CONTINUITY_ERROR for a counter that is not the previous counter plus 1', () => {
+			const stream = build()
+			const [, second] = videoPackets(stream)
+			stream.packets.splice(second, 1)
+			const result = demux(stream)
+
+			deepEqual(result.defects, [{ code: 'CONTINUITY_ERROR', pid: VIDEO_PID }])
+			// The output is unchanged: the sample has the bytes that arrived.
+			equal(samplesOf(result, 'video').length, 3)
+			ok(samplesOf(result, 'video')[0].units[3].length < 400)
+		})
+
+		it('rule 24: the counter wraps from 15 to 0', () => {
+			const stream = createStream()
+				.tables()
+				.video(T, T, [AUD, SPS, PPS, idr(3500, 0)])
+			const result = demux(stream)
+
+			ok(videoPackets(stream).length > 17)
+			equal(samplesOf(result, 'video')[0].units[3].length, 3500)
+			deepEqual(result.defects, [])
+		})
+
+		it('rule 24: the first packet of a PID has no expected counter', () => {
+			const stream = createStream().tables()
+			stream.packet({ pid: VIDEO_PID, counter: 7, adaptationOnly: true })
+			stream.video(T, T, keyFrame())
+
+			deepEqual(demux(stream).defects, [])
+			equal(stream.packets[3][3] & 0x0f, 8)
+		})
+
+		it('rule 24: a packet with no payload has the previous counter', () => {
+			const stream = build()
+			const [, second] = videoPackets(stream)
+			const counter = stream.packets[second - 1][3] & 0x0f
+			const same = createStream().packet({ pid: VIDEO_PID, adaptationOnly: true, counter })
+				.packets[0]
+			const next = createStream().packet({
+				pid: VIDEO_PID,
+				adaptationOnly: true,
+				counter: counter + 1,
+			}).packets[0]
+
+			stream.packets.splice(second, 0, same)
+			deepEqual(demux(stream).defects, [])
+
+			stream.packets[second] = next
+			deepEqual(demux(stream).defects, [
+				{ code: 'CONTINUITY_ERROR', pid: VIDEO_PID },
+				{ code: 'CONTINUITY_ERROR', pid: VIDEO_PID },
+			])
+		})
+
+		it('rule 24: a packet with the discontinuity indicator has no expected counter', () => {
+			const stream = createStream().tables().video(T, T, keyFrame(0))
+			stream.packet({
+				pid: VIDEO_PID,
+				counter: 9,
+				discontinuity: true,
+				unitStart: true,
+				payload: new Uint8Array(0),
+			})
+			stream.video(T + FRAME, T + FRAME, deltaFrame(1))
+			const result = demux(stream)
+
+			deepEqual(result.defects, [])
+			equal(samplesOf(result, 'video').length, 2)
+		})
+
+		it('rule 24: checks the PID of the PAT and of the PMT', () => {
+			const stream = createStream().pat().pat().pmt().video(T, T, keyFrame())
+			stream.packets[1][3] = (stream.packets[1][3] & 0xf0) | 5
+
+			deepEqual(demux(stream).defects, [{ code: 'CONTINUITY_ERROR', pid: 0 }])
+		})
+
+		it('rule 25: removes one duplicate packet, with no report', () => {
+			const stream = build()
+			const [, second] = videoPackets(stream)
+			stream.packets.splice(second, 0, stream.packets[second])
+			const result = demux(stream)
+
+			deepEqual(result.defects, [])
+			deepEqual(
+				samplesOf(result, 'video').map(plain),
+				samplesOf(demux(build()), 'video').map(plain),
+			)
+		})
+
+		it('rule 25: removes one duplicate packet after each original packet', () => {
+			const stream = build()
+			const doubled = createStream()
+			stream.packets.forEach(packet => doubled.packets.push(packet, packet))
+			const result = demux(doubled)
+
+			deepEqual(result.defects, [])
+			deepEqual(
+				samplesOf(result, 'video').map(plain),
+				samplesOf(demux(build()), 'video').map(plain),
+			)
+		})
+
+		it('rule 25: a second duplicate packet stays, and the result reports CONTINUITY_ERROR', () => {
+			const stream = build()
+			const [, second] = videoPackets(stream)
+			stream.packets.splice(second, 0, stream.packets[second], stream.packets[second])
+			const result = demux(stream)
+
+			deepEqual(result.defects, [{ code: 'CONTINUITY_ERROR', pid: VIDEO_PID }])
+			// The payload of the second duplicate packet is in the PES packet.
+			equal(samplesOf(result, 'video')[0].units[3].length, 400 + 184)
+		})
+	})
+
+	describe('rule 26: the CRC_32 of a PAT and a PMT', () => {
+		it('rule 26: reads a PAT and a PMT with a wrong CRC_32', () => {
+			const stream = videoStream(2)
+			// The builders write a CRC_32 of 0. Another wrong value has the same result.
+			const pat = stream.packets[0]
+			pat.set([0xde, 0xad, 0xbe, 0xef], pat.length - 4)
+
+			equal(samplesOf(demux(stream), 'video').length, 2)
+			deepEqual(demux(stream).defects, [])
+		})
+	})
+})

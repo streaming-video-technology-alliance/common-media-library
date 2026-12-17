@@ -22,4 +22,8 @@ export type AvcSps = {
 	readonly width: number
 	/** The height in luma samples, after the frame cropping. */
 	readonly height: number
+	/** The horizontal part of the sample aspect ratio of the VUI parameters. `undefined` if the SPS states no ratio. */
+	readonly hSpacing: number | undefined
+	/** The vertical part of the sample aspect ratio of the VUI parameters. `undefined` if the SPS states no ratio. */
+	readonly vSpacing: number | undefined
 }

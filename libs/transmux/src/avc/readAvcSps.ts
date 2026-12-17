@@ -7,17 +7,23 @@ import { readSe } from './readSe.ts'
 import { readUe } from './readUe.ts'
 import { removeEmulationPrevention } from './removeEmulationPrevention.ts'
 
+// The sample aspect ratios of aspect_ratio_idc 1 to 16. ITU-T H.264 (03/2010), Table E-1.
+const SAR_WIDTHS = [1, 12, 10, 16, 40, 24, 20, 32, 80, 18, 15, 64, 160, 4, 3, 2]
+const SAR_HEIGHTS = [1, 11, 11, 11, 33, 11, 11, 11, 33, 11, 11, 33, 99, 3, 2, 1]
+const EXTENDED_SAR = 255
+
 /**
  * Read the fields of an H.264 sequence parameter set (SPS).
  *
  * The function returns `undefined` for a NAL unit that is not an SPS, for an SPS
- * that ends before `vui_parameters_present_flag`, and for an SPS with an invalid
- * value. The invalid values are an Exp-Golomb code with more than 31 leading zero
+ * that ends before `vui_parameters_present_flag` or inside the aspect ratio fields,
+ * and for an SPS with an invalid value. The invalid values are an Exp-Golomb code with more than 31 leading zero
  * bits, a `chroma_format_idc` above 3, a bit depth above 6, a `pic_order_cnt_type`
- * above 2, and a frame cropping that leaves no sample. The function does not read
- * the VUI parameters.
+ * above 2, and a frame cropping that leaves no sample. Of the VUI parameters, the
+ * function reads the sample aspect ratio only. An `aspect_ratio_idc` of 0 or of a
+ * reserved value states no ratio. So does an `Extended_SAR` with a width or a height of 0.
  *
- * Source: ITU-T H.264 (03/2010), clauses 7.3.2.1.1, 7.3.2.1.1.1, and 7.4.2.1.1.
+ * Source: ITU-T H.264 (03/2010), clauses 7.3.2.1.1, 7.3.2.1.1.1, 7.4.2.1.1, E.1.1, and Table E-1.
  *
  * @param nalUnit - One SPS NAL unit, with its 1-byte header and no start code.
  * @returns The fields of the SPS, or `undefined`.
@@ -101,7 +107,23 @@ export function readAvcSps(nalUnit: Uint8Array): AvcSps | undefined {
 		cropTop = readUe(reader)
 		cropBottom = readUe(reader)
 	}
-	readBits(reader, 1) // vui_parameters_present_flag
+	let hSpacing: number | undefined
+	let vSpacing: number | undefined
+	// vui_parameters_present_flag, then aspect_ratio_info_present_flag
+	if (readBits(reader, 1) === 1 && readBits(reader, 1) === 1) {
+		const aspectRatioIdc = readBits(reader, 8)
+		if (aspectRatioIdc === EXTENDED_SAR) {
+			hSpacing = readBits(reader, 16)
+			vSpacing = readBits(reader, 16)
+		} else if (aspectRatioIdc > 0 && aspectRatioIdc <= SAR_WIDTHS.length) {
+			hSpacing = SAR_WIDTHS[aspectRatioIdc - 1]
+			vSpacing = SAR_HEIGHTS[aspectRatioIdc - 1]
+		}
+		if (!hSpacing || !vSpacing) {
+			hSpacing = undefined
+			vSpacing = undefined
+		}
+	}
 	if (reader.error) {
 		return undefined
 	}
@@ -127,6 +149,8 @@ export function readAvcSps(nalUnit: Uint8Array): AvcSps | undefined {
 		bitDepthChromaMinus8,
 		width,
 		height,
+		hSpacing,
+		vSpacing,
 	}
 }
 

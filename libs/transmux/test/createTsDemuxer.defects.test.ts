@@ -1,0 +1,960 @@
+import {
+	aacCodec,
+	avcCodec,
+	createTsDemuxer,
+	mpegAudioCodec,
+	StreamDefectCode,
+	TransmuxError,
+	TransmuxErrorCode,
+	type DemuxResult,
+	type TsDemuxer,
+} from '@svta/cml-transmux'
+import { deepEqual, equal, ok, throws } from 'node:assert'
+import { describe, it } from 'vite-plus/test'
+import { buildSps } from './avc/buildSps.ts'
+import { buildPes, concat } from './ts/tsBytes.ts'
+import {
+	AAC,
+	AAC_FRAME,
+	AC3,
+	adts,
+	AUD,
+	AUDIO_PID,
+	codesOf,
+	createStream,
+	deltaFrame,
+	FRAME,
+	H264,
+	ID3,
+	ID3_PID,
+	idr,
+	keyFrame,
+	loadFixture,
+	mp3,
+	MPEG1_AUDIO,
+	nonIdr,
+	PPS,
+	samplesOf,
+	SPS,
+	SPS_BASELINE,
+	VIDEO_PID,
+	type Stream,
+} from './util/stream.ts'
+
+// One test or more for each row of the two tables of the section "Defects and errors" of RFC 826
+// that belongs to the demuxer. `PARAMETER_SET_CHANGE` belongs to the transmuxer.
+
+const T = 900000
+
+function create(): TsDemuxer {
+	return createTsDemuxer({ codecs: [avcCodec, aacCodec] })
+}
+
+function demux(stream: Stream): DemuxResult {
+	return create().flush(stream.bytes())
+}
+
+function hasCode(code: TransmuxErrorCode): (error: unknown) => boolean {
+	return error => error instanceof TransmuxError && error.code === code
+}
+
+function audioTimes(result: DemuxResult): number[] {
+	return samplesOf(result, 'audio').map(sample => sample.pts)
+}
+
+describe('createTsDemuxer defects', () => {
+	describe(StreamDefectCode.UNSUPPORTED_STREAM, () => {
+		it('UNSUPPORTED_STREAM: reports a stream_type with no codec in codecs, and the stream is absent', () => {
+			const stream = createStream()
+				.tables([
+					{ streamType: H264, pid: VIDEO_PID },
+					{ streamType: AC3, pid: AUDIO_PID },
+				])
+				.video(T, T, keyFrame())
+				.audio(T, [adts()])
+			const result = demux(stream)
+
+			deepEqual(result.defects, [{ code: 'UNSUPPORTED_STREAM', pid: AUDIO_PID }])
+			deepEqual(
+				result.tracks.map(track => track.type),
+				['video'],
+			)
+		})
+
+		it('UNSUPPORTED_STREAM: reports the stream one time for each input, also if the PMT repeats', () => {
+			const tables = [
+				{ streamType: H264, pid: VIDEO_PID },
+				{ streamType: AC3, pid: AUDIO_PID },
+			]
+			const demuxer = create()
+			const build = (time: number): Stream =>
+				createStream().tables(tables).video(time, time, keyFrame()).tables(tables)
+
+			deepEqual(codesOf(demuxer.flush(build(T).bytes())), ['UNSUPPORTED_STREAM'])
+			deepEqual(codesOf(demuxer.flush(build(T + FRAME).bytes())), ['UNSUPPORTED_STREAM'])
+		})
+
+		it('UNSUPPORTED_STREAM: does not report an ID3 stream', () => {
+			const stream = createStream()
+				.tables([
+					{ streamType: H264, pid: VIDEO_PID },
+					{ streamType: ID3, pid: ID3_PID },
+				])
+				.video(T, T, keyFrame())
+
+			deepEqual(demux(stream).defects, [])
+		})
+	})
+
+	describe(StreamDefectCode.CONTINUITY_ERROR, () => {
+		it('CONTINUITY_ERROR: reports a lost packet, and the output is unchanged', () => {
+			const stream = createStream()
+				.tables()
+				.audio(T, [adts(100, 1)])
+				.audio(T + AAC_FRAME, [adts(100, 2)])
+			// The packet of the second audio PES packet has the counter of a third packet.
+			const last = stream.packets[stream.packets.length - 1]
+			last[3] = (last[3] & 0xf0) | 2
+			const result = demux(stream)
+
+			deepEqual(result.defects, [{ code: 'CONTINUITY_ERROR', pid: AUDIO_PID }])
+			equal(samplesOf(result, 'audio').length, 2)
+		})
+	})
+
+	describe('the audio defects', () => {
+		function build(difference: number): Stream {
+			return createStream()
+				.tables()
+				.audio(T, [adts(13, 1), adts(13, 2)])
+				.audio(T + 2 * AAC_FRAME + difference, [adts(13, 3), adts(13, 4)])
+		}
+
+		it('AUDIO_GAP: reports a PES packet that is one frame or more after the end of the previous frame', () => {
+			const result = demux(build(AAC_FRAME))
+
+			deepEqual(result.defects, [
+				{ code: 'AUDIO_GAP', pid: AUDIO_PID, time: T + 3 * AAC_FRAME, duration: AAC_FRAME },
+			])
+			// The later samples of the result are earlier than their PTS, by `duration`.
+			deepEqual(audioTimes(result), [T, T + AAC_FRAME, T + 2 * AAC_FRAME, T + 3 * AAC_FRAME])
+		})
+
+		it('AUDIO_GAP: reports the size of the gap', () => {
+			deepEqual(demux(build(5000)).defects, [
+				{ code: 'AUDIO_GAP', pid: AUDIO_PID, time: T + 2 * AAC_FRAME + 5000, duration: 5000 },
+			])
+		})
+
+		it('AUDIO_OVERLAP: reports a PES packet that is one frame or more before the end of the previous frame', () => {
+			const result = demux(build(-AAC_FRAME))
+
+			deepEqual(result.defects, [
+				{ code: 'AUDIO_OVERLAP', pid: AUDIO_PID, time: T + AAC_FRAME, duration: AAC_FRAME },
+			])
+			// The later samples of the result are later than their PTS, by `duration`.
+			deepEqual(audioTimes(result), [T, T + AAC_FRAME, T + 2 * AAC_FRAME, T + 3 * AAC_FRAME])
+		})
+
+		it('AUDIO_GAP and AUDIO_OVERLAP: a difference of less than one frame has no report', () => {
+			deepEqual(demux(build(AAC_FRAME - 1)).defects, [])
+			deepEqual(demux(build(1 - AAC_FRAME)).defects, [])
+		})
+
+		it('AUDIO_GAP: the end of a frame is the PTS of its PES packet plus the frame sizes, so one gap has one report', () => {
+			const stream = build(AAC_FRAME).audio(T + 5 * AAC_FRAME, [adts(13, 5)])
+			const result = demux(stream)
+
+			deepEqual(codesOf(result), ['AUDIO_GAP'])
+			deepEqual(
+				audioTimes(result),
+				[0, 1, 2, 3, 4].map(i => T + i * AAC_FRAME),
+			)
+		})
+
+		it('AUDIO_GAP: a difference does not pass to the next result', () => {
+			const demuxer = create()
+			const first = demuxer.flush(build(AAC_FRAME).bytes())
+			const second = demuxer.flush(
+				createStream()
+					.tables()
+					.audio(T + 5 * AAC_FRAME, [adts(13, 5)])
+					.bytes(),
+			)
+
+			deepEqual(codesOf(first), ['AUDIO_GAP'])
+			// The second result starts at its own first PTS. The buffer has the gap at the join of the two results.
+			deepEqual(audioTimes(second), [T + 5 * AAC_FRAME])
+			deepEqual(second.defects, [])
+		})
+
+		it('AUDIO_GAP: reports a gap between the last frame of a result and the first PES packet of the next result', () => {
+			const demuxer = create()
+			demuxer.flush(
+				createStream()
+					.tables()
+					.audio(T, [adts(13, 1), adts(13, 2)])
+					.bytes(),
+			)
+			const second = demuxer.flush(
+				createStream()
+					.tables()
+					.audio(T + 4 * AAC_FRAME, [adts(13, 3)])
+					.bytes(),
+			)
+
+			deepEqual(second.defects, [
+				{ code: 'AUDIO_GAP', pid: AUDIO_PID, time: T + 4 * AAC_FRAME, duration: 2 * AAC_FRAME },
+			])
+			deepEqual(audioTimes(second), [T + 4 * AAC_FRAME])
+		})
+
+		it('AUDIO_GAP: the duration at 44.1 kHz can have a fraction of a unit', () => {
+			const frame = (1152 * 90000) / 44100
+			const stream = createStream()
+				.tables([{ streamType: MPEG1_AUDIO, pid: AUDIO_PID }])
+				.audio(T, [mp3(1)])
+				.audio(T + 10000, [mp3(2)])
+			const result = createTsDemuxer({ codecs: [mpegAudioCodec] }).flush(stream.bytes())
+
+			deepEqual(result.defects, [
+				{ code: 'AUDIO_GAP', pid: AUDIO_PID, time: T + 10000, duration: T + 10000 - (T + frame) },
+			])
+			ok(!Number.isInteger(result.defects[0].duration))
+		})
+
+		it('the audio defects: an ffmpeg file with a removed audio PES packet reports AUDIO_GAP', () => {
+			const bytes = loadFixture('h264-aac.mpegts')
+			const packets: Uint8Array[] = []
+			let starts = 0
+			let removing = false
+
+			for (let offset = 0; offset < bytes.length; offset += 188) {
+				const packet = bytes.subarray(offset, offset + 188)
+				if ((((packet[1] & 0x1f) << 8) | packet[2]) === 0x101) {
+					if (packet[1] & 0x40) {
+						starts++
+						removing = starts === 3
+					}
+					if (removing) {
+						continue
+					}
+				}
+				packets.push(packet)
+			}
+
+			const result = createTsDemuxer({ codecs: [avcCodec, aacCodec] }).flush(concat(packets))
+			const whole = createTsDemuxer({ codecs: [avcCodec, aacCodec] }).flush(bytes)
+			const gap = result.defects.find(defect => defect.code === 'AUDIO_GAP')
+
+			ok(gap)
+			equal(gap.pid, 0x101)
+			equal((gap.duration ?? 0) % AAC_FRAME, 0)
+			equal(
+				samplesOf(whole, 'audio').length - samplesOf(result, 'audio').length,
+				(gap.duration ?? 0) / AAC_FRAME,
+			)
+			// The lost packets also give a continuity error.
+			deepEqual([...new Set(codesOf(result))].sort(), ['AUDIO_GAP', 'CONTINUITY_ERROR'])
+		})
+	})
+
+	describe(StreamDefectCode.NO_SYNC_AT_START, () => {
+		function build(start = T): Stream {
+			return createStream()
+				.tables()
+				.video(start, start, [AUD, SPS, PPS, nonIdr(16, 1)])
+				.video(start + FRAME, start + FRAME, deltaFrame(2))
+		}
+
+		it('NO_SYNC_AT_START: reports a first video sample that is not a sync sample, and the output is unchanged', () => {
+			const result = demux(build())
+
+			deepEqual(result.defects, [{ code: 'NO_SYNC_AT_START', pid: VIDEO_PID, time: T }])
+			deepEqual(
+				samplesOf(result, 'video').map(sample => sample.sync),
+				[false, false],
+			)
+		})
+
+		it('NO_SYNC_AT_START: has no report for a first sample with an IDR slice', () => {
+			const result = demux(
+				createStream()
+					.tables()
+					.video(T, T, keyFrame())
+					.video(T + FRAME, T + FRAME, deltaFrame()),
+			)
+
+			deepEqual(result.defects, [])
+			deepEqual(
+				samplesOf(result, 'video').map(sample => sample.sync),
+				[true, false],
+			)
+		})
+
+		it('NO_SYNC_AT_START: reports only the first sample after reset', () => {
+			const demuxer = create()
+
+			deepEqual(codesOf(demuxer.flush(build().bytes())), ['NO_SYNC_AT_START'])
+			deepEqual(codesOf(demuxer.flush(build(T + 2 * FRAME).bytes())), [])
+			demuxer.reset()
+			deepEqual(codesOf(demuxer.flush(build(T + 4 * FRAME).bytes())), ['NO_SYNC_AT_START'])
+		})
+	})
+
+	describe(StreamDefectCode.SAMPLE_WITHOUT_PARAMETER_SET, () => {
+		it('SAMPLE_WITHOUT_PARAMETER_SET: a video sample before any SPS and PPS is absent', () => {
+			const stream = createStream()
+				.tables()
+				.video(T, T, deltaFrame(1))
+				.video(T + FRAME, T + FRAME, deltaFrame(2))
+				.video(T + 2 * FRAME, T + 2 * FRAME, keyFrame(3))
+				.video(T + 3 * FRAME, T + 3 * FRAME, deltaFrame(4))
+			const result = demux(stream)
+
+			deepEqual(result.defects, [
+				{ code: 'SAMPLE_WITHOUT_PARAMETER_SET', pid: VIDEO_PID, time: T },
+				{ code: 'SAMPLE_WITHOUT_PARAMETER_SET', pid: VIDEO_PID, time: T + FRAME },
+			])
+			deepEqual(
+				samplesOf(result, 'video').map(sample => sample.dts),
+				[T + 2 * FRAME, T + 3 * FRAME],
+			)
+		})
+
+		it('SAMPLE_WITHOUT_PARAMETER_SET: a sample with an SPS and no PPS is absent', () => {
+			const result = demux(createStream().tables().video(T, T, [AUD, SPS, idr()]))
+
+			deepEqual(codesOf(result), ['SAMPLE_WITHOUT_PARAMETER_SET'])
+			deepEqual(result.tracks, [])
+		})
+
+		it('SAMPLE_WITHOUT_PARAMETER_SET: an SPS that the demuxer cannot read counts as no SPS', () => {
+			const result = demux(
+				createStream()
+					.tables()
+					.video(T, T, [AUD, SPS.subarray(0, 6), PPS, idr()]),
+			)
+
+			deepEqual(codesOf(result), ['SAMPLE_WITHOUT_PARAMETER_SET'])
+			deepEqual(result.tracks, [])
+		})
+
+		it('SAMPLE_WITHOUT_PARAMETER_SET: an ffmpeg file that does not start with a key frame has no sample before the next key frame', () => {
+			const bytes = loadFixture('h264-aac.mpegts')
+			const whole = createTsDemuxer({ codecs: [avcCodec] }).flush(bytes)
+			const packets: Uint8Array[] = []
+			let videoStarts = 0
+
+			// Keep the PAT, the PMT, and each packet from the third video PES packet.
+			for (let offset = 0; offset < bytes.length; offset += 188) {
+				const packet = bytes.subarray(offset, offset + 188)
+				const pid = ((packet[1] & 0x1f) << 8) | packet[2]
+				if (pid === 0x100 && packet[1] & 0x40) {
+					videoStarts++
+				}
+				if (pid === 0 || pid === 0x1000 || videoStarts >= 3) {
+					packets.push(packet)
+				}
+			}
+
+			const result = createTsDemuxer({ codecs: [avcCodec] }).flush(concat(packets))
+			const samples = samplesOf(result, 'video')
+			const all = samplesOf(whole, 'video')
+
+			// The file has key frames at the samples 0 and 25.
+			equal(
+				result.defects.filter(defect => defect.code === 'SAMPLE_WITHOUT_PARAMETER_SET').length,
+				23,
+			)
+			equal(samples.length, 25)
+			equal(samples[0].sync, true)
+			equal(samples[0].dts, all[25].dts)
+			ok(!codesOf(result).includes('NO_SYNC_AT_START'))
+		})
+	})
+
+	describe('a changed parameter set', () => {
+		it('a changed SPS stays in its sample, and the next result has the new sets', () => {
+			const demuxer = create()
+			const first = demuxer.flush(
+				createStream()
+					.tables()
+					.video(T, T, keyFrame(0))
+					.video(T + FRAME, T + FRAME, [AUD, SPS_BASELINE, PPS, idr(24, 1)])
+					.video(T + 2 * FRAME, T + 2 * FRAME, deltaFrame(2))
+					.bytes(),
+			)
+			const second = demuxer.flush(
+				createStream()
+					.tables()
+					.video(T + 3 * FRAME, T + 3 * FRAME, deltaFrame(3))
+					.bytes(),
+			)
+
+			// The config of a result has the sets of its first sample.
+			equal(first.tracks[0].codec, 'avc1.64000b')
+			equal(first.tracks[0].width, 160)
+			deepEqual(Array.from(samplesOf(first, 'video')[1].units[1]), Array.from(SPS_BASELINE))
+			equal(second.tracks[0].codec, 'avc1.42c01e')
+			equal(second.tracks[0].width, 256)
+			ok(first.tracks[0].config && second.tracks[0].config)
+			ok(first.tracks[0].config.bytes.length !== second.tracks[0].config.bytes.length)
+			deepEqual(first.defects, [])
+			deepEqual(second.defects, [])
+		})
+	})
+
+	describe(StreamDefectCode.PARTIAL_FRAME_DROPPED, () => {
+		it('PARTIAL_FRAME_DROPPED: reset removes a partial audio frame, and the next result reports it', () => {
+			const demuxer = create()
+			const first = demuxer.flush(
+				createStream()
+					.tables()
+					.audio(T, [adts(13, 1), adts(60, 2).subarray(0, 30)])
+					.bytes(),
+			)
+			demuxer.reset()
+			const second = demuxer.flush(
+				createStream()
+					.tables()
+					.audio(T, [adts(13, 3)])
+					.bytes(),
+			)
+
+			deepEqual(first.defects, [])
+			deepEqual(second.defects, [{ code: 'PARTIAL_FRAME_DROPPED', pid: AUDIO_PID }])
+			equal(samplesOf(second, 'audio').length, 1)
+		})
+
+		it('PARTIAL_FRAME_DROPPED: reports a partial MP3 frame', () => {
+			const demuxer = createTsDemuxer({ codecs: [mpegAudioCodec] })
+			const tables = [{ streamType: MPEG1_AUDIO, pid: AUDIO_PID }]
+			demuxer.flush(
+				createStream()
+					.tables(tables)
+					.audio(T, [mp3(1), mp3(2).subarray(0, 100)])
+					.bytes(),
+			)
+			demuxer.reset()
+
+			deepEqual(
+				demuxer.flush(
+					createStream()
+						.tables(tables)
+						.audio(T, [mp3(3)])
+						.bytes(),
+				).defects,
+				[{ code: 'PARTIAL_FRAME_DROPPED', pid: AUDIO_PID }],
+			)
+		})
+	})
+
+	describe(StreamDefectCode.PES_WITHOUT_PTS, () => {
+		it('PES_WITHOUT_PTS: an audio PES packet with no PTS is absent', () => {
+			const stream = createStream()
+				.tables()
+				.audio(T, [adts(13, 1)])
+				.audio(undefined, [adts(13, 2)])
+				.audio(T + 2 * AAC_FRAME, [adts(13, 3)])
+			const result = demux(stream)
+
+			deepEqual(result.defects.slice(0, 1), [{ code: 'PES_WITHOUT_PTS', pid: AUDIO_PID }])
+			deepEqual(audioTimes(result), [T, T + AAC_FRAME])
+			deepEqual(
+				samplesOf(result, 'audio').map(sample => sample.units[0][0]),
+				[adts(13, 1)[7], adts(13, 3)[7]],
+			)
+			// The absent packet leaves a gap of one frame.
+			deepEqual(codesOf(result), ['PES_WITHOUT_PTS', 'AUDIO_GAP'])
+		})
+
+		it('PES_WITHOUT_PTS: a video sample that starts in a PES packet with no PTS is absent', () => {
+			const stream = createStream()
+				.tables()
+				.video(T, T, keyFrame(0))
+				.video(undefined, undefined, deltaFrame(1))
+				.video(T + 2 * FRAME, T + 2 * FRAME, deltaFrame(2))
+			const result = demux(stream)
+
+			deepEqual(result.defects, [{ code: 'PES_WITHOUT_PTS', pid: VIDEO_PID }])
+			deepEqual(
+				samplesOf(result, 'video').map(sample => [
+					sample.dts,
+					sample.duration,
+					sample.units.length,
+				]),
+				[
+					[T, 2 * FRAME, 4],
+					[T + 2 * FRAME, 2 * FRAME, 2],
+				],
+			)
+		})
+
+		it('PES_WITHOUT_PTS: an ID3 PES packet with no PTS is absent', () => {
+			const stream = createStream()
+				.tables([
+					{ streamType: AAC, pid: AUDIO_PID },
+					{ streamType: ID3, pid: ID3_PID },
+				])
+				.audio(T, [adts()])
+				.id3(undefined, new Uint8Array([0x49, 0x44, 0x33, 4]))
+				.id3(T, new Uint8Array([0x49, 0x44, 0x33, 5]))
+			const result = demux(stream)
+
+			deepEqual(result.defects, [{ code: 'PES_WITHOUT_PTS', pid: ID3_PID }])
+			deepEqual(
+				result.metadata.map(sample => [sample.pts, Array.from(sample.data)]),
+				[[T, [0x49, 0x44, 0x33, 5]]],
+			)
+		})
+	})
+
+	describe(StreamDefectCode.PTS_BEFORE_DTS, () => {
+		it('PTS_BEFORE_DTS: reports a video PTS that is less than its DTS, and the output is unchanged', () => {
+			const stream = createStream()
+				.tables()
+				.video(T, T, keyFrame(0))
+				.video(T + FRAME - 1, T + FRAME, deltaFrame(1))
+			const result = demux(stream)
+
+			deepEqual(result.defects, [{ code: 'PTS_BEFORE_DTS', pid: VIDEO_PID, time: T + FRAME - 1 }])
+			deepEqual(
+				samplesOf(result, 'video').map(sample => [sample.pts, sample.dts]),
+				[
+					[T, T],
+					[T + FRAME - 1, T + FRAME],
+				],
+			)
+		})
+
+		it('PTS_BEFORE_DTS: reports an audio PTS that is less than its DTS', () => {
+			const stream = createStream()
+				.tables()
+				.pes(AUDIO_PID, buildPes(0xc0, adts(), { pts: T, dts: T + 10 }))
+			const result = demux(stream)
+
+			deepEqual(result.defects, [{ code: 'PTS_BEFORE_DTS', pid: AUDIO_PID, time: T }])
+			deepEqual(audioTimes(result), [T])
+		})
+	})
+
+	describe(StreamDefectCode.INVALID_ADAPTATION_FIELD, () => {
+		it('INVALID_ADAPTATION_FIELD: a packet with an adaptation field that is longer than the packet is absent', () => {
+			const stream = createStream()
+				.tables()
+				.audio(T, [adts(13, 1)])
+				.audio(T + AAC_FRAME, [adts(13, 2)])
+				.audio(T + 2 * AAC_FRAME, [adts(13, 3)])
+			// The packet of the second PES packet gets an adaptation_field_length of 184.
+			stream.packets[3][4] = 184
+			const result = demux(stream)
+
+			deepEqual(result.defects.slice(0, 1), [{ code: 'INVALID_ADAPTATION_FIELD', pid: AUDIO_PID }])
+			deepEqual(
+				samplesOf(result, 'audio').map(sample => sample.units[0][0]),
+				[adts(13, 1)[7], adts(13, 3)[7]],
+			)
+			// The absent packet had a payload, so the next packet has a continuity error. The lost frame is a gap.
+			deepEqual(codesOf(result), ['INVALID_ADAPTATION_FIELD', 'CONTINUITY_ERROR', 'AUDIO_GAP'])
+		})
+
+		it('INVALID_ADAPTATION_FIELD: reports the reserved adaptation_field_control 0', () => {
+			const stream = createStream()
+				.tables()
+				.audio(T, [adts(13, 1)])
+				.audio(T + AAC_FRAME, [adts(13, 2)])
+			stream.packets[3][3] &= 0x0f
+			const result = demux(stream)
+
+			deepEqual(codesOf(result), ['INVALID_ADAPTATION_FIELD'])
+			equal(samplesOf(result, 'audio').length, 1)
+		})
+
+		it('INVALID_ADAPTATION_FIELD: does not report a packet of a PID that the demuxer does not read', () => {
+			const stream = createStream()
+				.tables()
+				.audio(T, [adts(13, 1)])
+			stream.packet({ pid: 0x1fff, payload: new Uint8Array(10) })
+			stream.packets[3][4] = 200
+
+			deepEqual(demux(stream).defects, [])
+		})
+	})
+
+	describe(StreamDefectCode.INVALID_PES_PACKET, () => {
+		it('INVALID_PES_PACKET: a PES packet that does not start with the start code prefix is absent', () => {
+			const broken = buildPes(0xc0, adts(13, 2), { pts: T + AAC_FRAME })
+			broken[2] = 2
+			const stream = createStream()
+				.tables()
+				.audio(T, [adts(13, 1)])
+				.pes(AUDIO_PID, broken)
+				.audio(T + 2 * AAC_FRAME, [adts(13, 3)])
+			const result = demux(stream)
+
+			deepEqual(result.defects.slice(0, 1), [{ code: 'INVALID_PES_PACKET', pid: AUDIO_PID }])
+			deepEqual(
+				samplesOf(result, 'audio').map(sample => sample.units[0][0]),
+				[adts(13, 1)[7], adts(13, 3)[7]],
+			)
+		})
+
+		it('INVALID_PES_PACKET: a video PES packet with no start code prefix is absent', () => {
+			const broken = buildPes(0xe0, concat([new Uint8Array([0, 0, 0, 1]), nonIdr()]), {
+				pts: T + FRAME,
+				bounded: false,
+			})
+			broken[0] = 0xff
+			const stream = createStream()
+				.tables()
+				.video(T, T, keyFrame(0))
+				.pes(VIDEO_PID, broken)
+				.video(T + 2 * FRAME, T + 2 * FRAME, deltaFrame(2))
+			const result = demux(stream)
+
+			deepEqual(result.defects, [{ code: 'INVALID_PES_PACKET', pid: VIDEO_PID }])
+			equal(samplesOf(result, 'video').length, 2)
+		})
+
+		it('INVALID_PES_PACKET: a PES packet whose header does not fit in the packet is absent', () => {
+			const broken = buildPes(0xc0, adts(13, 2), { pts: T })
+			broken[8] = 200
+			const result = demux(
+				createStream()
+					.tables()
+					.pes(AUDIO_PID, broken)
+					.audio(T, [adts(13, 1)]),
+			)
+
+			deepEqual(result.defects, [{ code: 'INVALID_PES_PACKET', pid: AUDIO_PID }])
+			equal(samplesOf(result, 'audio').length, 1)
+		})
+	})
+
+	describe(StreamDefectCode.PARTIAL_PES_PACKET, () => {
+		it('PARTIAL_PES_PACKET: the bytes of a PES packet with no start in the input are absent', () => {
+			const stream = createStream().tables()
+			stream.packet({ pid: AUDIO_PID, payload: adts(100, 9) })
+			stream.packet({ pid: AUDIO_PID, payload: adts(100, 8) })
+			stream.audio(T, [adts(13, 1)])
+			const result = demux(stream)
+
+			// One PES packet with no start gives one defect.
+			deepEqual(result.defects, [{ code: 'PARTIAL_PES_PACKET', pid: AUDIO_PID }])
+			equal(samplesOf(result, 'audio').length, 1)
+		})
+
+		it('PARTIAL_PES_PACKET: a PES packet that is not complete at flush is absent', () => {
+			const stream = createStream()
+				.tables()
+				.audio(T, [adts(13, 1)])
+				.audio(T + AAC_FRAME, [adts(400, 2)])
+			stream.packets.pop()
+			const result = demux(stream)
+
+			deepEqual(result.defects, [{ code: 'PARTIAL_PES_PACKET', pid: AUDIO_PID }])
+			deepEqual(audioTimes(result), [T])
+		})
+
+		it('PARTIAL_PES_PACKET: a PES packet with a length of 0 is complete at flush', () => {
+			const result = demux(
+				createStream()
+					.tables()
+					.video(T, T, [AUD, SPS, PPS, idr(900)]),
+			)
+
+			deepEqual(result.defects, [])
+			equal(samplesOf(result, 'video')[0].units[3].length, 900)
+		})
+
+		it('PARTIAL_PES_PACKET: a PES packet is not partial after push, and flush completes the check', () => {
+			const demuxer = create()
+			const stream = createStream()
+				.tables()
+				.audio(T, [adts(400, 1)])
+			const bytes = stream.bytes()
+
+			deepEqual(demuxer.push(bytes.slice(0, 3 * 188)).defects, [])
+			deepEqual(demuxer.flush(bytes.slice(3 * 188)).defects, [])
+		})
+
+		it('PARTIAL_PES_PACKET: a PES packet with fewer bytes than its length at the start of the next PES packet is absent', () => {
+			const stream = createStream()
+				.tables()
+				.audio(T, [adts(400, 1)])
+				.audio(T + AAC_FRAME, [adts(13, 2)])
+			// Remove the last packet of the first PES packet.
+			stream.packets.splice(stream.packets.length - 2, 1)
+			const result = demux(stream)
+
+			// The packet with the continuity error starts the next PES packet. That start ends the short PES packet.
+			deepEqual(codesOf(result), ['CONTINUITY_ERROR', 'PARTIAL_PES_PACKET'])
+			deepEqual(audioTimes(result), [T + AAC_FRAME])
+		})
+	})
+})
+
+describe('createTsDemuxer errors', () => {
+	describe(TransmuxErrorCode.SYNC_BYTE_MISSING, () => {
+		it('SYNC_BYTE_MISSING: throws for a packet that does not start with 0x47', () => {
+			const stream = createStream().tables().video(T, T, keyFrame())
+			stream.packets[2][0] = 0x48
+
+			throws(() => demux(stream), hasCode('SYNC_BYTE_MISSING'))
+			throws(() => create().push(stream.bytes()), hasCode('SYNC_BYTE_MISSING'))
+		})
+	})
+
+	describe(TransmuxErrorCode.PROGRAM_TABLE_MISSING, () => {
+		it('PROGRAM_TABLE_MISSING: throws at flush for an input with no PAT', () => {
+			const stream = createStream().pmt().video(T, T, keyFrame())
+
+			throws(() => demux(stream), hasCode('PROGRAM_TABLE_MISSING'))
+		})
+
+		it('PROGRAM_TABLE_MISSING: throws at flush for an input with a PAT and no PMT', () => {
+			const stream = createStream().pat().video(T, T, keyFrame())
+
+			throws(() => demux(stream), hasCode('PROGRAM_TABLE_MISSING'))
+		})
+
+		it('PROGRAM_TABLE_MISSING: does not throw at push', () => {
+			const demuxer = create()
+
+			deepEqual(demuxer.push(createStream().pat().video(T, T, keyFrame()).bytes()), {
+				tracks: [],
+				metadata: [],
+				defects: [],
+			})
+			throws(() => demuxer.flush(), hasCode('PROGRAM_TABLE_MISSING'))
+		})
+
+		it('PROGRAM_TABLE_MISSING: each input between two flush calls needs a PAT and a PMT', () => {
+			const demuxer = create()
+			demuxer.flush(createStream().tables().video(T, T, keyFrame()).bytes())
+
+			throws(
+				() =>
+					demuxer.flush(
+						createStream()
+							.video(T + FRAME, T + FRAME, deltaFrame())
+							.bytes(),
+					),
+				hasCode('PROGRAM_TABLE_MISSING'),
+			)
+		})
+
+		it('PROGRAM_TABLE_MISSING: throws for an input with no byte', () => {
+			throws(() => create().flush(), hasCode('PROGRAM_TABLE_MISSING'))
+			throws(() => create().flush(new Uint8Array(0)), hasCode('PROGRAM_TABLE_MISSING'))
+		})
+	})
+
+	describe(TransmuxErrorCode.NO_SUPPORTED_STREAM, () => {
+		it('NO_SUPPORTED_STREAM: throws for a PMT with no stream that has a codec in codecs', () => {
+			const stream = createStream()
+				.tables([{ streamType: AC3, pid: AUDIO_PID }])
+				.audio(T, [adts()])
+
+			throws(() => demux(stream), hasCode('NO_SUPPORTED_STREAM'))
+			throws(() => create().push(stream.bytes()), hasCode('NO_SUPPORTED_STREAM'))
+		})
+
+		it('NO_SUPPORTED_STREAM: throws for a config with no codec', () => {
+			const stream = createStream().tables().video(T, T, keyFrame())
+
+			throws(
+				() => createTsDemuxer({ codecs: [] }).flush(stream.bytes()),
+				hasCode('NO_SUPPORTED_STREAM'),
+			)
+		})
+
+		it('NO_SUPPORTED_STREAM: throws for a codec object that is not a codec of the package', () => {
+			const stream = createStream().tables().video(T, T, keyFrame())
+
+			throws(
+				() => createTsDemuxer({ codecs: [{ type: 'video' }] }).flush(stream.bytes()),
+				hasCode('NO_SUPPORTED_STREAM'),
+			)
+		})
+
+		it('NO_SUPPORTED_STREAM: throws for a PMT with an ID3 stream only', () => {
+			const stream = createStream().tables([{ streamType: ID3, pid: ID3_PID }])
+
+			throws(() => demux(stream), hasCode('NO_SUPPORTED_STREAM'))
+		})
+	})
+
+	describe(TransmuxErrorCode.INVALID_AUDIO_HEADER, () => {
+		it('INVALID_AUDIO_HEADER: throws for an ADTS frame with no syncword', () => {
+			const frame = adts()
+			frame[0] = 0x12
+			const stream = createStream().tables().audio(T, [frame])
+
+			throws(() => demux(stream), hasCode('INVALID_AUDIO_HEADER'))
+		})
+
+		it('INVALID_AUDIO_HEADER: throws for an ADTS header with a reserved sampling_frequency_index', () => {
+			const stream = createStream()
+				.tables()
+				.audio(T, [adts(13, 1, { index: 13 })])
+
+			throws(() => demux(stream), hasCode('INVALID_AUDIO_HEADER'))
+		})
+
+		it('INVALID_AUDIO_HEADER: throws for an MPEG audio header with a reserved value', () => {
+			const frame = mp3()
+			// The bitrate_index 15 is invalid.
+			frame[2] = 0xf0
+			const stream = createStream()
+				.tables([{ streamType: MPEG1_AUDIO, pid: AUDIO_PID }])
+				.audio(T, [frame])
+
+			throws(
+				() => createTsDemuxer({ codecs: [mpegAudioCodec] }).flush(stream.bytes()),
+				hasCode('INVALID_AUDIO_HEADER'),
+			)
+		})
+
+		it('INVALID_AUDIO_HEADER: throws for a PES packet that starts inside a frame', () => {
+			const stream = createStream()
+				.tables()
+				.audio(T, [adts(60, 1).subarray(20), adts(13, 2)])
+
+			throws(() => demux(stream), hasCode('INVALID_AUDIO_HEADER'))
+		})
+	})
+
+	describe(TransmuxErrorCode.UNSUPPORTED_AUDIO_FORMAT, () => {
+		it('UNSUPPORTED_AUDIO_FORMAT: throws for an ADTS frame with more than one raw data block', () => {
+			const stream = createStream()
+				.tables()
+				.audio(T, [adts(13, 1, { blocks: 1 })])
+
+			throws(() => demux(stream), hasCode('UNSUPPORTED_AUDIO_FORMAT'))
+		})
+
+		it('UNSUPPORTED_AUDIO_FORMAT: throws for an ADTS header with a channel_configuration of 0', () => {
+			const stream = createStream()
+				.tables()
+				.audio(T, [adts(13, 1, { channels: 0 })])
+
+			throws(() => demux(stream), hasCode('UNSUPPORTED_AUDIO_FORMAT'))
+		})
+
+		it('UNSUPPORTED_AUDIO_FORMAT: throws for an MP3 frame in the free format', () => {
+			const frame = mp3()
+			// The bitrate_index 0 is the free format.
+			frame[2] = 0x00
+			const stream = createStream()
+				.tables([{ streamType: MPEG1_AUDIO, pid: AUDIO_PID }])
+				.audio(T, [frame])
+
+			throws(
+				() => createTsDemuxer({ codecs: [mpegAudioCodec] }).flush(stream.bytes()),
+				hasCode('UNSUPPORTED_AUDIO_FORMAT'),
+			)
+		})
+	})
+
+	describe(TransmuxErrorCode.DTS_NOT_INCREASING, () => {
+		it('DTS_NOT_INCREASING: throws for a video DTS that is equal to the previous DTS', () => {
+			const stream = createStream()
+				.tables()
+				.video(T, T, keyFrame(0))
+				.video(T + FRAME, T, deltaFrame(1))
+
+			throws(() => demux(stream), hasCode('DTS_NOT_INCREASING'))
+		})
+
+		it('DTS_NOT_INCREASING: throws for a video DTS that is less than the previous DTS', () => {
+			const stream = createStream()
+				.tables()
+				.video(T + FRAME, T + FRAME, keyFrame(0))
+				.video(T, T, deltaFrame(1))
+
+			throws(() => demux(stream), hasCode('DTS_NOT_INCREASING'))
+		})
+
+		it('DTS_NOT_INCREASING: throws for two access units in one PES packet', () => {
+			const stream = createStream()
+				.tables()
+				.video(T, T, [...keyFrame(0), ...deltaFrame(1)])
+
+			throws(() => demux(stream), hasCode('DTS_NOT_INCREASING'))
+		})
+
+		it('DTS_NOT_INCREASING: does not compare the first DTS of an input with the previous input', () => {
+			const demuxer = create()
+			demuxer.flush(
+				createStream()
+					.tables()
+					.video(T, T, keyFrame(0))
+					.video(T + FRAME, T + FRAME, deltaFrame(1))
+					.bytes(),
+			)
+			const second = demuxer.flush(
+				createStream()
+					.tables()
+					.video(T + FRAME, T, keyFrame(2))
+					.bytes(),
+			)
+
+			deepEqual(
+				samplesOf(second, 'video').map(sample => sample.dts),
+				[T],
+			)
+		})
+
+		it('DTS_NOT_INCREASING: does not throw for an audio PTS that is not greater than the previous PTS', () => {
+			const result = demux(
+				createStream()
+					.tables()
+					.audio(T, [adts(13, 1)])
+					.audio(T, [adts(13, 2)]),
+			)
+
+			deepEqual(codesOf(result), ['AUDIO_OVERLAP'])
+		})
+	})
+
+	describe(TransmuxErrorCode.VALUE_OUT_OF_RANGE, () => {
+		it('VALUE_OUT_OF_RANGE: throws for an SPS with a width above 16 bits', () => {
+			const sps = buildSps({
+				profileIdc: 66,
+				levelIdc: 62,
+				picWidthInMbsMinus1: 4096,
+				picHeightInMapUnitsMinus1: 44,
+			})
+			const stream = createStream().tables().video(T, T, [AUD, sps, PPS, idr()])
+
+			throws(() => demux(stream), hasCode('VALUE_OUT_OF_RANGE'))
+		})
+
+		it('VALUE_OUT_OF_RANGE: throws for an SPS with a height above 16 bits', () => {
+			const sps = buildSps({
+				profileIdc: 66,
+				levelIdc: 62,
+				picWidthInMbsMinus1: 79,
+				picHeightInMapUnitsMinus1: 4096,
+			})
+			const stream = createStream().tables().video(T, T, [AUD, sps, PPS, idr()])
+
+			throws(() => demux(stream), hasCode('VALUE_OUT_OF_RANGE'))
+		})
+
+		it('VALUE_OUT_OF_RANGE: accepts a width and a height of 65,520', () => {
+			const sps = buildSps({
+				profileIdc: 66,
+				levelIdc: 62,
+				picWidthInMbsMinus1: 4094,
+				picHeightInMapUnitsMinus1: 4094,
+			})
+			const [video] = demux(createStream().tables().video(T, T, [AUD, sps, PPS, idr()])).tracks
+
+			equal(video.width, 65520)
+			equal(video.height, 65520)
+		})
+	})
+})

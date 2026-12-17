@@ -3,10 +3,14 @@
  *
  * @packageDocumentation
  */
+export * from './aacCodec.ts'
+export * from './avcCodec.ts'
+export * from './createTsDemuxer.ts'
 export type * from './DemuxCodec.ts'
 export type * from './DemuxedTrack.ts'
 export type * from './DemuxResult.ts'
 export type * from './MediaSample.ts'
+export * from './mpegAudioCodec.ts'
 export type * from './PackedAudioTransmuxerConfig.ts'
 export type * from './StreamDefect.ts'
 export * from './StreamDefectCode.ts'
