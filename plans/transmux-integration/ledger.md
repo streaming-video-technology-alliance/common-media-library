@@ -288,11 +288,52 @@ Time for one media segment, as the median in microseconds. The video input has 1
 
 - Node and the TV: no video difference is outside the range of the runs. For audio, `writeMediaSegment` is the fastest on Node.
 - Chrome 53: no two ranges overlap, and `writeMediaSegment` is the slowest variant for both inputs.
-- The session names a possible cause and did not test it. The write cursor writes each field with a `DataView` method. Both players write single bytes into a `Uint8Array`.
+- The session names a possible cause and did not test it. The write cursor writes each field with a `DataView` method. Both players write single bytes into a `Uint8Array`. The section "Cause of the Chrome 53 time gap" has the later test.
 - On Node, `writeMediaSegment` allocates ArrayBuffer memory equal to its result. Both players allocate about 10 kB more for video and about 18 kB more for audio.
 - The hls.js variant has a copy of the `mdat` loop of its remuxer in the harness, with no timestamp code.
 
-Playback in Firefox 162, headless: the 5 cases play. Firefox accepts the append of the negative control and reports a decode error for its first sample. Safari 27.2 loaded the page and gave no result in two tries.
+Playback in Firefox 162, headless: the 5 cases play. Firefox accepts the append of the negative control and reports a decode error for its first sample.
+
+Safari 27.2 gave no result in two tries of the session. Casey then opened the page. Every append succeeds, and every buffered range is as expected. `play()` fails with `NotAllowedError` in all cases, so playback in Safari is not verified. The negative control fails with a decode error.
+
+## Cause of the Chrome 53 time gap
+
+The session `writers-trial` tested the cause on 2026-12-17 with three builds of the code at 1bf2a2822. The builds are copies of the source in the trial folder. The lead read the patch of the nomod build and computed the Chrome 53 numbers again from the result files. The lead ran no measurement.
+
+| Build | Change |
+|---|---|
+| unchanged | none |
+| bytes | each `DataView` set call on the write path writes single bytes into a `Uint8Array` |
+| nomod | the integer check of `writeBytes` and of `checkInteger` uses `Math.floor(x) !== x` in place of `x % 1` |
+
+The three builds write equal bytes for the video input and for the audio input.
+
+Chrome 53, 6 launches for each cell, as the median in microseconds with the range. The session reports the fourth of the 6 values as the median.
+
+| Input | unchanged | bytes | nomod | hls.js | Shaka Player |
+|---|---|---|---|---|---|
+| Video, one array for each NAL unit | 770 (754 to 785) | 765 (752 to 798) | 690 (678 to 701) | 700 (662 to 706) | 632 (623 to 654) |
+| Video, one array for each sample | 709 (700 to 714) | 696 (689 to 716) | 685 (666 to 695) | | |
+| Audio, one array for each frame | 144 (138 to 149) | 144 (140 to 148) | 87 (85 to 88) | 87 (85 to 96) | 57 (56 to 60) |
+| Audio, one array for each sample | 153 (149 to 155) | 141 (139 to 143) | 103 (98 to 105) | | |
+
+The bytes column and the hls.js column are from one series. The other three columns are from a second series. The unchanged build ran in both series, and its two medians differ by at most 5 microseconds.
+
+- The `DataView` methods are not the cause. The bytes build has the time of the unchanged build on Chrome 53, on Node, and on the TV. One row differs: audio with one array for each sample is 6 percent faster on Chrome 53.
+- The `% 1` check causes most of the gap. A CPU profile of the unchanged build on Chrome 53 has 8.7 percent of its ticks in `ModulusStub` of V8. The profiles of the nomod build and of Shaka Player have no tick in that stub.
+- The ranges of the nomod build and of the hls.js variant overlap on Chrome 53. Shaka Player stays faster, by about 30 microseconds for audio and about 55 for video. The profile has no call stacks, and the session did not find the cause of that difference.
+- The nomod build did not run on Node or on the TV.
+- `main` has the same three `% 1` checks in `libs/iso-bmff/src/cursor`: `checkInteger.ts`, `take.ts`, and `writeBytes.ts`. The nomod build changes two of them. `take.ts` is on the read path, and no build changes it.
+
+Size of `writeMediaSegment` alone:
+
+| Build | Minified | gzip |
+|---|---|---|
+| unchanged | 4,411 | 1,951 |
+| bytes | 4,646 | 2,030 |
+| nomod | 4,436 | 1,952 |
+
+Two decisions are open. The first decision is whether a PR replaces the `% 1` checks. The second decision is whether that change goes into the code PR of RFC 827 or into a PR of its own.
 
 ## Gaps of step A2
 
