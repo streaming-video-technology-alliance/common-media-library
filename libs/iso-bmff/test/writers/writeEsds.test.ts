@@ -17,6 +17,7 @@ import {
 	ES_DESCRIPTOR,
 	esdsBox,
 	SL_CONFIG,
+	sizedDescriptor,
 } from '../util/codecConfigBoxes.ts'
 import { boxBytes } from '../util/wideBoxes.ts'
 
@@ -289,5 +290,53 @@ describe('writeEsds', function () {
 			[...bytes.subarray(0, 20), ...bytes.subarray(21)],
 			[...source.subarray(0, 20), ...source.subarray(21)],
 		)
+	})
+
+	for (const size of [1, 2, 3, 4]) {
+		it(`should write each length field with ${size} bytes for the descriptorLengthSize ${size}`, function () {
+			const expected = esdsBox(
+				...sizedDescriptor(
+					3,
+					size,
+					0,
+					1,
+					0,
+					...sizedDescriptor(4, size, ...CONFIG_FIELDS, ...sizedDescriptor(5, size, ...ASC)),
+					...sizedDescriptor(6, size, 2),
+				),
+			)
+
+			assert.deepStrictEqual(write(esds({ descriptorLengthSize: size })), expected)
+		})
+	}
+
+	for (const value of [0, 5, 1.5, -1]) {
+		it(`should throw a RangeError for the descriptorLengthSize ${value}`, function () {
+			assert.throws(() => write(esds({ descriptorLengthSize: value })), {
+				name: 'RangeError',
+				message: `descriptorLengthSize must be an integer from 1 to 4, received ${value}`,
+			})
+		})
+	}
+
+	it('should throw a RangeError for an ES_Descriptor length that does not fit the descriptorLengthSize', function () {
+		// 200 bytes of DecoderSpecificInfo give an ES_Descriptor length of 223.
+		const box = esds({ descriptorLengthSize: 1, decoderSpecificInfo: new Uint8Array(200) })
+
+		assert.throws(() => write(box), {
+			name: 'RangeError',
+			message: 'esds ES_Descriptor length must be an integer from 0 to 127, received 223',
+		})
+	})
+
+	it('should write a descriptorLengthSize from readEsds with the source bytes', function () {
+		for (const size of [2, 3, 4]) {
+			const box = esds({ descriptorLengthSize: size })
+			const [parsed] = readIsoBoxes(write(box), { readers: { esds: readEsds } })
+
+			assert.ok(isIsoBoxType('esds', parsed))
+			assert.strictEqual(parsed.descriptorLengthSize, size)
+			assert.deepStrictEqual(write(parsed), write(box))
+		}
 	})
 })

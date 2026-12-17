@@ -20,16 +20,17 @@ function writeNalUnits(cursor: IsoBoxWriteCursor, units: Uint8Array[]): void {
  * ISO/IEC 14496-15 defines the box. The layout follows `VCConfigAtom.c` of the MPEG reference software.
  *
  * The writer writes `chromaFormat`, the two bit depth fields, and `sequenceParameterSetExts` only if `chromaFormat`
- * is not `undefined`. The writer writes 1 in each reserved bit. The writer does not read the content of a parameter set.
+ * is not `undefined`. The rule applies to every profile. hls.js, Shaka Player, and many encoders write a box of the
+ * profiles 100, 110, 122, and 144 with no such fields.
+ * The writer writes 1 in each reserved bit. The writer does not read the content of a parameter set.
  * The caller supplies the profile fields and the level field.
  *
- * `createDefaultWriterConfig` has no writer for `avcC`. Add `writeAvcC` to the `writers` map.
+ * `createDefaultWriterConfig` has `writeAvcC` under the key `avcC`.
  *
  * @param cursor - The write cursor
  * @param box - The `AvcConfigurationBox` fields to write
  *
  * @throws RangeError if a value of the box does not fit its field, or a list is too long for its count field.
- * @throws RangeError if `avcProfileIndication` is 100, 110, 122, or 144 and `chromaFormat` is `undefined`.
  * @throws RangeError if `chromaFormat` is not `undefined` and a bit depth field is `undefined`.
  *
  * @example
@@ -39,12 +40,6 @@ function writeNalUnits(cursor: IsoBoxWriteCursor, units: Uint8Array[]): void {
  */
 export function writeAvcC(cursor: IsoBoxWriteCursor, box: AvcConfigurationBox): void {
 	const { avcProfileIndication, sequenceParameterSets, pictureParameterSets, chromaFormat } = box
-	const extended =
-		chromaFormat !== undefined ||
-		avcProfileIndication === 100 ||
-		avcProfileIndication === 110 ||
-		avcProfileIndication === 122 ||
-		avcProfileIndication === 144
 	const start = beginIsoBox(cursor, 'avcC')
 
 	writeUint8(cursor, box.configurationVersion)
@@ -63,7 +58,7 @@ export function writeAvcC(cursor: IsoBoxWriteCursor, box: AvcConfigurationBox): 
 	)
 	writeNalUnits(cursor, pictureParameterSets)
 
-	if (extended) {
+	if (chromaFormat !== undefined) {
 		const exts = box.sequenceParameterSetExts ?? []
 
 		writeUint8(cursor, 0xfc | checkUint('chromaFormat', chromaFormat, 3))

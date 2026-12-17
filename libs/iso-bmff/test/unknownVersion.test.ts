@@ -156,7 +156,9 @@ describe('unknown box version', function () {
 			.filter(([, result]) => 'bytes' in result)
 			.map(([type]) => type)
 
-		assert.deepStrictEqual(types.sort(), ROWS.map(([type]) => type).sort())
+		// readAvcC returns undefined for a configurationVersion of 255, and readEsds for a version of 255.
+		// Their own test files test both readers.
+		assert.deepStrictEqual(types.sort(), [...ROWS.map(([type]) => type), 'avcC', 'esds'].sort())
 	})
 
 	it('should read version 255 as a box object only for a pssh box and a tenc box', function () {

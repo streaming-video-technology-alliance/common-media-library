@@ -179,6 +179,7 @@ export type EsdBox = FullBox & {
     maxBitrate: number;
     avgBitrate: number;
     decoderSpecificInfo?: Uint8Array;
+    descriptorLengthSize?: number;
 };
 
 // @public

@@ -48,6 +48,24 @@ export function descriptor(tag: number, ...payload: number[]): number[] {
 }
 
 /**
+ * Builds a descriptor with a length field of `size` bytes.
+ *
+ * @param tag - The tag of the descriptor.
+ * @param size - The number of bytes of the length field, from 1 to 4.
+ * @param payload - The bytes after the length field.
+ * @returns The bytes of the descriptor.
+ */
+export function sizedDescriptor(tag: number, size: number, ...payload: number[]): number[] {
+	const length: number[] = []
+
+	for (let i = size - 1; i >= 0; i--) {
+		length.push(((payload.length >>> (7 * i)) & 0x7f) | (i > 0 ? 0x80 : 0))
+	}
+
+	return [tag, ...length, ...payload]
+}
+
+/**
  * The payload of a DecoderConfigDescriptor for AAC: objectTypeIndication 0x40, streamType 5, the reserved bit 1,
  * bufferSizeDB 0, and the bitrates 128000.
  */

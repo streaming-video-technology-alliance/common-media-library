@@ -20,13 +20,15 @@ import {
 import { avcCBody, avcCBox, ES_DESCRIPTOR, esdsBox } from './util/codecConfigBoxes.ts'
 import { load } from './util/load.ts'
 
-const CONFIG: IsoBoxReadConfig = {
-	readers: { ...createDefaultReaderConfig().readers, avcC: readAvcC, esds: readEsds },
-}
+const CONFIG = createDefaultReaderConfig()
 
-const WRITERS = {
-	writers: { ...createDefaultWriterConfig().writers, avcC: writeAvcC, esds: writeEsds },
-}
+const WRITERS = createDefaultWriterConfig()
+
+// The default readers with no reader for avcC and esds, so that both boxes stay raw boxes
+const RAW = createDefaultReaderConfig()
+
+delete RAW.readers?.avcC
+delete RAW.readers?.esds
 
 function hex(bytes: Uint8Array): string {
 	return Buffer.from(bytes).toString('hex')
@@ -87,7 +89,7 @@ export const box: IsoBoxMap['${key}'] = { type: '${key}', data: new Uint8Array()
 }
 
 describe('avcC and esds boxes', function () {
-	it('should read both boxes as raw boxes with createDefaultReaderConfig', function () {
+	it('should read both boxes as box objects with createDefaultReaderConfig', function () {
 		const boxes = codecBoxes('test_frag.mp4', createDefaultReaderConfig())
 
 		assert.deepStrictEqual(
@@ -96,24 +98,24 @@ describe('avcC and esds boxes', function () {
 		)
 
 		for (const box of boxes) {
-			assert.ok('bytes' in box)
+			assert.ok(!('bytes' in box))
 		}
 
 		const [avcC] = readIsoBoxes(avcCBox(...avcCBody(77)), createDefaultReaderConfig())
 		const [esds] = readIsoBoxes(esdsBox(...ES_DESCRIPTOR), createDefaultReaderConfig())
 
-		assert.ok(avcC && 'bytes' in avcC && !isIsoBoxType('avcC', avcC))
-		assert.ok(esds && 'bytes' in esds && !isIsoBoxType('esds', esds))
+		assert.ok(avcC && isIsoBoxType('avcC', avcC) && !('bytes' in avcC))
+		assert.ok(esds && isIsoBoxType('esds', esds) && !('bytes' in esds))
 	})
 
-	it('should have no reader and no writer for avcC and esds in the default configurations', function () {
-		const { readers = {} } = createDefaultReaderConfig()
-		const { writers = {} } = createDefaultWriterConfig()
+	it('should have readAvcC, readEsds, writeAvcC, and writeEsds in the default configurations', function () {
+		const { readers } = createDefaultReaderConfig()
+		const { writers } = createDefaultWriterConfig()
 
-		for (const type of ['avcC', 'esds']) {
-			assert.strictEqual(type in readers, false)
-			assert.strictEqual(type in writers, false)
-		}
+		assert.strictEqual(readers?.avcC, readAvcC)
+		assert.strictEqual(readers?.esds, readEsds)
+		assert.strictEqual(writers.avcC, writeAvcC)
+		assert.strictEqual(writers.esds, writeEsds)
 	})
 
 	it('should read every avcC box and every esds box of the fixtures with the new readers', function () {
@@ -137,7 +139,7 @@ describe('avcC and esds boxes', function () {
 
 	it('should write the source bytes of an avcC box and an esds box with descriptor length fields of 1 byte', function () {
 		for (const file of ['spliced_10000.m4v', 'test_frag.mp4']) {
-			const raw = codecBoxes(file, createDefaultReaderConfig())
+			const raw = codecBoxes(file, RAW)
 			const parsed = codecBoxes(file, CONFIG).filter(
 				box => box.type === 'esds' || file === 'spliced_10000.m4v',
 			)
@@ -151,12 +153,30 @@ describe('avcC and esds boxes', function () {
 		}
 	})
 
-	it('should write the shortest descriptor length fields for an esds box with length fields of 4 bytes, and change no other byte', function () {
-		const [source] = codecBoxes('editlist.mp4', createDefaultReaderConfig())
-		const [parsed] = codecBoxes('editlist.mp4', CONFIG)
+	it('should write the source bytes of an esds box with length fields of 3 or 4 bytes', function () {
+		for (const [file, size] of [
+			['240fps_go_pro_hero_4.mp4', 3],
+			['editlist.mp4', 4],
+			['time_to_sample.mp4', 4],
+		] as const) {
+			const source = codecBoxes(file, RAW).find(box => box.type === 'esds')
+			const parsed = codecBoxes(file, CONFIG).find(box => isIsoBoxType('esds', box))
+
+			assert.ok(source && 'bytes' in source)
+			assert.ok(parsed && isIsoBoxType('esds', parsed))
+			assert.strictEqual(parsed.descriptorLengthSize, size, file)
+			assert.deepStrictEqual(writeIsoBox(parsed, WRITERS), source.bytes, file)
+		}
+	})
+
+	it('should write the shortest descriptor length fields for an esds box with no descriptorLengthSize, and change no other byte', function () {
+		const [source] = codecBoxes('editlist.mp4', RAW)
+		const [found] = codecBoxes('editlist.mp4', CONFIG)
 
 		assert.ok(source && 'bytes' in source)
-		assert.ok(parsed)
+		assert.ok(found && isIsoBoxType('esds', found))
+
+		const parsed = { ...found, descriptorLengthSize: undefined }
 		// The source: size, type, version and flags,
 		// ES_Descriptor (tag 03, length 80 80 80 25, ES_ID, flags),
 		// DecoderConfigDescriptor (tag 04, length 80 80 80 17, 13 bytes of fields),

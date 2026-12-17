@@ -26,7 +26,7 @@ function readNalUnits(cursor: IsoBoxReadCursor<IsoInt64>, count: number): Uint8A
  *
  * The reader accepts both values of each reserved bit. `writeAvcC` writes 1 in each reserved bit.
  *
- * `createDefaultReaderConfig` has no reader for `avcC`. Add `readAvcC` to the `readers` map.
+ * `createDefaultReaderConfig` has `readAvcC` under the key `avcC`.
  *
  * @param cursor - The read cursor at the first byte after the box header
  *

@@ -425,7 +425,7 @@ For the `pssh` boxes of a media segment, use the path `["moof", "pssh"]`.
 
 ## Reading `avcC` and `esds` boxes
 
-`readAvcC` reads the `avcC` box of an `avc1` sample entry. `readEsds` reads the `esds` box of an `mp4a` sample entry. `createDefaultReaderConfig` has neither reader, so the default configuration returns both boxes as raw boxes. Add the reader of the box, the reader of its sample entry, and `readStsd`:
+`readAvcC` reads the `avcC` box of an `avc1` sample entry. `readEsds` reads the `esds` box of an `mp4a` sample entry. `createDefaultReaderConfig` has both readers. In a `readers` map of your own, add the reader of the box, the reader of its sample entry, and `readStsd`:
 
 ```typescript
 import { findIsoBox, isIsoBoxType, readAvc1, readAvcC, readEsds, readIsoBoxes, readMp4a, readStsd } from "@svta/cml-iso-bmff";
@@ -451,6 +451,7 @@ Each reader returns `undefined` for some boxes, and `readIsoBoxes` then keeps th
 - `readEsds` returns `undefined` for a version other than 0.
 - `readEsds` returns `undefined` for a box that `EsdBox` cannot hold. Examples are an ES_Descriptor with the flag for a URL, a descriptor other than the four descriptors of `EsdBox`, and an SLConfigDescriptor with a value other than 2. The TSDoc of `readEsds` lists each case.
 - `readEsds` returns `undefined` for a box with no ES_Descriptor, and for an ES_Descriptor length that passes the end of the box.
+- `readEsds` returns `undefined` if a length field has more bytes than its value needs and the length fields have different sizes. With one size for every length field, `readEsds` returns the size in `descriptorLengthSize`.
 
 Both readers throw a `RangeError` if a fixed field passes the end of the box.
 

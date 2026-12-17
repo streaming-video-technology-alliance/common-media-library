@@ -12,8 +12,11 @@ and this project adheres to
 
 - `readAvcC` and `writeAvcC` read and write the AVC Configuration Box (`avcC`). The type `AvcConfigurationBox` describes the box. `readAvcC` returns `undefined` for a box with bytes after its last field.
 - `readEsds` and `writeEsds` read and write the Elementary Stream Descriptor Box (`esds`). The type `EsdBox` describes the box. `readEsds` returns `undefined` for a box with descriptors that `EsdBox` cannot hold.
+- `EsdBox` has `descriptorLengthSize`, the number of bytes of each descriptor length field. `readEsds` sets the field if a length field has more bytes than its value needs, so `writeEsds` writes the same bytes. `readEsds` returns `undefined` if such length fields have different sizes.
 - `IsoBoxMap` now has the keys `avcC` and `esds`. If your program declares `avcC` or `esds` in `IsoCustomBoxMap`, delete that declaration.
-- `createDefaultReaderConfig` and `createDefaultWriterConfig` do not have the new readers and writers. With the default readers, an `avcC` box and an `esds` box are still raw boxes.
+- `createDefaultReaderConfig` now has `readAvcC` and `readEsds`. With the default readers, an `avcC` box and an `esds` box are now box objects, where earlier releases return raw boxes. To get a raw box, pass a `readers` map with no key for the box.
+- `createDefaultWriterConfig` now has `writeAvcC` and `writeEsds`.
+- `writeAvcC` writes the last four fields only if `chromaFormat` is not `undefined`, for every profile. A High profile box with no such fields keeps its bytes when a program reads and writes it.
 - `writeInitSegment` writes an initialization segment for one track: an `ftyp` box, then a `moov` box with one `trak` box. The type `InitSegmentTrack` describes the track. An optional list adds `pssh` boxes after the `mvex` box.
 - `writeMediaSegment` writes a media segment: a `moof` box, then an `mdat` box, in one allocation. The types `MediaSegment` and `MediaSegmentSample` describe the input. The `tfhd` box has a default value for each field that is equal in every sample.
 - The new guide [Writing segments](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/writing-segments.md) shows both segment writers.

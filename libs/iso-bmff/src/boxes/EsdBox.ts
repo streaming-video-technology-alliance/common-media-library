@@ -43,4 +43,11 @@ export type EsdBox = FullBox & {
 	 * The reader returns a view of the input. With no field, the writer writes no DecoderSpecificInfo.
 	 */
 	decoderSpecificInfo?: Uint8Array
+
+	/**
+	 * The number of bytes of each descriptor length field, from 1 to 4. `readEsds` sets the field only if a length field
+	 * has more bytes than its value needs and every length field has the same size. With no field, `writeEsds` writes
+	 * each length field with the fewest bytes.
+	 */
+	descriptorLengthSize?: number
 }

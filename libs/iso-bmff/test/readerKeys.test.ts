@@ -1,6 +1,7 @@
 import { createDefaultReaderConfig, isIsoBoxType, readIsoBoxes, readTfhd } from '@svta/cml-iso-bmff'
 import assert from 'node:assert'
 import { describe, it } from 'vite-plus/test'
+import { avcCBody, ES_DESCRIPTOR } from './util/codecConfigBoxes.ts'
 import { boxBytes } from './util/wideBoxes.ts'
 
 const FULL = ['type', 'version', 'flags']
@@ -69,6 +70,25 @@ const ROWS: [type: string, body: Uint8Array, keys: string[]][] = [
 	['avc2', new Uint8Array(78), VISUAL],
 	['avc3', new Uint8Array(78), VISUAL],
 	['avc4', new Uint8Array(78), VISUAL],
+	// A Main profile box has the last four keys with the value undefined.
+	[
+		'avcC',
+		new Uint8Array(avcCBody(77)),
+		[
+			'type',
+			'configurationVersion',
+			'avcProfileIndication',
+			'profileCompatibility',
+			'avcLevelIndication',
+			'lengthSizeMinusOne',
+			'sequenceParameterSets',
+			'pictureParameterSets',
+			'chromaFormat',
+			'bitDepthLumaMinus8',
+			'bitDepthChromaMinus8',
+			'sequenceParameterSetExts',
+		],
+	],
 	['co64', new Uint8Array(8), [...FULL, 'chunkOffset']],
 	['ctts', new Uint8Array(8), [...FULL, 'entryCount', 'entries']],
 	['dav1', new Uint8Array(78), VISUAL],
@@ -84,6 +104,23 @@ const ROWS: [type: string, body: Uint8Array, keys: string[]][] = [
 	// A version 1 box has presentation_time and no presentation_time_delta.
 	['emsg', new Uint8Array([1, ...new Array<number>(25).fill(0)]), EMSG],
 	['enca', new Uint8Array(28), AUDIO],
+	[
+		'esds',
+		new Uint8Array([0, 0, 0, 0, ...ES_DESCRIPTOR]),
+		[
+			...FULL,
+			'esId',
+			'streamPriority',
+			'objectTypeIndication',
+			'streamType',
+			'upStream',
+			'bufferSizeDb',
+			'maxBitrate',
+			'avgBitrate',
+			'decoderSpecificInfo',
+			'descriptorLengthSize',
+		],
+	],
 	['encv', new Uint8Array(78), VISUAL],
 	['fLaC', new Uint8Array(28), AUDIO],
 	['free', new Uint8Array(0), ['type', 'data']],

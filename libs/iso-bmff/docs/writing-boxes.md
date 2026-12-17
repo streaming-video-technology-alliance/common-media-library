@@ -204,7 +204,7 @@ const avc1 = writeIsoBox(
 
 Neither writer reads the content of a parameter set or of `decoderSpecificInfo`. Your code supplies the profile fields and the level field of `avcC`.
 
-`writeAvcC` writes `chromaFormat`, the two bit depth fields, and `sequenceParameterSetExts` only if `chromaFormat` is not `undefined`. The two bit depth fields are then required. For the profiles 100, 110, 122, and 144, `writeAvcC` throws a `RangeError` if `chromaFormat` is `undefined`. hls.js and Shaka Player write a box of these profiles with no such fields. To copy such a box from a file, keep it as a raw box.
+`writeAvcC` writes `chromaFormat`, the two bit depth fields, and `sequenceParameterSetExts` only if `chromaFormat` is not `undefined`. The two bit depth fields are then required. The rule applies to every profile. hls.js, Shaka Player, and many encoders write a box of the profiles 100, 110, 122, and 144 with no such fields. `writeAvcC` writes such a box with the same bytes.
 
 `writeAvcC` writes 1 in each reserved bit. `readAvcC` accepts a reserved bit of 0 or 1. A read and then a write can therefore change the reserved bits of a box, and no other byte changes.
 
@@ -234,7 +234,9 @@ const esds = writeIsoBox(
 console.log(esds.length); // 39
 ```
 
-A read and then a write of an `esds` box can change two parts of the box. The writer writes each descriptor length field with the fewest bytes, and it writes 1 in the reserved bit of the DecoderConfigDescriptor. No other byte changes.
+A descriptor length field has 1 to 4 bytes. With `descriptorLengthSize`, `writeEsds` writes each length field with that many bytes. With no `descriptorLengthSize`, each length field has the fewest bytes. `readEsds` sets `descriptorLengthSize` if a length field has more bytes than its value needs. A read and a write of a box with length fields of 3 or 4 bytes then keep the size of the box.
+
+A read and then a write of an `esds` box can change one part of the box. The writer writes 1 in the reserved bit of the DecoderConfigDescriptor. No other byte changes.
 
 ## Streaming boxes
 

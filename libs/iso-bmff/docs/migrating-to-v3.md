@@ -13,6 +13,8 @@ Version 3.0.0 also makes the `subs` and `emsg` box types unions on `version`. Ve
 
 Version 3.0.0 also reads and writes the `ssrt` box of ISO/IEC 14496-12:2026.
 
+Version 3.0.0 also reads and writes the `avcC` and `esds` boxes with the default configurations.
+
 Version 3.0.0 also makes the `value` field of the `kind` box optional.
 
 Version 3.0.0 also uses the names of ISO/IEC 14496-12:2026. Version 2 uses the names of the 2015 edition. The compiler reports most of the changed names.
@@ -136,6 +138,17 @@ Version 3.0.0 has `readSsrt`, `writeSsrt`, and the type `SubSampleReferenceTable
 |---|---|
 | An `ssrt` box with the default readers is a raw box | The box is a box object with `isShortRef` and `entries`. `createDefaultWriterConfig` has `writeSsrt` for that box object. To get a raw box, pass a `readers` map with no `ssrt` key. See [Using specific readers](reading-boxes.md#using-specific-readers). |
 | A program declares `ssrt` in `IsoCustomBoxMap` | The declaration compiles. `IsoBoxMap["ssrt"]` then requires the fields of both types. The compiler reports your reader under the `ssrt` key. The compiler also reports a box object of your type. A read of one of your fields after `isIsoBoxType("ssrt", box)` compiles and returns `undefined`. Delete the declaration. See [Changes in a minor release](reading-boxes.md#changes-in-a-minor-release). |
+
+## The `avcC` and `esds` boxes
+
+Version 3.0.0 has `readAvcC`, `writeAvcC`, and the type `AvcConfigurationBox` for the AVC Configuration Box (`avcC`). It also has `readEsds`, `writeEsds`, and the type `EsdBox` for the Elementary Stream Descriptor Box (`esds`). [Reading `avcC` and `esds` boxes](reading-boxes.md#reading-avcc-and-esds-boxes) in the reading guide has the rules.
+
+Each reader returns `undefined` for a box that its type cannot hold. A list read then returns the box as a raw box.
+
+| Package version 2 | Package version 3.0.0 |
+|---|---|
+| An `avcC` box or an `esds` box with the default readers is a raw box | The box is a box object, except a box that its type cannot hold. `createDefaultWriterConfig` has `writeAvcC` and `writeEsds` for these box objects. A box object has no `bytes` field. To get a raw box, pass a `readers` map with no `avcC` key or no `esds` key. See [Using specific readers](reading-boxes.md#using-specific-readers). |
+| A program declares `avcC` or `esds` in `IsoCustomBoxMap` | The compiler reports your reader under the key. The compiler also reports a box object of your type. Delete the declaration. See [Changes in a minor release](reading-boxes.md#changes-in-a-minor-release). |
 
 ## The `value` field of the `kind` box
 

@@ -192,23 +192,15 @@ describe('writeAvcC', function () {
 		})
 	})
 
-	for (const profile of [100, 110, 122, 144]) {
-		it(`rule 5: should throw a RangeError for the profile ${profile} with no chromaFormat`, function () {
-			assert.throws(() => write(avcC({ avcProfileIndication: profile })), {
-				name: 'RangeError',
-				message: 'chromaFormat must be an integer from 0 to 3, received undefined',
-			})
-		})
-	}
-
-	it('rule 5: should throw a RangeError for a High profile box from readAvcC with no last four fields', function () {
-		const [parsed] = readIsoBoxes(avcCBox(...avcCBody(100)), { readers: { avcC: readAvcC } })
+	it('rule 5: should write the source bytes of a High profile box from readAvcC with no last four fields', function () {
+		const source = avcCBox(...avcCBody(100))
+		const [parsed] = readIsoBoxes(source, { readers: { avcC: readAvcC } })
 
 		assert.ok(isIsoBoxType('avcC', parsed))
-		assert.throws(() => write(parsed), RangeError)
+		assert.deepStrictEqual(write(parsed), source)
 	})
 
-	for (const profile of [66, 77, 88, 244]) {
+	for (const profile of [66, 77, 88, 100, 110, 122, 144, 244]) {
 		it(`rule 5: should write the profile ${profile} with no chromaFormat`, function () {
 			const bytes = write(avcC({ avcProfileIndication: profile }))
 

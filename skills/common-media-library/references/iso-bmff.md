@@ -406,6 +406,8 @@ Version 3.0.0 also makes the `subs` and `emsg` box types unions on `version`. Ve
 
 Version 3.0.0 also reads and writes the `ssrt` box of ISO/IEC 14496-12:2026.
 
+Version 3.0.0 also reads and writes the `avcC` and `esds` boxes with the default configurations.
+
 Version 3.0.0 also makes the `value` field of the `kind` box optional.
 
 Version 3.0.0 also uses the names of ISO/IEC 14496-12:2026. Version 2 uses the names of the 2015 edition. The compiler reports most of the changed names.
@@ -529,6 +531,17 @@ Version 3.0.0 has `readSsrt`, `writeSsrt`, and the type `SubSampleReferenceTable
 |---|---|
 | An `ssrt` box with the default readers is a raw box | The box is a box object with `isShortRef` and `entries`. `createDefaultWriterConfig` has `writeSsrt` for that box object. To get a raw box, pass a `readers` map with no `ssrt` key. See [Using specific readers](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#using-specific-readers). |
 | A program declares `ssrt` in `IsoCustomBoxMap` | The declaration compiles. `IsoBoxMap["ssrt"]` then requires the fields of both types. The compiler reports your reader under the `ssrt` key. The compiler also reports a box object of your type. A read of one of your fields after `isIsoBoxType("ssrt", box)` compiles and returns `undefined`. Delete the declaration. See [Changes in a minor release](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#changes-in-a-minor-release). |
+
+## The `avcC` and `esds` boxes
+
+Version 3.0.0 has `readAvcC`, `writeAvcC`, and the type `AvcConfigurationBox` for the AVC Configuration Box (`avcC`). It also has `readEsds`, `writeEsds`, and the type `EsdBox` for the Elementary Stream Descriptor Box (`esds`). [Reading `avcC` and `esds` boxes](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#reading-avcc-and-esds-boxes) in the reading guide has the rules.
+
+Each reader returns `undefined` for a box that its type cannot hold. A list read then returns the box as a raw box.
+
+| Package version 2 | Package version 3.0.0 |
+|---|---|
+| An `avcC` box or an `esds` box with the default readers is a raw box | The box is a box object, except a box that its type cannot hold. `createDefaultWriterConfig` has `writeAvcC` and `writeEsds` for these box objects. A box object has no `bytes` field. To get a raw box, pass a `readers` map with no `avcC` key or no `esds` key. See [Using specific readers](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#using-specific-readers). |
+| A program declares `avcC` or `esds` in `IsoCustomBoxMap` | The compiler reports your reader under the key. The compiler also reports a box object of your type. Delete the declaration. See [Changes in a minor release](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#changes-in-a-minor-release). |
 
 ## The `value` field of the `kind` box
 
@@ -1102,7 +1115,7 @@ For the `pssh` boxes of a media segment, use the path `["moof", "pssh"]`.
 
 ## Reading `avcC` and `esds` boxes
 
-`readAvcC` reads the `avcC` box of an `avc1` sample entry. `readEsds` reads the `esds` box of an `mp4a` sample entry. `createDefaultReaderConfig` has neither reader, so the default configuration returns both boxes as raw boxes. Add the reader of the box, the reader of its sample entry, and `readStsd`:
+`readAvcC` reads the `avcC` box of an `avc1` sample entry. `readEsds` reads the `esds` box of an `mp4a` sample entry. `createDefaultReaderConfig` has both readers. In a `readers` map of your own, add the reader of the box, the reader of its sample entry, and `readStsd`:
 
 ```typescript
 import { findIsoBox, isIsoBoxType, readAvc1, readAvcC, readEsds, readIsoBoxes, readMp4a, readStsd } from "@svta/cml-iso-bmff";
@@ -1128,6 +1141,7 @@ Each reader returns `undefined` for some boxes, and `readIsoBoxes` then keeps th
 - `readEsds` returns `undefined` for a version other than 0.
 - `readEsds` returns `undefined` for a box that `EsdBox` cannot hold. Examples are an ES_Descriptor with the flag for a URL, a descriptor other than the four descriptors of `EsdBox`, and an SLConfigDescriptor with a value other than 2. The TSDoc of `readEsds` lists each case.
 - `readEsds` returns `undefined` for a box with no ES_Descriptor, and for an ES_Descriptor length that passes the end of the box.
+- `readEsds` returns `undefined` if a length field has more bytes than its value needs and the length fields have different sizes. With one size for every length field, `readEsds` returns the size in `descriptorLengthSize`.
 
 Both readers throw a `RangeError` if a fixed field passes the end of the box.
 
@@ -2219,7 +2233,7 @@ const avc1 = writeIsoBox(
 
 Neither writer reads the content of a parameter set or of `decoderSpecificInfo`. Your code supplies the profile fields and the level field of `avcC`.
 
-`writeAvcC` writes `chromaFormat`, the two bit depth fields, and `sequenceParameterSetExts` only if `chromaFormat` is not `undefined`. The two bit depth fields are then required. For the profiles 100, 110, 122, and 144, `writeAvcC` throws a `RangeError` if `chromaFormat` is `undefined`. hls.js and Shaka Player write a box of these profiles with no such fields. To copy such a box from a file, keep it as a raw box.
+`writeAvcC` writes `chromaFormat`, the two bit depth fields, and `sequenceParameterSetExts` only if `chromaFormat` is not `undefined`. The two bit depth fields are then required. The rule applies to every profile. hls.js, Shaka Player, and many encoders write a box of the profiles 100, 110, 122, and 144 with no such fields. `writeAvcC` writes such a box with the same bytes.
 
 `writeAvcC` writes 1 in each reserved bit. `readAvcC` accepts a reserved bit of 0 or 1. A read and then a write can therefore change the reserved bits of a box, and no other byte changes.
 
@@ -2249,7 +2263,9 @@ const esds = writeIsoBox(
 console.log(esds.length); // 39
 ```
 
-A read and then a write of an `esds` box can change two parts of the box. The writer writes each descriptor length field with the fewest bytes, and it writes 1 in the reserved bit of the DecoderConfigDescriptor. No other byte changes.
+A descriptor length field has 1 to 4 bytes. With `descriptorLengthSize`, `writeEsds` writes each length field with that many bytes. With no `descriptorLengthSize`, each length field has the fewest bytes. `readEsds` sets `descriptorLengthSize` if a length field has more bytes than its value needs. A read and a write of a box with length fields of 3 or 4 bytes then keep the size of the box.
+
+A read and then a write of an `esds` box can change one part of the box. The writer writes 1 in the reserved bit of the DecoderConfigDescriptor. No other byte changes.
 
 ## Streaming boxes
 
@@ -3012,6 +3028,7 @@ export type EsdBox = FullBox & {
     maxBitrate: number;
     avgBitrate: number;
     decoderSpecificInfo?: Uint8Array;
+    descriptorLengthSize?: number;
 };
 
 // @public

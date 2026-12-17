@@ -54,7 +54,8 @@ export function audioFields(entryVersion: number): BoxField[] {
 	]
 }
 
-export const ESDS: Uint8Array<ArrayBuffer> = boxBytes('esds', [0, 4], new Uint8Array([3, 1, 0]))
+// An esds box with no ES_Descriptor. readEsds returns undefined for it, so the box stays a raw box.
+export const ESDS: Uint8Array<ArrayBuffer> = boxBytes('esds', [0, 4])
 export const SRAT: Uint8Array<ArrayBuffer> = boxBytes('srat', [0, 4], [96000, 4])
 // The 16 bytes that a sound description of a QuickTime file has after the 28 bytes, for an `entry_version` of 1.
 export const QUICKTIME_1: BoxField[] = [

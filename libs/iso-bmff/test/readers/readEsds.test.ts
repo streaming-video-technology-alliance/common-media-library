@@ -18,6 +18,7 @@ import {
 	ES_DESCRIPTOR,
 	esdsBox,
 	SL_CONFIG,
+	sizedDescriptor,
 } from '../util/codecConfigBoxes.ts'
 import { boxBytes } from '../util/wideBoxes.ts'
 import { load } from '../util/load.ts'
@@ -81,6 +82,7 @@ describe('readEsds', function () {
 				maxBitrate: 300000,
 				avgBitrate: 30021,
 				decoderSpecificInfo: undefined,
+				descriptorLengthSize: undefined,
 			},
 		)
 	})
@@ -128,6 +130,7 @@ describe('readEsds', function () {
 			maxBitrate: 0xffffffff,
 			avgBitrate: 1,
 			decoderSpecificInfo: new Uint8Array([7, 8, 9]),
+			descriptorLengthSize: undefined,
 		})
 	})
 
@@ -309,6 +312,7 @@ describe('readEsds', function () {
 				'avgBitrate',
 				'bufferSizeDb',
 				'decoderSpecificInfo',
+				'descriptorLengthSize',
 				'esId',
 				'flags',
 				'maxBitrate',
@@ -319,6 +323,60 @@ describe('readEsds', function () {
 				'upStream',
 				'version',
 			])
+		})
+	}
+
+	// An esds box with a length field of the given size in each descriptor, from the ES_Descriptor to the SLConfigDescriptor.
+	function sizedBox(
+		es: number,
+		dcd: number,
+		dsi: number,
+		sl: number,
+		info: number[] = ASC,
+	): Uint8Array<ArrayBuffer> {
+		return esdsBox(
+			...sizedDescriptor(
+				3,
+				es,
+				0,
+				1,
+				0,
+				...sizedDescriptor(4, dcd, ...CONFIG_FIELDS, ...sizedDescriptor(5, dsi, ...info)),
+				...sizedDescriptor(6, sl, 2),
+			),
+		)
+	}
+
+	for (const size of [2, 3, 4]) {
+		it(`should return the descriptorLengthSize ${size} for length fields of ${size} bytes`, function () {
+			const esds = read(sizedBox(size, size, size, size))
+
+			assert.strictEqual(esds.descriptorLengthSize, size)
+			assert.deepStrictEqual(esds.decoderSpecificInfo, new Uint8Array(ASC))
+		})
+	}
+
+	it('should return undefined for descriptorLengthSize for length fields of 1 byte', function () {
+		assert.strictEqual(read(sizedBox(1, 1, 1, 1)).descriptorLengthSize, undefined)
+	})
+
+	it('should return undefined for descriptorLengthSize for length fields of different sizes with the fewest bytes', function () {
+		// The DecoderSpecificInfo has 200 bytes, so the ES_Descriptor and the DecoderConfigDescriptor need 2 bytes.
+		const esds = read(sizedBox(2, 2, 2, 1, new Array<number>(200).fill(7)))
+
+		assert.strictEqual(esds.descriptorLengthSize, undefined)
+		assert.strictEqual(esds.decoderSpecificInfo?.length, 200)
+	})
+
+	const MIXED: [name: string, sizes: [number, number, number, number]][] = [
+		['an SLConfigDescriptor of 1 byte', [4, 4, 4, 1]],
+		['a DecoderSpecificInfo of 2 bytes', [4, 4, 2, 4]],
+		['an ES_Descriptor of 1 byte', [1, 2, 2, 2]],
+	]
+
+	for (const [name, sizes] of MIXED) {
+		it(`should return a raw box with every byte for padded length fields and ${name}`, function () {
+			assertRaw(sizedBox(...sizes))
 		})
 	}
 })

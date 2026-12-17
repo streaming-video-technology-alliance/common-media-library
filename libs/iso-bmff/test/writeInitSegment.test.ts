@@ -206,7 +206,11 @@ describe('writeInitSegment', function () {
 		tree.splice(tree.indexOf('avc1'), 2, 'mp4a', 'esds')
 
 		assert.deepStrictEqual(types(init), tree)
-		assert.deepStrictEqual(find(init, 'esds'), { ...ESDS, upStream: 0 })
+		assert.deepStrictEqual(find(init, 'esds'), {
+			...ESDS,
+			upStream: 0,
+			descriptorLengthSize: undefined,
+		})
 	})
 
 	it('should write the values of the table', function () {
