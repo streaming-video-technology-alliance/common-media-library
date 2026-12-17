@@ -86,6 +86,7 @@ The maintainer ruled on each row. The words in quotation marks are the selected 
 | 29 | 2026-12-16 | `writeAvcC` writes the last four fields only if `chromaFormat` is not `undefined`, for every profile. The throw for the profiles 100, 110, 122, and 144 is removed. This ruling replaces the writer part of question 2 of RFC 827. | "Writer writes it" | RFC 827, A1 |
 | 30 | 2026-12-16 | `EsdBox` gets the optional field `descriptorLengthSize`, from 1 to 4. `readEsds` sets the field only if a length field has more bytes than its value needs and every length field has the same size. `readEsds` returns `undefined` if such length fields have different sizes. `writeEsds` writes every length field with that size. With no field, `writeEsds` writes the fewest bytes. `writeEsds` throws a `RangeError` for another value, and for an `ES_Descriptor` length that does not fit. | "Record the length size" | RFC 827, A1 |
 | 31 | 2026-12-16 | Pull request 827 and the code of steps A1 and A2 go to `main` before release 3.0.0, not to `feat/transmux`. The work for `@svta/cml-transmux` and RFC 826 stays on `feat/transmux`. | "Yes, to main" | Plan, RFC 827, A1, A2 |
+| 32 | 2026-12-17 | The three `% 1` integer checks of `libs/iso-bmff/src/cursor` stay as they are. No pull request replaces them with the `Math.floor` form. | "Leave the checks" | iso-bmff, A2 |
 
 Additions of the lead that have no ruling:
 
@@ -353,7 +354,7 @@ Size of `writeMediaSegment` alone:
 | bytes | 4,646 | 2,030 |
 | nomod | 4,436 | 1,952 |
 
-Two decisions are open. The first decision is whether a PR replaces the `% 1` checks. The second decision is whether that change goes into the code PR of RFC 827 or into a PR of its own.
+Ruling 32 closes this point: the checks stay. The time of `% 1` on a real device with Chrome 53 is not measured.
 
 ## Gaps of step A2
 
