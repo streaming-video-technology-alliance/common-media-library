@@ -3,8 +3,13 @@ import { describe, it } from 'vite-plus/test'
 import { createPsiSectionState } from '../../src/ts/createPsiSectionState.ts'
 import { readPat } from '../../src/ts/readPat.ts'
 import { readPmt } from '../../src/ts/readPmt.ts'
+import { readPsiSectionEnd } from '../../src/ts/readPsiSectionEnd.ts'
 import { readPsiSections } from '../../src/ts/readPsiSections.ts'
 import { buildPat, buildPmt, buildSection, concat, withPointer } from './tsBytes.ts'
+
+function toArray(bytes: Uint8Array): number[] {
+	return Array.from(bytes)
+}
 
 function read(payloads: [Uint8Array, boolean][]): Uint8Array[] {
 	const state = createPsiSectionState()
@@ -54,11 +59,93 @@ describe('readPsiSections', () => {
 	it('reads no bytes before the first payload_unit_start_indicator', () => {
 		equal(read([[buildPat([[1, 0x1000]]), false]]).length, 0)
 	})
+
+	it('reads each section that starts in a payload', () => {
+		const list = [
+			buildPat([[1, 0x1000]]),
+			buildPat([[2, 0x1001]], { sectionNumber: 1 }),
+			buildPat([[3, 0x1002]], { sectionNumber: 2 }),
+		]
+		const payload = concat([new Uint8Array(1), ...list])
+		const sections = read([[payload, true]])
+
+		deepEqual(sections.map(toArray), list.map(toArray))
+		equal(sections[2]?.buffer, payload.buffer)
+	})
+
+	it('ends the read of a payload at a stuffing byte 0xFF', () => {
+		const first = buildPat([[1, 0x1000]])
+		const payload = concat([withPointer(first), new Uint8Array([0xff]), buildPat([[2, 0x1001]])])
+
+		deepEqual(read([[payload, true]]).map(toArray), [toArray(first)])
+	})
+
+	it('joins a section that starts after another section and ends in the next payload', () => {
+		const first = buildPat([[1, 0x1000]])
+		const second = buildPmt([
+			{ streamType: 0x1b, pid: 0x100, descriptors: new Array<number>(200).fill(1) },
+		])
+		const payload = concat([withPointer(first), second])
+		const sections = read([
+			[payload.subarray(0, 184), true],
+			[payload.subarray(184), false],
+		])
+
+		deepEqual(sections.map(toArray), [toArray(first), toArray(second)])
+	})
+
+	it('keeps a section header of fewer than 3 bytes at the end of a payload for the next payload', () => {
+		const first = buildPat([[1, 0x1000]])
+		const second = buildPat([[2, 0x1001]], { sectionNumber: 1 })
+		const payload = concat([withPointer(first), second])
+		const cut = 1 + first.length + 2
+		const sections = read([
+			[payload.subarray(0, cut), true],
+			[payload.subarray(cut), false],
+		])
+
+		deepEqual(sections.map(toArray), [toArray(first), toArray(second)])
+	})
+})
+
+describe('readPsiSectionEnd', () => {
+	it('returns the offset of the CRC_32', () => {
+		const section = buildPat([[1, 0x1000]])
+		equal(readPsiSectionEnd(section, 0x00, 12), section.length - 4)
+	})
+
+	it('returns -1 for another table_id, a section that is not current, or a section with fewer bytes than the smallest section', () => {
+		const section = buildPat([[1, 0x1000]])
+		equal(readPsiSectionEnd(section, 0x02, 12), -1)
+		equal(readPsiSectionEnd(buildSection(0x00, [0, 1, 0xe1, 0], false), 0x00, 12), -1)
+		equal(readPsiSectionEnd(section, 0x00, 17), -1)
+	})
+
+	it('returns -1 for a section_syntax_indicator of 0', () => {
+		const section = buildPat([[1, 0x1000]])
+		section[1] &= 0x7f
+		equal(readPsiSectionEnd(section, 0x00, 12), -1)
+	})
+
+	it('returns -1 for a section_length above 1021', () => {
+		const largest = buildSection(0x00, new Array<number>(1021 - 9).fill(0))
+		equal(largest.length, 1024)
+		equal(readPsiSectionEnd(largest, 0x00, 12), 1020)
+		equal(readPsiSectionEnd(buildSection(0x00, new Array<number>(1022 - 9).fill(0)), 0x00, 12), -1)
+	})
+
+	it('returns -1 for a section_length whose first two bits are not 00', () => {
+		for (const bit of [0x08, 0x04]) {
+			const section = buildPat([[1, 0x1000]])
+			section[1] |= bit
+			equal(readPsiSectionEnd(section, 0x00, 12), -1)
+		}
+	})
 })
 
 describe('readPat', () => {
-	it('returns the PID of the first program and skips program 0', () => {
-		equal(
+	it('returns the first program of the section and skips program 0', () => {
+		deepEqual(
 			readPat(
 				buildPat([
 					[0, 0x10],
@@ -66,14 +153,34 @@ describe('readPat', () => {
 					[2, 0x1001],
 				]),
 			),
-			0x1000,
+			{ version: 0, sectionNumber: 0, programNumber: 1, pid: 0x1000 },
 		)
 	})
 
-	it('returns undefined for another table_id, a section that is not current, or no program', () => {
+	it('returns the version_number and the section_number', () => {
+		deepEqual(readPat(buildPat([[7, 0x1234]], { version: 21, sectionNumber: 3 })), {
+			version: 21,
+			sectionNumber: 3,
+			programNumber: 7,
+			pid: 0x1234,
+		})
+	})
+
+	it('returns the PID -1 for a section with no program', () => {
+		const empty = { version: 0, sectionNumber: 0, programNumber: 0, pid: -1 }
+		deepEqual(readPat(buildPat([[0, 0x10]])), empty)
+		deepEqual(readPat(buildPat([])), empty)
+	})
+
+	it('returns undefined for another table_id or a section that is not current', () => {
 		equal(readPat(buildSection(0x02, [0, 1, 0xe1, 0])), undefined)
 		equal(readPat(buildSection(0x00, [0, 1, 0xe1, 0], false)), undefined)
-		equal(readPat(buildPat([[0, 0x10]])), undefined)
+	})
+
+	it('returns undefined for a section_syntax_indicator of 0', () => {
+		const section = buildPat([[1, 0x1000]])
+		section[1] &= 0x7f
+		equal(readPat(section), undefined)
 	})
 })
 
@@ -85,6 +192,7 @@ describe('readPmt', () => {
 				{ streamType: 0x0f, pid: 0x101, descriptors: [0x0a, 0x04, 0x65, 0x6e, 0x67, 0x00] },
 				{ streamType: 0x15, pid: 0x102 },
 			]),
+			1,
 		)
 		deepEqual(
 			streams?.map(stream => [stream.pid, stream.streamType, Array.from(stream.descriptors)]),
@@ -103,10 +211,39 @@ describe('readPmt', () => {
 					[1, 0x1000],
 					[2, 0x1001],
 				]),
+				1,
 			),
 			undefined,
 		)
-		equal(readPmt(buildPmt([{ streamType: 0x1b, pid: 0x100 }], false)), undefined)
+		equal(readPmt(buildPmt([{ streamType: 0x1b, pid: 0x100 }], false), 1), undefined)
+	})
+
+	it('returns undefined for a section with another program_number', () => {
+		const section = buildPmt([{ streamType: 0x1b, pid: 0x100 }], true, { id: 0x1234 })
+		equal(readPmt(section, 1), undefined)
+		equal(readPmt(section, 0x1234)?.length, 1)
+	})
+
+	it('returns undefined for a program_info_length that passes the end of the section', () => {
+		const section = buildPmt([{ streamType: 0x1b, pid: 0x100 }])
+		// The stream entry has 5 bytes before the CRC_32. With a length of 5, those bytes are program descriptors.
+		section[11] = 5
+		deepEqual(readPmt(section, 1), [])
+		section[11] = 6
+		equal(readPmt(section, 1), undefined)
+	})
+
+	it('returns undefined for a length field whose first two bits are not 00', () => {
+		const section = buildPmt([{ streamType: 0x1b, pid: 0x100 }])
+		// The section_length, the program_info_length, and the ES_info_length.
+		for (const offset of [1, 10, 15]) {
+			for (const bit of [0x08, 0x04]) {
+				const changed = section.slice()
+				changed[offset] |= bit
+				equal(readPmt(changed, 1), undefined)
+			}
+		}
+		equal(readPmt(section, 1)?.length, 1)
 	})
 
 	it('returns undefined for a stream entry with an ES_info_length that passes the end of the section', () => {
@@ -115,16 +252,16 @@ describe('readPmt', () => {
 			{ streamType: 0x0f, pid: 0x101 },
 		])
 		section[12 + 5 + 4] = 0x40
-		equal(readPmt(section), undefined)
+		equal(readPmt(section, 1), undefined)
 
 		// The descriptors can end at the CRC_32.
 		const exact = buildPmt([
 			{ streamType: 0x1b, pid: 0x100 },
 			{ streamType: 0x0f, pid: 0x101, descriptors: [0x0a, 0x04, 0x65, 0x6e, 0x67, 0x00] },
 		])
-		equal(readPmt(exact)?.length, 2)
+		equal(readPmt(exact, 1)?.length, 2)
 		exact[12 + 5 + 4] = 7
-		equal(readPmt(exact), undefined)
+		equal(readPmt(exact, 1), undefined)
 	})
 
 	it('returns undefined for a stream entry with fewer than 5 bytes before the CRC_32', () => {
@@ -134,10 +271,10 @@ describe('readPmt', () => {
 		])
 		// The section_length loses 2 bytes, so the second entry has 3 bytes.
 		section[2] -= 2
-		equal(readPmt(section), undefined)
+		equal(readPmt(section, 1), undefined)
 	})
 
 	it('returns an empty list for a section with no stream entry', () => {
-		deepEqual(readPmt(buildPmt([])), [])
+		deepEqual(readPmt(buildPmt([]), 1), [])
 	})
 })

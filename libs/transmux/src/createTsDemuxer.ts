@@ -29,6 +29,7 @@ import { createTsPacketReaderState } from './ts/createTsPacketReaderState.ts'
 import { extendTimestamp } from './ts/extendTimestamp.ts'
 import { flushPes } from './ts/flushPes.ts'
 import { isContinuityError } from './ts/isContinuityError.ts'
+import { isDuplicatePacket } from './ts/isDuplicatePacket.ts'
 import type { PesState } from './ts/PesState.ts'
 import type { PmtStream } from './ts/PmtStream.ts'
 import type { PsiSectionState } from './ts/PsiSectionState.ts'
@@ -46,6 +47,8 @@ import { equalBytes } from './util/equalBytes.ts'
 const PAT_PID = 0
 // The `stream_type` of timed metadata in a PES packet. HLS carries ID3 with this type.
 const ID3_STREAM_TYPE = 0x15
+// The number of PID values. A PAT entry is kept as the program_number times this number, plus the program_map_PID.
+const PID_COUNT = 0x2000
 
 // The state of one track. It stays until `reset`, and until the PMT selects another codec for the type.
 type Track = TrackOutput & {
@@ -62,6 +65,9 @@ type Pid = {
 	counter: number
 	// `true` if the last packet has a payload.
 	payload: boolean
+	// The buffer and the offset of the last packet, for the bytes of a duplicate packet.
+	last: Uint8Array | undefined
+	lastOffset: number
 	// `true` after the demuxer removed a duplicate of the last packet.
 	duplicate: boolean
 	// `true` while the payloads belong to no PES packet.
@@ -95,7 +101,8 @@ function findCodec(
  * `push` returns the samples that are complete after its data. `flush` ends the input and returns the remaining samples.
  * `reset` removes all state. Call `reset` before a segment that does not follow the previous segment.
  *
- * The demuxer reads the first program of the PAT. It reads one video stream and one audio stream of the PMT.
+ * The demuxer reads the first program of the PAT. In a PAT with more than one section, that program is in the section with the lowest `section_number` that has a program.
+ * It reads one video stream and one audio stream of the PMT.
  * Each is the first stream of its type that has a codec in `config.codecs`.
  * The ID3 stream is the first stream of the PMT with the `stream_type` 0x15. The demuxer reads no descriptor.
  * `metadata` has the payload of each PES packet of the ID3 stream.
@@ -111,6 +118,7 @@ function findCodec(
  *
  * The `config` of a video track has each SPS and each PPS that the demuxer keeps, one for each id.
  * The first slice of the first sample of the result names a PPS, and that PPS names an SPS. That SPS gives `width`, `height`, and `codec`.
+ * A sample is absent if the demuxer does not keep the PPS and the SPS that its first slice names.
  *
  * The demuxer repairs nothing. The result lists each defect of the stream in `defects`.
  *
@@ -135,6 +143,11 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 	let packets = createTsPacketReaderState()
 	let pids = new Map<number, Pid>()
 	let pmtPid = -1
+	// The program_number of the program that the demuxer reads.
+	let pmtProgram = -1
+	// The version_number of the PAT, and the first program of each PAT section by its section_number. -1 for a section with no program.
+	let patVersion = -1
+	let patSections: (number | undefined)[] = []
 	// The last PMT section, to find a change.
 	let pmt: Uint8Array | undefined
 	// The packets before the PMT, as a buffer and an offset for each packet. `undefined` for a packet that `readQueuedPmt` read.
@@ -155,7 +168,17 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 	function onPes(entry: Pid, pes: Uint8Array<ArrayBuffer>, truncated: boolean): void {
 		const { pid, track } = entry
 		const { defects } = result
-		const packet = truncated ? undefined : readPesPacket(pes)
+		let packet = truncated ? undefined : readPesPacket(pes)
+
+		// A PES_packet_length of 0 is allowed only for a video stream (ITU-T H.222.0, clause 2.4.3.7).
+		if (
+			packet &&
+			packet.hasHeader &&
+			packet.packetLength === 0 &&
+			!(track && track.codec.type === 'video')
+		) {
+			packet = undefined
+		}
 
 		if (!packet) {
 			addDefect(
@@ -202,6 +225,8 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 			pid,
 			counter: -1,
 			payload: false,
+			last: undefined,
+			lastOffset: 0,
 			duplicate: false,
 			orphan: false,
 			psi: createPsiSectionState(),
@@ -375,10 +400,38 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 		return true
 	}
 
+	// RFC 826 contract rule 1. The program is the first program of the PAT section with the lowest section_number that has a program.
 	function onPat(section: Uint8Array): void {
-		const pid = readPat(section)
+		const pat = readPat(section)
 
-		if (pid === undefined || pid === pmtPid) {
+		if (!pat) {
+			return
+		}
+
+		if (pat.version !== patVersion) {
+			patVersion = pat.version
+			patSections = []
+		}
+
+		patSections[pat.sectionNumber] = pat.pid < 0 ? -1 : pat.programNumber * PID_COUNT + pat.pid
+
+		let index = 0
+		let program = patSections[0]
+
+		while (program === -1) {
+			program = patSections[++index]
+		}
+
+		// The demuxer waits for a section with a lower section_number.
+		if (program === undefined) {
+			return
+		}
+
+		const pid = program % PID_COUNT
+
+		pmtProgram = (program - pid) / PID_COUNT
+
+		if (pid === pmtPid) {
 			return
 		}
 
@@ -396,9 +449,24 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 	}
 
 	function onPmt(section: Uint8Array): void {
-		const streams = readPmt(section)
+		const streams = readPmt(section, pmtProgram)
 
 		if (!streams || (pmt && equalBytes(pmt, section))) {
+			return
+		}
+
+		// A PMT with no stream entry (ITU-T H.222.0, clause 2.4.3.5). The demuxer waits for the next PMT, as before the first PMT.
+		if (streams.length === 0) {
+			if (pmt) {
+				const previous = pids
+
+				pmt = undefined
+				pids = new Map()
+				keepPid(previous, PAT_PID)
+				keepPid(previous, pmtPid)
+				endRemovedPids(previous)
+			}
+
 			return
 		}
 
@@ -448,9 +516,16 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 		}
 
 		// RFC 826 contract rule 25. The original packet has a payload.
+		// A duplicate packet has the bytes of the original packet. With the discontinuity indicator, the counter is enough.
 		if (counter !== entry.counter) {
 			entry.duplicate = false
-		} else if (hasPayload && entry.payload && !entry.duplicate) {
+		} else if (
+			hasPayload &&
+			entry.payload &&
+			!entry.duplicate &&
+			entry.last &&
+			(header.discontinuity || isDuplicatePacket(entry.last, entry.lastOffset, packet, offset))
+		) {
 			entry.duplicate = true
 			return
 		}
@@ -462,11 +537,8 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 
 		entry.counter = counter
 		entry.payload = hasPayload
-
-		if (header.scrambled) {
-			addDefect(defects, STREAM_DEFECT_CODE_SCRAMBLED_PACKET, pid)
-			return
-		}
+		entry.last = packet
+		entry.lastOffset = offset
 
 		if (!hasPayload) {
 			return
@@ -475,6 +547,17 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 		const start = header.payloadStart
 		const end = header.payloadEnd
 		const unitStart = header.payloadUnitStart
+
+		if (header.scrambled) {
+			// The payload_unit_start_indicator ends the PES packet in progress, as the start of the next PES packet does.
+			if (unitStart) {
+				entry.orphan = false
+				flushPes(entry.pes, entry.onPes)
+			}
+
+			addDefect(defects, STREAM_DEFECT_CODE_SCRAMBLED_PACKET, pid)
+			return
+		}
 
 		if (pid === PAT_PID) {
 			readPsiSections(entry.psi, packet, start, end, unitStart, onPat)
@@ -535,6 +618,9 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 		pids = new Map()
 		createPid(PAT_PID)
 		pmtPid = -1
+		pmtProgram = -1
+		patVersion = -1
+		patSections = []
 		pmt = undefined
 		queuedBuffers = []
 		queuedOffsets = []
@@ -566,7 +652,7 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 					TRANSMUX_ERROR_CODE_PROGRAM_TABLE_MISSING,
 					pmtPid < 0
 						? 'TS input: expected a PAT before the end of the input, received none'
-						: `TS input: expected a PMT on PID ${pmtPid} before the end of the input, received none`,
+						: `TS input: expected a PMT with a stream entry on PID ${pmtPid} before the end of the input, received none`,
 				)
 			}
 

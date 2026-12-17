@@ -12,7 +12,7 @@ import {
 import { deepEqual, equal, ok, throws } from 'node:assert'
 import { describe, it } from 'vite-plus/test'
 import { buildSps } from './avc/buildSps.ts'
-import { buildPes, concat } from './ts/tsBytes.ts'
+import { buildPes, concat, encodeTimestamp } from './ts/tsBytes.ts'
 import {
 	AAC,
 	AAC_FRAME,
@@ -21,6 +21,7 @@ import {
 	AUD,
 	AUDIO_PID,
 	codesOf,
+	collect,
 	createStream,
 	deltaFrame,
 	FRAME,
@@ -38,6 +39,7 @@ import {
 	samplesOf,
 	SPS,
 	sliceOf,
+	sliceWith,
 	SPS_BASELINE,
 	VIDEO_PID,
 	type Stream,
@@ -307,7 +309,7 @@ describe('createTsDemuxer defects', () => {
 			)
 		})
 
-		it('NO_SYNC_AT_START: has no report for a first sample with an I slice and an SPS in the same PES packet', () => {
+		it('NO_SYNC_AT_START: has no report for a first sample with an SPS and an I slice', () => {
 			const result = demux(
 				createStream()
 					.tables()
@@ -349,6 +351,27 @@ describe('createTsDemuxer defects', () => {
 			deepEqual(
 				samplesOf(result, 'video').map(sample => sample.dts),
 				[T + 2 * FRAME, T + 3 * FRAME],
+			)
+		})
+
+		it('SAMPLE_WITHOUT_PARAMETER_SET: a sample after the first sample is absent if its first slice names a PPS that the demuxer does not keep', () => {
+			const stream = createStream()
+				.tables()
+				.video(T, T, keyFrame(0))
+				.video(T + FRAME, T + FRAME, [AUD, sliceWith({ sliceType: 0, ppsId: 9 })])
+				.video(T + 2 * FRAME, T + 2 * FRAME, deltaFrame(2))
+			const result = demux(stream)
+
+			deepEqual(result.defects, [
+				{ code: 'SAMPLE_WITHOUT_PARAMETER_SET', pid: VIDEO_PID, time: T + FRAME },
+			])
+			// The duration of the first sample ends at the DTS of the absent sample.
+			deepEqual(
+				samplesOf(result, 'video').map(sample => [sample.dts, sample.duration]),
+				[
+					[T, FRAME],
+					[T + 2 * FRAME, FRAME],
+				],
 			)
 		})
 
@@ -717,6 +740,134 @@ describe('createTsDemuxer defects', () => {
 		})
 	})
 
+	describe('INVALID_PES_PACKET for a field of the PES header', () => {
+		it('INVALID_PES_PACKET: an audio PES packet with a PES_packet_length of 0 is absent', () => {
+			const stream = createStream()
+				.tables()
+				.audio(T, [adts(13, 1)])
+				.pes(AUDIO_PID, buildPes(0xc0, adts(13, 2), { pts: T + AAC_FRAME, bounded: false }))
+				.audio(T + 2 * AAC_FRAME, [adts(13, 3)])
+			const result = demux(stream)
+
+			deepEqual(result.defects.slice(0, 1), [{ code: 'INVALID_PES_PACKET', pid: AUDIO_PID }])
+			deepEqual(codesOf(result), ['INVALID_PES_PACKET', 'AUDIO_GAP'])
+			deepEqual(
+				samplesOf(result, 'audio').map(sample => sample.units[0][0]),
+				[adts(13, 1)[7], adts(13, 3)[7]],
+			)
+		})
+
+		it('INVALID_PES_PACKET: an ID3 PES packet with a PES_packet_length of 0 is absent', () => {
+			const stream = createStream()
+				.tables([
+					{ streamType: AAC, pid: AUDIO_PID },
+					{ streamType: ID3, pid: ID3_PID },
+				])
+				.audio(T, [adts()])
+				.pes(
+					ID3_PID,
+					buildPes(0xbd, new Uint8Array([0x49, 0x44, 0x33, 4]), { pts: T, bounded: false }),
+				)
+				.id3(T, new Uint8Array([0x49, 0x44, 0x33, 5]))
+			const result = demux(stream)
+
+			deepEqual(result.defects, [{ code: 'INVALID_PES_PACKET', pid: ID3_PID }])
+			deepEqual(
+				result.metadata.map(sample => Array.from(sample.data)),
+				[[0x49, 0x44, 0x33, 5]],
+			)
+		})
+
+		it('INVALID_PES_PACKET: a video PES packet with a PES_packet_length of 0 has no report', () => {
+			const result = demux(createStream().tables().video(T, T, keyFrame(0)))
+
+			deepEqual(result.defects, [])
+			equal(samplesOf(result, 'video').length, 1)
+		})
+
+		it('INVALID_PES_PACKET: a PES packet with a stream_id that has no optional header and a PES_packet_length of 0 has no report', () => {
+			const stream = createStream()
+				.tables()
+				.audio(T, [adts(13, 1)])
+			// A padding_stream.
+			stream.packet({
+				pid: AUDIO_PID,
+				unitStart: true,
+				payload: new Uint8Array([0, 0, 1, 0xbe, 0, 0, 0xff, 0xff]),
+			})
+			stream.audio(T + AAC_FRAME, [adts(13, 2)])
+			const result = demux(stream)
+
+			deepEqual(result.defects, [])
+			equal(samplesOf(result, 'audio').length, 2)
+		})
+
+		// An audio PES packet at `T + AAC_FRAME` between two valid PES packets. `change` edits its bytes.
+		function buildWith(change: (pes: Uint8Array) => void, dts?: number): Stream {
+			const pes = buildPes(0xc0, adts(13, 2), { pts: T + AAC_FRAME, dts })
+
+			change(pes)
+			return createStream()
+				.tables()
+				.audio(T, [adts(13, 1)])
+				.pes(AUDIO_PID, pes)
+				.audio(T + 2 * AAC_FRAME, [adts(13, 3)])
+		}
+
+		it('INVALID_PES_PACKET: the PTS_DTS_flags 01 give INVALID_PES_PACKET and not PES_WITHOUT_PTS', () => {
+			const stream = buildWith(pes => {
+				// The flags 01 and a DTS field, as a stream with a DTS and no PTS has them.
+				pes[7] = 0x40
+				pes.set(encodeTimestamp(0x1, T + AAC_FRAME), 9)
+			})
+			const result = demux(stream)
+
+			deepEqual(codesOf(result), ['INVALID_PES_PACKET', 'AUDIO_GAP'])
+			deepEqual(audioTimes(result), [T, T + AAC_FRAME])
+		})
+
+		it('INVALID_PES_PACKET: a PTS or a DTS with a wrong prefix gives INVALID_PES_PACKET', () => {
+			// The PTS of the flags 10 has the prefix 0010. The flags 11 have the prefixes 0011 and 0001.
+			const cases: [number | undefined, number, number][] = [
+				[undefined, 9, 0x3],
+				[T + AAC_FRAME, 9, 0x2],
+				[T + AAC_FRAME, 14, 0x3],
+			]
+
+			for (const [dts, offset, prefix] of cases) {
+				const stream = buildWith(pes => {
+					pes[offset] = (prefix << 4) | (pes[offset] & 0x0f)
+				}, dts)
+
+				deepEqual(codesOf(demux(stream)), ['INVALID_PES_PACKET', 'AUDIO_GAP'])
+			}
+		})
+
+		it('INVALID_PES_PACKET: a PTS or a DTS with a marker bit of 0 gives INVALID_PES_PACKET', () => {
+			for (const offset of [9, 11, 13, 14, 16, 18]) {
+				const stream = buildWith(pes => {
+					pes[offset] &= 0xfe
+				}, T + AAC_FRAME)
+
+				deepEqual(codesOf(demux(stream)), ['INVALID_PES_PACKET', 'AUDIO_GAP'], `byte ${offset}`)
+			}
+		})
+
+		it('INVALID_PES_PACKET: a PES header with more than 32 stuffing bytes has no report', () => {
+			const frame = adts(13, 1)
+			const header = [0, 0, 1, 0xc0, 0, 3 + 45 + frame.length, 0x80, 0x80, 45]
+			const stuffing = new Array<number>(40).fill(0xff)
+			const pes = concat([
+				new Uint8Array([...header, ...encodeTimestamp(0x2, T), ...stuffing]),
+				frame,
+			])
+			const result = demux(createStream().tables().pes(AUDIO_PID, pes))
+
+			deepEqual(result.defects, [])
+			deepEqual(audioTimes(result), [T])
+		})
+	})
+
 	describe(StreamDefectCode.PARTIAL_PES_PACKET, () => {
 		it('PARTIAL_PES_PACKET: the bytes of a PES packet with no start in the input are absent', () => {
 			const stream = createStream().tables()
@@ -869,12 +1020,94 @@ describe('createTsDemuxer defects', () => {
 			deepEqual(codesOf(demux(stream)), ['SCRAMBLED_PACKET', 'AUDIO_GAP'])
 		})
 
-		it('SCRAMBLED_PACKET: reports a scrambled packet with no payload', () => {
+		it('SCRAMBLED_PACKET: a scrambled packet with no payload has no report', () => {
 			const stream = build()
 			stream.packet({ pid: AUDIO_PID, adaptationOnly: true })
 			stream.packets[5][3] |= 0x40
 
-			deepEqual(demux(stream).defects, [{ code: 'SCRAMBLED_PACKET', pid: AUDIO_PID }])
+			deepEqual(demux(stream).defects, [])
+		})
+
+		// A video PES packet over 3 TS packets with a length of 0, and then `next` as one TS packet with the payload_unit_start_indicator.
+		function buildOpen(next: (stream: Stream) => void): Stream {
+			const stream = createStream()
+				.tables()
+				.video(T, T, [AUD, SPS, PPS, idr(400, 0)])
+			next(stream)
+			return stream
+		}
+
+		it('SCRAMBLED_PACKET: a scrambled packet with the payload_unit_start_indicator ends the PES packet in progress of its PID', () => {
+			const stream = buildOpen(open => {
+				open.video(T + FRAME, T + FRAME, deltaFrame(1))
+				open.packets[open.packets.length - 1][3] |= 0x80
+			})
+			// A packet with no payload_unit_start_indicator and no scrambling. Its payload belongs to no PES packet.
+			stream.packet({ pid: VIDEO_PID, payload: new Uint8Array(184).fill(0x55) })
+			stream.video(T + 2 * FRAME, T + 2 * FRAME, deltaFrame(2))
+			const result = demux(stream)
+
+			deepEqual(result.defects, [
+				{ code: 'SCRAMBLED_PACKET', pid: VIDEO_PID },
+				{ code: 'PARTIAL_PES_PACKET', pid: VIDEO_PID },
+			])
+			// The first PES packet ended at the scrambled packet, so the slice has no byte of the later packet.
+			deepEqual(
+				samplesOf(result, 'video').map(sample => [
+					sample.dts,
+					sample.units[sample.units.length - 1].length,
+				]),
+				[
+					[T, 400],
+					[T + 2 * FRAME, 16],
+				],
+			)
+		})
+
+		it('SCRAMBLED_PACKET: a scrambled packet with the payload_unit_start_indicator cuts a PES packet with a PES_packet_length', () => {
+			const stream = createStream()
+				.tables()
+				.audio(T, [adts(13, 1)])
+				// The first 184 bytes of a PES packet of 3 TS packets.
+				.pes(AUDIO_PID, buildPes(0xc0, adts(400, 2), { pts: T + AAC_FRAME }).subarray(0, 184))
+				.audio(T + 2 * AAC_FRAME, [adts(13, 3)])
+			stream.packets[stream.packets.length - 1][3] |= 0x80
+			stream.audio(T + 3 * AAC_FRAME, [adts(13, 4)])
+			const demuxer = create()
+			const result = demuxer.push(stream.bytes())
+
+			// The report of the cut PES packet comes at the scrambled packet, before the report of that packet.
+			deepEqual(codesOf(result).slice(0, 2), ['PARTIAL_PES_PACKET', 'SCRAMBLED_PACKET'])
+			deepEqual(audioTimes(collect([result, demuxer.flush()])), [T, T + AAC_FRAME])
+		})
+
+		it('SCRAMBLED_PACKET: a scrambled packet with no payload_unit_start_indicator ends no PES packet', () => {
+			const stream = createStream()
+				.tables()
+				.video(T, T, [AUD, SPS, PPS, idr(400, 0)])
+				.video(T + FRAME, T + FRAME, deltaFrame(1))
+			// The second of the 3 packets of the first PES packet.
+			stream.packets[3][3] |= 0x80
+			const result = demux(stream)
+
+			deepEqual(result.defects, [{ code: 'SCRAMBLED_PACKET', pid: VIDEO_PID }])
+			// The PES packet has the bytes of its first packet and of its third packet.
+			equal(samplesOf(result, 'video')[0].units[3].length, 400 - 184)
+		})
+
+		it('INVALID_ADAPTATION_FIELD: a packet with the payload_unit_start_indicator and an invalid adaptation field ends no PES packet', () => {
+			const demuxer = create()
+			const stream = buildOpen(open => {
+				open.video(T + FRAME, T + FRAME, deltaFrame(1))
+				const packet = open.packets[open.packets.length - 1]
+				// The adaptation_field_control 11 with an adaptation_field_length of 183.
+				packet[4] = 183
+			})
+			const result = demuxer.push(stream.bytes())
+
+			deepEqual(result.defects, [{ code: 'INVALID_ADAPTATION_FIELD', pid: VIDEO_PID }])
+			// The first PES packet is still in progress, so the push has no video sample and the flush ends it.
+			equal(samplesOf(demuxer.flush(), 'video')[0].units[3].length, 400)
 		})
 
 		it('SCRAMBLED_PACKET: does not report a packet of a PID that the demuxer does not read', () => {

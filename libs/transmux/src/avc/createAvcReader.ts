@@ -222,11 +222,13 @@ function describe(sps: AvcSps, spsList: ParameterSet[], ppsList: ParameterSet[])
 /**
  * Creates the reader of one H.264 stream. The reader follows RFC 826 contract rules 10, 11, 20, 21, 27, and 28.
  *
- * The reader keeps each SPS and each PPS by its id, as copies. A set with the id of an earlier set replaces that set.
- * A set that the reader cannot read is not kept, and neither is a set of more than 65,535 bytes.
- * The `avcC` box of a track has the sets that the reader holds after the first sample of the result.
- * The first slice of that sample names a PPS, and that PPS names the SPS of the track (ITU-T H.264, clause 7.4.1.2.1).
- * If the reader does not hold the PPS or the SPS, the last SPS of the stream is the SPS of the track.
+ * The reader keeps each SPS and each PPS that it reads by its id, as copies. A set with the id of an earlier set replaces that set.
+ * A set of a sample that is absent is kept too. A set that the reader cannot read is not kept, and neither is a set of more than 65,535 bytes.
+ * The first slice of a sample names a PPS, and that PPS names an SPS (ITU-T H.264, clause 7.4.1.2.1).
+ * If the reader does not keep that PPS or that SPS, the sample is absent. A sample with no slice takes the last SPS of the stream.
+ * The `avcC` box of a track has the sets that the reader keeps after the first sample of the result. The SPS of that sample is the SPS of the track.
+ *
+ * The reader keeps the fact that the stream has an access unit delimiter until `flush`.
  *
  * A NAL unit can continue in the next PES packet. A payload that does not start with a start code continues
  * the last NAL unit of the PES packet before it.
@@ -239,7 +241,7 @@ export function createAvcReader(): TrackReader {
 	// The last SPS of the stream that is in `spsList`.
 	let sps: AvcSps | undefined
 	let description: Description | undefined
-	// `true` after the first access unit delimiter.
+	// `true` after the first access unit delimiter since the last `flush`.
 	let delimited = false
 	// `true` after the first sample of the output.
 	let started = false
@@ -247,8 +249,10 @@ export function createAvcReader(): TrackReader {
 	let skipping = false
 	// The state of rule 27 for the sample in progress. `hasSps` is `true` after an SPS of the sample.
 	let hasSps = false
-	// The slices of the sample after an SPS: the index in `units` times 2, plus 1 if the SPS is in the PES packet of the slice.
+	// The index in `units` of each slice of the sample after an SPS.
 	let slices: number[] = []
+	// The parameter sets that the reader read outside a sample. They are kept when the next sample starts, and at `flush`.
+	let loose: Uint8Array[] = []
 	// The sample in progress. It waits for the DTS of the next sample.
 	let pending: MediaSample | undefined
 	// The bytes that the next payload can continue. The first piece starts with a start code.
@@ -327,7 +331,25 @@ export function createAvcReader(): TrackReader {
 		}
 	}
 
-	// RFC 826 contract rule 28. Returns the SPS that the first slice of `sample` names through its PPS.
+	function keepUnit(unit: Uint8Array): void {
+		const type = unit[0] & 0x1f
+
+		if (type === AVC_NAL_UNIT_TYPE_SPS) {
+			keepSet(spsList, unit, MAX_SPS_COUNT)
+		} else if (type === AVC_NAL_UNIT_TYPE_PPS) {
+			keepSet(ppsList, unit, MAX_PPS_COUNT)
+		}
+	}
+
+	function keepLoose(): void {
+		const units = loose
+
+		loose = []
+		units.forEach(keepUnit)
+	}
+
+	// RFC 826 contract rule 28. Returns the SPS that the first slice of `sample` names through its PPS,
+	// or `undefined` if the reader does not keep that PPS or that SPS. A sample with no slice has the last SPS of the stream.
 	function findActiveSps(sample: MediaSample): AvcSps | undefined {
 		for (const unit of sample.units) {
 			const type = unit[0] & 0x1f
@@ -340,7 +362,7 @@ export function createAvcReader(): TrackReader {
 			}
 		}
 
-		return undefined
+		return ppsList.length > 0 ? sps : undefined
 	}
 
 	function createTrack(pid: number, current: AvcSps): DemuxedTrack {
@@ -372,32 +394,21 @@ export function createAvcReader(): TrackReader {
 		const { pid, defects } = output
 
 		// RFC 826 contract rule 27. A slice can continue in the next PES packet, so the slice type is read here.
-		if (!sample.sync) {
-			let intra = false
-			let inter = false
+		if (!sample.sync && slices.length > 0) {
+			let intra = true
 
-			for (const slice of slices) {
-				if (!isIntraSlice(sample.units[slice >> 1])) {
-					inter = true
-				} else if (slice & 1) {
-					intra = true
-				}
+			for (const index of slices) {
+				intra = intra && isIntraSlice(sample.units[index])
 			}
 
-			sample.sync = intra && !inter
+			sample.sync = intra
 		}
 
-		for (const unit of sample.units) {
-			const type = unit[0] & 0x1f
+		sample.units.forEach(keepUnit)
 
-			if (type === AVC_NAL_UNIT_TYPE_SPS) {
-				keepSet(spsList, unit, MAX_SPS_COUNT)
-			} else if (type === AVC_NAL_UNIT_TYPE_PPS) {
-				keepSet(ppsList, unit, MAX_PPS_COUNT)
-			}
-		}
+		const active = findActiveSps(sample)
 
-		if (!sps || ppsList.length === 0) {
+		if (!active) {
 			addDefect(defects, STREAM_DEFECT_CODE_SAMPLE_WITHOUT_PARAMETER_SET, pid, sample.pts)
 			return
 		}
@@ -415,7 +426,7 @@ export function createAvcReader(): TrackReader {
 		let track = output.track
 
 		if (!track) {
-			track = output.track = createTrack(pid, findActiveSps(sample) || sps)
+			track = output.track = createTrack(pid, active)
 		}
 
 		track.samples.push(sample)
@@ -450,6 +461,7 @@ export function createAvcReader(): TrackReader {
 			endSample(pending, lastDuration, output)
 		}
 
+		keepLoose()
 		previousDts = dts
 		pending = { pts, dts, duration: 0, sync: false, units: [] }
 		hasSps = false
@@ -470,15 +482,16 @@ export function createAvcReader(): TrackReader {
 		const count = units.length
 		let index = 0
 		let startedHere = false
-		// `true` after an SPS that starts in this PES packet.
-		let spsHere = false
 
 		// The first unit of joined bytes is the last unit of the previous payload, with its new bytes.
+		// That unit is the last unit of the sample in progress, the last unit of `loose`, or a unit that is absent.
 		if (joined && count > 0 && lastUnit) {
-			const list = pending ? pending.units : undefined
+			const list = pending && pending.units
 
 			if (list && list[list.length - 1] === lastUnit) {
 				list[list.length - 1] = units[0]
+			} else if (loose[loose.length - 1] === lastUnit) {
+				loose[loose.length - 1] = units[0]
 			}
 
 			index = 1
@@ -515,15 +528,9 @@ export function createAvcReader(): TrackReader {
 			open = []
 		}
 
-		// `true` if a delimiter starts in this PES packet. Each sample of the PES packet then starts at a delimiter.
-		let delimiterHere = false
-
-		for (let i = index; i < count && !delimiterHere; i++) {
-			delimiterHere = (units[i][0] & 0x1f) === AVC_NAL_UNIT_TYPE_AUD
-		}
-
-		if (delimiterHere) {
-			delimited = true
+		// With a delimiter in the PES packet, each sample of the PES packet starts at a delimiter.
+		for (let i = index; i < count && !delimited; i++) {
+			delimited = (units[i][0] & 0x1f) === AVC_NAL_UNIT_TYPE_AUD
 		}
 
 		for (; index < count; index++) {
@@ -537,24 +544,10 @@ export function createAvcReader(): TrackReader {
 
 			startedHere = true
 
-			if (type === AVC_NAL_UNIT_TYPE_SPS) {
-				spsHere = true
-			}
-
-			if (skipping) {
-				continue
-			}
-
-			// With no sample in progress, a parameter set before the first delimiter goes to the kept sets and to no sample.
-			if (!pending) {
-				if (!delimiterHere) {
-					continue
-				}
-
-				if (type === AVC_NAL_UNIT_TYPE_SPS) {
-					keepSet(spsList, unit, MAX_SPS_COUNT)
-				} else if (type === AVC_NAL_UNIT_TYPE_PPS) {
-					keepSet(ppsList, unit, MAX_PPS_COUNT)
+			// A parameter set outside a sample goes to the kept sets and to no sample. Every other NAL unit there is absent.
+			if (skipping || !pending) {
+				if (type === AVC_NAL_UNIT_TYPE_SPS || type === AVC_NAL_UNIT_TYPE_PPS) {
+					loose.push(unit)
 				}
 
 				continue
@@ -565,8 +558,8 @@ export function createAvcReader(): TrackReader {
 				hasSps = true
 			} else if (type === AVC_NAL_UNIT_TYPE_IDR_SLICE) {
 				pending.sync = true
-			} else if (type === AVC_NAL_UNIT_TYPE_NON_IDR_SLICE && (spsHere || hasSps)) {
-				slices.push(pending.units.length * 2 + (spsHere ? 1 : 0))
+			} else if (type === AVC_NAL_UNIT_TYPE_NON_IDR_SLICE && hasSps) {
+				slices.push(pending.units.length)
 			}
 
 			pending.units.push(unit)
@@ -609,6 +602,9 @@ export function createAvcReader(): TrackReader {
 				endSample(pending, lastDuration, output)
 			}
 
+			keepLoose()
+			// RFC 826 contract rule 20.
+			delimited = false
 			pending = undefined
 			open = []
 			lastUnit = undefined

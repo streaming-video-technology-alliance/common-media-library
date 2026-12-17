@@ -6,6 +6,8 @@
 export type PesPacket = {
 	/** The stream_id. */
 	readonly streamId: number
+	/** The PES_packet_length. 0 states no length, which is allowed only for a video elementary stream. */
+	readonly packetLength: number
 	/**
 	 * `false` when the stream_id has no optional header in Table 2-21 of ITU-T H.222.0, such as a padding_stream.
 	 * The packet then has no PTS, and its bytes are no elementary stream data.

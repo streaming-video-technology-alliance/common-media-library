@@ -10,7 +10,7 @@ import {
 import { deepEqual, equal, ok, throws } from 'node:assert'
 import { describe, it } from 'vite-plus/test'
 import { buildSps } from './avc/buildSps.ts'
-import { buildPes, concat } from './ts/tsBytes.ts'
+import { buildPes, buildPmt, concat, withPointer } from './ts/tsBytes.ts'
 import {
 	AAC,
 	AAC_FRAME,
@@ -23,6 +23,7 @@ import {
 	codesOf,
 	collect,
 	createStream,
+	DEFAULT_STREAMS,
 	deltaFrame,
 	FRAME,
 	H264,
@@ -102,6 +103,150 @@ describe('createTsDemuxer contract', () => {
 				.video(T, T, keyFrame())
 
 			equal(demux(stream).tracks[0].pid, VIDEO_PID)
+		})
+
+		it('rule 1: the first program is the first program of the PAT section with the lowest section_number that has a program', () => {
+			// The section 0 has the network PID only. The sections arrive in the order 1, 2, 0.
+			const stream = createStream()
+				.pat([[2, 0x1001]], { sectionNumber: 1 })
+				.pat([[1, PMT_PID]], { sectionNumber: 2 })
+				.pat([[0, 0x10]], { sectionNumber: 0 })
+				.pmt()
+				.pmt([{ streamType: H264, pid: 0x200 }], 0x1001, { id: 2 })
+				.video(T, T, keyFrame())
+				.video(T, T, keyFrame(), 0x200)
+				.video(T + FRAME, T + FRAME, deltaFrame(), 0x200)
+			const result = demux(stream)
+
+			deepEqual(result.defects, [])
+			equal(result.tracks.length, 1)
+			equal(result.tracks[0].pid, 0x200)
+			equal(result.tracks[0].samples.length, 2)
+		})
+
+		it('rule 1: the demuxer selects the program only after it has every PAT section with a lower section_number', () => {
+			const build = (): Stream =>
+				createStream()
+					.pat([[1, PMT_PID]], { sectionNumber: 1 })
+					.pmt()
+					.video(T, T, keyFrame())
+
+			throws(
+				() => demux(build()),
+				(error: unknown) =>
+					error instanceof TransmuxError && error.code === 'PROGRAM_TABLE_MISSING',
+			)
+
+			// The section 0 arrives after the media packets. The demuxer keeps those packets (rule 3).
+			const result = demux(build().pat([[0, 0x10]], { sectionNumber: 0 }))
+
+			deepEqual(result.defects, [])
+			equal(result.tracks[0].pid, VIDEO_PID)
+			equal(result.tracks[0].samples.length, 1)
+		})
+
+		it('rule 1: a PAT section with a lower section_number and a program replaces the first program', () => {
+			const stream = createStream()
+				.pat([[0, 0x10]], { sectionNumber: 0 })
+				.pat([[1, PMT_PID]], { sectionNumber: 2 })
+				.pmt()
+				.video(T, T, keyFrame())
+				.pat([[2, 0x1001]], { sectionNumber: 1 })
+				.pmt([{ streamType: H264, pid: 0x200 }], 0x1001, { id: 2 })
+				.video(T + FRAME, T + FRAME, keyFrame(1), 0x200)
+			const result = demux(stream)
+
+			// The demuxer waits for the section 1, so the program 1 is never the first program.
+			deepEqual(result.defects, [])
+			deepEqual(
+				result.tracks.map(track => [track.pid, track.samples.length]),
+				[[0x200, 1]],
+			)
+		})
+
+		it('rule 1: a PAT section with another version_number removes the sections of the earlier version', () => {
+			const stream = createStream()
+				.pat([[1, PMT_PID]])
+				// The version 1 has no program in its section 0, and the program 2 in its section 1.
+				.pat([[0, 0x10]], { version: 1, sectionNumber: 0 })
+				.pat([[2, 0x1001]], { version: 1, sectionNumber: 1 })
+				// The section 1 of the version 2 arrives with no section 0 of that version.
+				// The section 0 of the version 1 does not count, so the demuxer waits and the program 2 stays.
+				.pat([[1, PMT_PID]], { version: 2, sectionNumber: 1 })
+				.pmt()
+				.pmt([{ streamType: H264, pid: 0x200 }], 0x1001, { id: 2 })
+				.video(T, T, keyFrame())
+				.video(T, T, keyFrame(), 0x200)
+			const result = demux(stream)
+
+			equal(result.tracks.length, 1)
+			equal(result.tracks[0].pid, 0x200)
+		})
+
+		it('rule 1: a section on the PMT PID with another program_number is not the PMT', () => {
+			// Both programs have their PMT on the same PID.
+			const build = (): Stream =>
+				createStream()
+					.pat([
+						[1, PMT_PID],
+						[2, PMT_PID],
+					])
+					.pmt([{ streamType: H264, pid: 0x200 }], PMT_PID, { id: 2 })
+			const stream = build().pmt().video(T, T, keyFrame()).video(T, T, keyFrame(), 0x200)
+			const result = demux(stream)
+
+			deepEqual(result.defects, [])
+			deepEqual(
+				result.tracks.map(track => track.pid),
+				[VIDEO_PID],
+			)
+
+			// With no PMT of the program 1, the input has no PMT.
+			throws(
+				() => demux(build().video(T, T, keyFrame(), 0x200)),
+				(error: unknown) =>
+					error instanceof TransmuxError && error.code === 'PROGRAM_TABLE_MISSING',
+			)
+		})
+
+		it('rule 1: reads a PMT that is the second section of a packet', () => {
+			const stream = createStream().pat()
+			stream.packet({
+				pid: PMT_PID,
+				unitStart: true,
+				payload: concat([
+					withPointer(buildPmt([{ streamType: H264, pid: 0x200 }], true, { id: 2 })),
+					buildPmt(DEFAULT_STREAMS),
+				]),
+			})
+			stream.video(T, T, keyFrame()).video(T, T, keyFrame(), 0x200)
+			const result = demux(stream)
+
+			deepEqual(result.defects, [])
+			deepEqual(
+				result.tracks.map(track => track.pid),
+				[VIDEO_PID],
+			)
+		})
+
+		it('rule 1: does not read a section after a stuffing byte 0xFF', () => {
+			const stream = createStream().pat()
+			stream.packet({
+				pid: PMT_PID,
+				unitStart: true,
+				payload: concat([
+					withPointer(buildPmt([{ streamType: H264, pid: 0x200 }], true, { id: 2 })),
+					new Uint8Array([0xff]),
+					buildPmt(DEFAULT_STREAMS),
+				]),
+			})
+			stream.video(T, T, keyFrame())
+
+			throws(
+				() => demux(stream),
+				(error: unknown) =>
+					error instanceof TransmuxError && error.code === 'PROGRAM_TABLE_MISSING',
+			)
 		})
 
 		it('rule 1: throws for packets of another length', () => {
@@ -875,7 +1020,35 @@ describe('createTsDemuxer contract', () => {
 			equal(samplesOf(demuxer.flush(stream.bytes()), 'video').length, 2)
 		})
 
-		it('rule 20: without reset, a PES packet with no delimiter starts no sample', () => {
+		it('rule 20: flush removes the fact that the stream has an access unit delimiter', () => {
+			const demuxer = create()
+			demuxer.flush(videoStream(2).bytes())
+			const stream = createStream()
+				.tables()
+				.video(T + 2 * FRAME, T + 2 * FRAME, [SPS, PPS, idr(24, 0)])
+				.video(T + 3 * FRAME, T + 3 * FRAME, [nonIdr(16, 1)])
+			const result = demuxer.flush(stream.bytes())
+
+			deepEqual(result.defects, [])
+			deepEqual(
+				samplesOf(result, 'video').map(sample => sample.units.map(unit => unit[0] & 0x1f)),
+				[[7, 8, 5], [1]],
+			)
+		})
+
+		it('rule 20: push keeps the fact that the stream has an access unit delimiter', () => {
+			const demuxer = create()
+			const first = createStream().tables().video(T, T, keyFrame(0))
+			const second = createStream().video(T + FRAME, T + FRAME, [nonIdr(16, 1)])
+			const result = collect([demuxer.push(first.bytes()), demuxer.flush(second.bytes())])
+
+			deepEqual(
+				samplesOf(result, 'video').map(sample => sample.units.length),
+				[5],
+			)
+		})
+
+		it('rule 20: after a delimiter of the same input, a PES packet with no delimiter starts no sample', () => {
 			const demuxer = create()
 			demuxer.flush(videoStream(2).bytes())
 			const stream = createStream()
@@ -1282,10 +1455,67 @@ describe('createTsDemuxer contract', () => {
 			)
 		})
 
+		it('rule 25: a packet that repeats the counter with other bytes is not a duplicate packet, and the result reports CONTINUITY_ERROR', () => {
+			const stream = createStream().tables().video(T, T, keyFrame(0))
+			// The packet repeats the counter 0 of the packet before it, with the next PES packet as its payload.
+			stream.packet({
+				pid: VIDEO_PID,
+				counter: 0,
+				unitStart: true,
+				payload: buildPes(0xe0, annexB(deltaFrame(1)), { pts: T + FRAME, bounded: false }),
+			})
+			const result = demux(stream)
+
+			deepEqual(result.defects, [{ code: 'CONTINUITY_ERROR', pid: VIDEO_PID }])
+			deepEqual(
+				samplesOf(result, 'video').map(sample => sample.pts),
+				[T, T + FRAME],
+			)
+		})
+
+		it('rule 25: a duplicate packet can have other PCR fields', () => {
+			const build = (pcr: number[]): Uint8Array => {
+				const stream = createStream().packet({
+					pid: VIDEO_PID,
+					counter: 1,
+					randomAccess: true,
+					unitStart: true,
+					payload: buildPes(0xe0, annexB(deltaFrame(1)), { pts: T + FRAME, bounded: false }),
+				})
+				const [packet] = stream.packets
+
+				// The adaptation field has stuffing bytes. The PCR_flag makes the first 6 of them the PCR fields.
+				ok(packet[4] > 7)
+				packet[5] |= 0x10
+				packet.set(pcr, 6)
+				return packet
+			}
+			const stream = createStream().tables().video(T, T, keyFrame(0))
+			stream.packets.push(build([1, 2, 3, 4, 5, 6]), build([1, 2, 3, 4, 5, 7]))
+			const result = demux(stream)
+
+			deepEqual(result.defects, [])
+			deepEqual(
+				samplesOf(result, 'video').map(sample => [sample.pts, sample.units.length]),
+				[
+					[T, 4],
+					[T + FRAME, 2],
+				],
+			)
+
+			// With another byte after the PCR fields, the packet stays. The stream then has two PES packets with the same DTS.
+			const other = createStream().tables().video(T, T, keyFrame(0))
+			other.packets.push(build([1, 2, 3, 4, 5, 6]), build([1, 2, 3, 4, 5, 6, 0xfe]))
+			throws(
+				() => demux(other),
+				(error: unknown) => error instanceof TransmuxError && error.code === 'DTS_NOT_INCREASING',
+			)
+		})
+
 		it('rule 25: a packet with the discontinuity indicator can be a duplicate packet, and the demuxer removes it', () => {
 			const next = buildPes(0xe0, annexB(deltaFrame(1)), { pts: T + FRAME, bounded: false })
 			const stream = createStream().tables().video(T, T, keyFrame(0))
-			// The packet repeats the counter 0 of the packet before it. Its payload is absent.
+			// The packet repeats the counter 0 of the packet before it. With the discontinuity indicator, the counter is enough.
 			stream.packet({
 				pid: VIDEO_PID,
 				counter: 0,
@@ -1396,6 +1626,116 @@ describe('createTsDemuxer contract', () => {
 		})
 	})
 
+	describe('rule 29: a PMT section that is not a PMT, and a PMT with no stream entry', () => {
+		function isTableMissing(error: unknown): boolean {
+			return error instanceof TransmuxError && error.code === 'PROGRAM_TABLE_MISSING'
+		}
+
+		// The PAT, a PMT that `change` edits, and one video sample.
+		function build(change: (section: Uint8Array) => void): Stream {
+			const stream = createStream().tables().video(T, T, keyFrame(0))
+			const packet = stream.packets[1]
+
+			// The payload is a pointer_field of 0 and the section, at the end of the packet.
+			change(packet.subarray(packet.length - buildPmt(DEFAULT_STREAMS).length))
+			return stream
+		}
+
+		it('rule 29: a PMT section with a program_info_length that passes the end of the section is not a PMT', () => {
+			const stream = build(section => {
+				equal(section[0], 0x02)
+				// The two stream entries have 10 bytes before the CRC_32.
+				section[11] = 11
+			})
+
+			throws(() => demux(stream), isTableMissing)
+			// The demuxer waits for the next PMT and keeps the packets (rule 3).
+			deepEqual(demux(stream.pmt()).defects, [])
+		})
+
+		it('rule 29: a section with a section_syntax_indicator of 0 is not a PAT or a PMT, with no report', () => {
+			for (const index of [0, 1]) {
+				const stream = createStream().tables().video(T, T, keyFrame(0))
+				const packet = stream.packets[index]
+				const section = packet.subarray(packet.length - (index === 0 ? 16 : 26))
+
+				equal(section[0], index === 0 ? 0x00 : 0x02)
+				section[1] &= 0x7f
+				throws(() => demux(stream), isTableMissing)
+				deepEqual(demux(stream.tables()).defects, [])
+			}
+		})
+
+		it('rule 29: a section with a length field whose first two bits are not 00 is not a PMT, with no report', () => {
+			// The section_length, the program_info_length, and the ES_info_length of the first stream entry.
+			for (const offset of [1, 10, 15]) {
+				const stream = build(section => {
+					section[offset] |= 0x04
+				})
+
+				throws(() => demux(stream), isTableMissing)
+				deepEqual(demux(stream.pmt()).defects, [])
+			}
+		})
+
+		it('rule 29: a first PMT with no stream entry gives no error, and the demuxer waits for the next PMT', () => {
+			const stream = createStream().pat().pmt([]).video(T, T, keyFrame(0))
+
+			throws(() => demux(stream), isTableMissing)
+
+			const result = demux(stream.pmt())
+			deepEqual(result.defects, [])
+			equal(samplesOf(result, 'video').length, 1)
+		})
+
+		it('rule 29: a PMT with no stream entry ends the PES packets in progress, and the demuxer waits for the next PMT', () => {
+			const stream = createStream()
+				.tables()
+				.video(T, T, keyFrame(0))
+				.audio(T, [adts(13, 1)])
+				// An audio PES packet that is not complete at the PMT.
+				.audio(T + AAC_FRAME, [adts(400, 2)])
+			stream.packets.pop()
+			stream
+				.pmt([])
+				.video(T + FRAME, T + FRAME, deltaFrame(1))
+				.pmt()
+				.video(T + 2 * FRAME, T + 2 * FRAME, deltaFrame(2))
+			const result = demux(stream)
+
+			// The video PES packet with a length of 0 is complete at the PMT. The audio PES packet is not.
+			deepEqual(result.defects, [{ code: 'PARTIAL_PES_PACKET', pid: AUDIO_PID }])
+			// The demuxer keeps the packets between the two PMT sections (rule 3).
+			deepEqual(
+				samplesOf(result, 'video').map(sample => sample.dts),
+				[T, T + FRAME, T + 2 * FRAME],
+			)
+			equal(samplesOf(result, 'audio').length, 1)
+			equal(result.tracks.length, 2)
+		})
+
+		it('rule 29: throws PROGRAM_TABLE_MISSING at flush if no PMT with a stream entry follows a PMT with no stream entry', () => {
+			const demuxer = create()
+			const stream = createStream().tables().video(T, T, keyFrame(0)).pmt([])
+
+			// push returns the samples before the PMT with no stream entry.
+			equal(samplesOf(demuxer.push(stream.bytes()), 'video').length, 0)
+			throws(() => demuxer.flush(), isTableMissing)
+		})
+
+		it('rule 29: a PMT with stream entries and no supported codec throws NO_SUPPORTED_STREAM', () => {
+			const stream = createStream()
+				.tables()
+				.video(T, T, keyFrame(0))
+				.pmt([{ streamType: AC3, pid: 0x300 }])
+
+			throws(
+				() => demux(stream),
+				(error: unknown) => error instanceof TransmuxError && error.code === 'NO_SUPPORTED_STREAM',
+			)
+		})
+	})
+
 	describe('rules 20 and 21: NAL units before the first access unit delimiter of a PES packet', () => {
 		const SEI = new Uint8Array([0x06, 0x05, 0x01, 0xaa, 0x80])
 
@@ -1446,22 +1786,25 @@ describe('createTsDemuxer contract', () => {
 			deepEqual(Array.from(samplesOf(result, 'video')[0].units[1]), Array.from(nonIdr(16, 2)))
 		})
 
-		it('rule 20: a NAL unit of a PES packet with no delimiter, with no open sample, is absent with no report', () => {
-			const demuxer = create()
-			demuxer.flush(videoStream(2).bytes())
+		it('rule 20: an SPS and a PPS of a PES packet with no delimiter, with no open sample, go to the kept sets, and every other NAL unit there is absent', () => {
+			// The first PES packet has a delimiter and no PTS. Its sample is absent, so no sample is open.
 			const stream = createStream()
 				.tables()
-				.video(T + 2 * FRAME, T + 2 * FRAME, [SPS_BASELINE, PPS_BASELINE, nonIdr(16, 7)])
+				.video(undefined, undefined, [AUD, nonIdr(16, 6)])
+				.video(T + FRAME, T + FRAME, [SPS_BASELINE, PPS_BASELINE, nonIdr(16, 7)])
+				.video(T + 2 * FRAME, T + 2 * FRAME, [AUD, idr(24, 2)])
 				.video(T + 3 * FRAME, T + 3 * FRAME, deltaFrame(3))
-			const result = demuxer.flush(stream.bytes())
+			const result = demux(stream)
 
-			deepEqual(result.defects, [])
+			deepEqual(result.defects, [{ code: 'PES_WITHOUT_PTS', pid: VIDEO_PID }])
 			deepEqual(
 				samplesOf(result, 'video').map(sample => sample.units.map(unit => unit[0] & 0x1f)),
-				[[9, 1]],
+				[
+					[9, 5],
+					[9, 1],
+				],
 			)
-			// The stream has delimiters, so the PES packet starts no sample. Its SPS is not kept.
-			equal(result.tracks[0].codec, 'avc1.64000b')
+			equal(result.tracks[0].codec, 'avc1.42c01e')
 		})
 
 		it('rule 20: with a delimiter in the first PES packet of a stream, no sample starts at the PES packet', () => {

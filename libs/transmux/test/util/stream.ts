@@ -16,6 +16,7 @@ import {
 	buildPmt,
 	concat,
 	type PacketOptions,
+	type SectionFields,
 	withPointer,
 } from '../ts/tsBytes.ts'
 
@@ -50,25 +51,39 @@ export const SPS_BASELINE: Uint8Array = new Uint8Array([
 ])
 export const PPS_BASELINE: Uint8Array = new Uint8Array([0x68, 0xcb, 0x8c, 0xb2])
 
-/** A coded slice of an IDR picture with `size` bytes. The bytes hold no start code. */
+/**
+ * A coded I slice of an IDR picture with `size` bytes. The bytes hold no start code.
+ * The `first_mb_in_slice` and the `pic_parameter_set_id` are 0.
+ */
 export function idr(size = 24, seed = 1): Uint8Array {
-	return slice(0x65, size, seed)
+	return sliceOf(2, size, seed, 0x65)
 }
 
-/** A coded slice of a non-IDR picture with `size` bytes. The bytes hold no start code. */
+/**
+ * A coded P slice of a non-IDR picture with `size` bytes. The bytes hold no start code.
+ * The `first_mb_in_slice` and the `pic_parameter_set_id` are 0.
+ */
 export function nonIdr(size = 16, seed = 1): Uint8Array {
-	return slice(0x41, size, seed)
+	return sliceOf(0, size, seed)
 }
 
-/** A coded slice of a non-IDR picture with the `slice_type`, from 0 to 9. The `first_mb_in_slice` is 0. */
-export function sliceOf(sliceType: number, size = 16, seed = 1): Uint8Array {
-	const bytes = slice(0x41, size, seed)
+/**
+ * A coded slice with the `slice_type`, from 0 to 9, and at least 3 bytes.
+ * The `first_mb_in_slice` and the `pic_parameter_set_id` are 0.
+ */
+export function sliceOf(sliceType: number, size = 16, seed = 1, header = 0x41): Uint8Array {
+	const bytes = slice(header, size, seed)
 	const code = sliceType + 1
 	const zeros = Math.floor(Math.log2(code))
 	const length = 2 * zeros + 2
 
-	// The bit 1 is the ue(v) code of 0. The ue(v) code of the type follows.
+	// The bit 1 is the ue(v) code of 0. The ue(v) code of the type follows, and then the bit 1 again.
 	bytes[1] = ((1 << (length - 1)) | code) << (8 - length)
+	if (length < 8) {
+		bytes[1] |= 1 << (7 - length)
+	} else {
+		bytes[2] |= 0x80
+	}
 	return bytes
 }
 
@@ -153,9 +168,9 @@ export type Stream = {
 	/** Adds one packet. The continuity counter follows the PID unless `options.counter` has a value. */
 	packet(options: PacketOptions): Stream
 	/** Adds the PAT, with the PMT on `PMT_PID`. */
-	pat(programs?: [number, number][]): Stream
-	/** Adds the PMT. */
-	pmt(streams?: StreamEntry[], pid?: number): Stream
+	pat(programs?: [number, number][], fields?: SectionFields): Stream
+	/** Adds the PMT. The program_number is `fields.id`, and 1 with no value. */
+	pmt(streams?: StreamEntry[], pid?: number, fields?: SectionFields): Stream
 	/** Adds the PAT and the PMT. */
 	tables(streams?: StreamEntry[]): Stream
 	/** Adds the packets of one PES packet. */
@@ -192,12 +207,20 @@ export function createStream(): Stream {
 			return stream
 		},
 
-		pat(programs = [[1, PMT_PID]]) {
-			return stream.packet({ pid: 0, payload: withPointer(buildPat(programs)), unitStart: true })
+		pat(programs = [[1, PMT_PID]], fields) {
+			return stream.packet({
+				pid: 0,
+				payload: withPointer(buildPat(programs, fields)),
+				unitStart: true,
+			})
 		},
 
-		pmt(streams = DEFAULT_STREAMS, pid = PMT_PID) {
-			return stream.packet({ pid, payload: withPointer(buildPmt(streams)), unitStart: true })
+		pmt(streams = DEFAULT_STREAMS, pid = PMT_PID, fields) {
+			return stream.packet({
+				pid,
+				payload: withPointer(buildPmt(streams, true, fields)),
+				unitStart: true,
+			})
 		},
 
 		tables(streams) {

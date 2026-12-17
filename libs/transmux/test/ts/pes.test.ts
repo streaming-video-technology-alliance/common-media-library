@@ -187,6 +187,61 @@ describe('readPesPacket', () => {
 		equal(readPesPacket(new Uint8Array([0, 0, 1, 0xe0, 0, 2, 0x80, 0])), undefined)
 	})
 
+	it('reads the PES_packet_length', () => {
+		equal(readPesPacket(buildPes(0xc0, counting(30), { pts: 1 }))?.packetLength, 38)
+		equal(readPesPacket(buildPes(0xe0, counting(30), { pts: 1, bounded: false }))?.packetLength, 0)
+		equal(readPesPacket(new Uint8Array([0, 0, 1, 0xbe, 0, 3, 0x81, 2, 3]))?.packetLength, 3)
+	})
+
+	it('returns undefined for the PTS_DTS_flags 01', () => {
+		const pes = buildPes(0xc0, counting(30), { pts: 9000 })
+		equal(readPesPacket(pes)?.pts, 9000)
+		pes[7] = 0x40
+		equal(readPesPacket(pes), undefined)
+	})
+
+	it('returns undefined for a PTS or a DTS with a wrong prefix', () => {
+		// The PTS of the flags 10 has the prefix 0010.
+		const single = buildPes(0xc0, counting(30), { pts: 9000 })
+		for (const prefix of [0, 1, 3, 4, 15]) {
+			const changed = single.slice()
+			changed[9] = (prefix << 4) | (changed[9] & 0x0f)
+			equal(readPesPacket(changed), undefined)
+		}
+
+		// The flags 11 have a PTS with the prefix 0011 and a DTS with the prefix 0001.
+		const both = buildPes(0xe0, counting(30), { pts: 9000, dts: 6000 })
+		for (const [offset, prefixes] of [
+			[9, [0, 1, 2]],
+			[14, [0, 2, 3]],
+		] as const) {
+			for (const prefix of prefixes) {
+				const changed = both.slice()
+				changed[offset] = (prefix << 4) | (changed[offset] & 0x0f)
+				equal(readPesPacket(changed), undefined)
+			}
+		}
+		equal(readPesPacket(both)?.dts, 6000)
+	})
+
+	it('returns undefined for a marker bit of 0 in the PTS or the DTS', () => {
+		const both = buildPes(0xe0, counting(30), { pts: 9000, dts: 6000 })
+		for (const offset of [9, 11, 13, 14, 16, 18]) {
+			const changed = both.slice()
+			changed[offset] &= 0xfe
+			equal(readPesPacket(changed), undefined)
+		}
+	})
+
+	it('does not count the stuffing bytes of the header', () => {
+		// The header has 40 stuffing bytes after the PTS. ITU-T H.222.0 allows 32.
+		const header = [0, 0, 1, 0xc0, 0, 3 + 45 + 4, 0x80, 0x80, 45, ...encodeTimestamp(0x2, 9000)]
+		const stuffing = new Array<number>(40).fill(0xff)
+		const packet = readPesPacket(new Uint8Array([...header, ...stuffing, 1, 2, 3, 4]))
+		equal(packet?.pts, 9000)
+		deepEqual(Array.from(packet?.payload ?? []), [1, 2, 3, 4])
+	})
+
 	it('returns undefined without the packet_start_code_prefix', () => {
 		equal(readPesPacket(new Uint8Array([0, 0, 2, 0xe0, 0, 0, 0x80, 0, 0])), undefined)
 	})

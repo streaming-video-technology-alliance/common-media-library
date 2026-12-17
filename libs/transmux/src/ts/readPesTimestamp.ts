@@ -3,9 +3,7 @@
  *
  * The field holds bits 32 to 30, bits 29 to 15, and bits 14 to 0, each group followed by a marker bit.
  * The result can exceed 2^32, so the top 3 bits use a multiplication and not a bitwise operator.
- * The marker bits are not checked.
- *
- * The 4 bits before bits 32 to 30 are not checked either.
+ * `readPesPacket` checks the marker bits and the 4 bits before bits 32 to 30.
  *
  * Source: ITU-T H.222.0 (08/2023), which is also ISO/IEC 13818-1:2023, Table 2-21 of clause 2.4.3.6.
  *

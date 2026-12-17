@@ -15,6 +15,7 @@ import {
 	H264,
 	idr,
 	keyFrame,
+	nonIdr,
 	PPS,
 	PPS_BASELINE,
 	samplesOf,
@@ -101,7 +102,7 @@ describe('avcCodec', () => {
 		)
 	})
 
-	it('a sample is a sync sample if an SPS is in the same PES packet and every slice after that SPS is an I slice or an SI slice', () => {
+	it('a sample is a sync sample if it has an SPS and every slice after that SPS is an I slice or an SI slice', () => {
 		const stream = createStream()
 			.tables(TABLES)
 			.video(T, T, [AUD, SPS, PPS, sliceOf(7), sliceOf(7, 16, 2)])
@@ -189,7 +190,7 @@ describe('avcCodec', () => {
 		)
 	})
 
-	it('a sample with one I slice or one SI slice is a sync sample if an SPS is in the same PES packet', () => {
+	it('a sample with one I slice or one SI slice after an SPS is a sync sample', () => {
 		const stream = createStream().tables(TABLES)
 
 		for (let sliceType = 0; sliceType <= 9; sliceType++) {
@@ -204,7 +205,7 @@ describe('avcCodec', () => {
 		)
 	})
 
-	it('a sample with an I slice is not a sync sample if no SPS is in the same PES packet', () => {
+	it('a sample with an I slice is not a sync sample if the sample has no SPS', () => {
 		const stream = createStream()
 			.tables(TABLES)
 			.video(T, T, keyFrame(0))
@@ -217,7 +218,7 @@ describe('avcCodec', () => {
 		)
 	})
 
-	it('a sample with an I slice is not a sync sample if the SPS is in another PES packet of the sample', () => {
+	it('a sample with an I slice is a sync sample if the SPS is in an earlier PES packet of the sample', () => {
 		const stream = createStream()
 			.tables(TABLES)
 			.video(T, T, keyFrame(0))
@@ -230,8 +231,28 @@ describe('avcCodec', () => {
 			samples.map(sample => [sample.sync, sample.units.length]),
 			[
 				[true, 4],
-				[false, 4],
+				[true, 4],
 			],
+		)
+	})
+
+	it('an SPS that continues in the next PES packet counts for the sample, and the reader keeps the whole SPS', () => {
+		const start = concat([annexB([AUD]), new Uint8Array([0, 0, 0, 1]), SPS.subarray(0, 10)])
+		const rest = concat([SPS.subarray(10), annexB([PPS, sliceOf(7)])])
+		const stream = createStream().tables(TABLES)
+
+		stream.pes(VIDEO_PID, buildPes(0xe0, start, { pts: T, bounded: false }))
+		stream.pes(VIDEO_PID, buildPes(0xe0, rest, { pts: T + 500, bounded: false }))
+		const result = demux(stream)
+
+		deepEqual(result.defects, [])
+		deepEqual(
+			samplesOf(result, 'video').map(sample => [sample.sync, sample.units.length]),
+			[[true, 4]],
+		)
+		deepEqual(
+			readConfig(result).sequenceParameterSets.map(set => Array.from(set)),
+			[Array.from(SPS)],
 		)
 	})
 
@@ -334,47 +355,131 @@ describe('avcCodec', () => {
 		)
 	})
 
-	it('describes a track with the last SPS of the stream if the first slice names a PPS that the demuxer does not keep', () => {
-		const second = buildSps({
-			profileIdc: 100,
-			levelIdc: 11,
-			seqParameterSetId: 1,
-			chromaFormatIdc: 1,
-			picWidthInMbsMinus1: 19,
-			picHeightInMapUnitsMinus1: 11,
-		})
-		const demuxer = createTsDemuxer({ codecs: [avcCodec] })
-		const widths = [
-			[AUD, SPS, PPS, idr()],
-			[AUD, second, idr()],
-			[AUD, SPS, idr()],
-		].map(
-			(units, index) =>
-				demuxer.flush(
-					createStream()
-						.tables(TABLES)
-						.video(T + index * FRAME, T + index * FRAME, units)
-						.bytes(),
-				).tracks[0].width,
-		)
+	it('a sample is absent if its first slice names a PPS that the demuxer does not keep', () => {
+		const stream = createStream()
+			.tables(TABLES)
+			.video(T, T, keyFrame(0))
+			.video(T + FRAME, T + FRAME, [AUD, sliceWith({ sliceType: 0, ppsId: 3 })])
+			.video(T + 2 * FRAME, T + 2 * FRAME, deltaFrame(2))
+		const result = demux(stream)
 
-		deepEqual(widths, [160, 320, 160])
+		deepEqual(result.defects, [
+			{ code: 'SAMPLE_WITHOUT_PARAMETER_SET', pid: VIDEO_PID, time: T + FRAME },
+		])
+		deepEqual(
+			samplesOf(result, 'video').map(sample => sample.dts),
+			[T, T + 2 * FRAME],
+		)
 	})
 
-	it('describes a track with the last SPS of the stream if the PPS names an SPS that the demuxer does not keep', () => {
+	it('a sample is absent if the PPS of its first slice names an SPS that the demuxer does not keep', () => {
 		// The PPS with the id 1 names the SPS with the id 5.
 		const pps = new Uint8Array([0x68, 0x46, 0xbc])
 		const stream = createStream()
 			.tables(TABLES)
 			.video(T, T, [AUD, SPS, PPS, pps, sliceWith({ sliceType: 7, ppsId: 1 }, 0x65)])
+			.video(T + FRAME, T + FRAME, keyFrame(1))
 		const result = demux(stream)
 
-		deepEqual(codesOf(result), [])
-		equal(result.tracks[0].width, 160)
+		deepEqual(result.defects, [{ code: 'SAMPLE_WITHOUT_PARAMETER_SET', pid: VIDEO_PID, time: T }])
+		deepEqual(
+			samplesOf(result, 'video').map(sample => sample.dts),
+			[T + FRAME],
+		)
 		equal(readConfig(result).pictureParameterSets.length, 2)
 	})
 
-	it('describes a track with the last SPS of the stream if the first sample has no slice', () => {
+	it('reads the PPS of the first slice of a sample, and not of a later slice', () => {
+		const stream = createStream()
+			.tables(TABLES)
+			.video(T, T, [AUD, SPS, PPS, idr(24, 0), sliceWith({ sliceType: 7, ppsId: 3 }, 0x65)])
+			.video(T + FRAME, T + FRAME, [AUD, sliceWith({ sliceType: 0, ppsId: 3 }), nonIdr()])
+		const result = demux(stream)
+
+		deepEqual(result.defects, [
+			{ code: 'SAMPLE_WITHOUT_PARAMETER_SET', pid: VIDEO_PID, time: T + FRAME },
+		])
+		deepEqual(
+			samplesOf(result, 'video').map(sample => sample.units.length),
+			[5],
+		)
+	})
+
+	it('keeps the SPS and the PPS of a sample that is absent for a PES packet with no PTS', () => {
+		const stream = createStream()
+			.tables(TABLES)
+			.video(undefined, undefined, [AUD, SPS, PPS, idr(24, 0)])
+			.video(T, T, [AUD, idr(24, 1)])
+		const result = demux(stream)
+
+		deepEqual(codesOf(result), ['PES_WITHOUT_PTS'])
+		equal(samplesOf(result, 'video').length, 1)
+		equal(result.tracks[0].width, 160)
+		deepEqual(Array.from(readConfig(result).pictureParameterSets[0]), Array.from(PPS))
+	})
+
+	it('keeps the SPS and the PPS of a sample that is absent for a PPS that the demuxer does not keep', () => {
+		const stream = createStream()
+			.tables(TABLES)
+			.video(T, T, [AUD, SPS, PPS, sliceWith({ sliceType: 7, ppsId: 3 }, 0x65)])
+			.video(T + FRAME, T + FRAME, [AUD, idr(24, 1)])
+		const result = demux(stream)
+
+		deepEqual(codesOf(result), ['SAMPLE_WITHOUT_PARAMETER_SET'])
+		equal(samplesOf(result, 'video').length, 1)
+		equal(result.tracks[0].width, 160)
+	})
+
+	it('a set of a sample that is absent replaces the kept set with the same id', () => {
+		const wide = buildSps({
+			profileIdc: 100,
+			levelIdc: 11,
+			seqParameterSetId: 0,
+			chromaFormatIdc: 1,
+			picWidthInMbsMinus1: 19,
+			picHeightInMapUnitsMinus1: 11,
+		})
+		const demuxer = createTsDemuxer({ codecs: [avcCodec] })
+		const first = demuxer.flush(createStream().tables(TABLES).video(T, T, keyFrame(0)).bytes())
+		const second = demuxer.flush(
+			createStream()
+				.tables(TABLES)
+				.video(undefined, undefined, [AUD, wide, idr(24, 1)])
+				.video(T + FRAME, T + FRAME, [AUD, idr(24, 2)])
+				.bytes(),
+		)
+
+		equal(first.tracks[0].width, 160)
+		deepEqual(codesOf(second), ['PES_WITHOUT_PTS'])
+		equal(second.tracks[0].width, 320)
+		deepEqual(
+			readConfig(second).sequenceParameterSets.map(set => Array.from(set)),
+			[Array.from(wide)],
+		)
+	})
+
+	it('keeps a parameter set outside a sample that continues in the next PES packet, with all its bytes', () => {
+		// The first PES packet has no PTS, so its sample is absent. Its SPS ends in the second PES packet.
+		const start = concat([annexB([AUD]), new Uint8Array([0, 0, 0, 1]), SPS.subarray(0, 10)])
+		const rest = concat([SPS.subarray(10), annexB([PPS, AUD, idr(24, 1)])])
+		const stream = createStream().tables(TABLES)
+
+		stream.pes(VIDEO_PID, buildPes(0xe0, start, { bounded: false }))
+		stream.pes(VIDEO_PID, buildPes(0xe0, rest, { pts: T, bounded: false }))
+		const result = demux(stream)
+
+		deepEqual(codesOf(result), ['PES_WITHOUT_PTS'])
+		deepEqual(
+			samplesOf(result, 'video').map(sample => sample.units.length),
+			[2],
+		)
+		deepEqual(
+			readConfig(result).sequenceParameterSets.map(set => Array.from(set)),
+			[Array.from(SPS)],
+		)
+	})
+
+	it('a sample with no slice takes the last SPS of the stream', () => {
 		const stream = createStream()
 			.tables(TABLES)
 			.video(T, T, [AUD, SPS, PPS, new Uint8Array([0x06, 0x05, 0x01, 0xaa, 0x80])])

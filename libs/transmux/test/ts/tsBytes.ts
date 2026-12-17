@@ -55,17 +55,26 @@ export function packetize(pid: number, data: Uint8Array, firstCounter = 0): Uint
 	return packets
 }
 
+/** The fields of a long section header. `id` is the transport_stream_id of a PAT and the program_number of a PMT. */
+export type SectionFields = { id?: number; version?: number; sectionNumber?: number }
+
 /** A PSI section with a long header, `body` after the last_section_number, and a CRC_32 of zeros. */
-export function buildSection(tableId: number, body: number[], current = true): Uint8Array {
+export function buildSection(
+	tableId: number,
+	body: number[],
+	current = true,
+	fields: SectionFields = {},
+): Uint8Array {
+	const { id = 1, version = 0, sectionNumber = 0 } = fields
 	const sectionLength = 5 + body.length + 4
 	return new Uint8Array([
 		tableId,
 		0xb0 | ((sectionLength >> 8) & 0x0f),
 		sectionLength & 0xff,
-		0x00,
-		0x01,
-		0xc0 | (current ? 1 : 0),
-		0x00,
+		id >> 8,
+		id & 0xff,
+		0xc0 | (version << 1) | (current ? 1 : 0),
+		sectionNumber,
 		0x00,
 		...body,
 		0,
@@ -83,18 +92,19 @@ export function withPointer(section: Uint8Array): Uint8Array {
 }
 
 /** A PAT with the given program_number and PID pairs. */
-export function buildPat(programs: [number, number][]): Uint8Array {
+export function buildPat(programs: [number, number][], fields?: SectionFields): Uint8Array {
 	const body: number[] = []
 	for (const [program, pid] of programs) {
 		body.push(program >> 8, program & 0xff, 0xe0 | (pid >> 8), pid & 0xff)
 	}
-	return buildSection(0x00, body)
+	return buildSection(0x00, body, true, fields)
 }
 
 /** A PMT with the given streams. */
 export function buildPmt(
 	streams: { streamType: number; pid: number; descriptors?: number[] }[],
 	current = true,
+	fields?: SectionFields,
 ): Uint8Array {
 	const body: number[] = [0xe1, 0x00, 0xf0, 0x00]
 	for (const { streamType, pid, descriptors = [] } of streams) {
@@ -107,7 +117,7 @@ export function buildPmt(
 		)
 		body.push(...descriptors)
 	}
-	return buildSection(0x02, body, current)
+	return buildSection(0x02, body, current, fields)
 }
 
 /** The 5-byte field of a 33-bit timestamp with the given 4-bit prefix. */

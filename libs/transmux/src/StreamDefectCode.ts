@@ -36,7 +36,7 @@ export const STREAM_DEFECT_CODE_AUDIO_OVERLAP = 'AUDIO_OVERLAP' as const
 export const STREAM_DEFECT_CODE_NO_SYNC_AT_START = 'NO_SYNC_AT_START' as const
 
 /**
- * Stream defect `SAMPLE_WITHOUT_PARAMETER_SET`: A video sample arrived before any SPS and PPS. The sample is absent.
+ * Stream defect `SAMPLE_WITHOUT_PARAMETER_SET`: The demuxer does not keep the PPS that the first slice of a video sample names, or the SPS that this PPS names. The sample is absent.
  *
  * @public
  */
@@ -79,7 +79,7 @@ export const STREAM_DEFECT_CODE_PTS_BEFORE_DTS = 'PTS_BEFORE_DTS' as const
 export const STREAM_DEFECT_CODE_INVALID_ADAPTATION_FIELD = 'INVALID_ADAPTATION_FIELD' as const
 
 /**
- * Stream defect `INVALID_PES_PACKET`: A PES packet does not start with the start code prefix, its header does not fit in the PES packet, or it lacks the bits '10' that its `stream_id` requires. The PES packet is absent.
+ * Stream defect `INVALID_PES_PACKET`: A PES packet does not start with the start code prefix, its header does not fit in the PES packet, or a field of its header has a value that ISO/IEC 13818-1 does not permit. The demuxer checks the bits '10', the `PTS_DTS_flags`, the PTS, the DTS, and a `PES_packet_length` of 0 outside a video stream. The PES packet is absent.
  *
  * @public
  */
@@ -100,7 +100,7 @@ export const STREAM_DEFECT_CODE_PARTIAL_PES_PACKET = 'PARTIAL_PES_PACKET' as con
 export const STREAM_DEFECT_CODE_PARTIAL_PACKET = 'PARTIAL_PACKET' as const
 
 /**
- * Stream defect `SCRAMBLED_PACKET`: A packet has a `transport_scrambling_control` other than 0. The packet is absent.
+ * Stream defect `SCRAMBLED_PACKET`: A packet with a payload has a `transport_scrambling_control` other than 0. The packet is absent.
  *
  * @public
  */
@@ -143,7 +143,7 @@ export const StreamDefectCode = {
 		STREAM_DEFECT_CODE_NO_SYNC_AT_START as typeof STREAM_DEFECT_CODE_NO_SYNC_AT_START,
 
 	/**
-	 * A video sample arrived before any SPS and PPS. The sample is absent.
+	 * The demuxer does not keep the PPS that the first slice of a video sample names, or the SPS that this PPS names. The sample is absent.
 	 */
 	SAMPLE_WITHOUT_PARAMETER_SET:
 		STREAM_DEFECT_CODE_SAMPLE_WITHOUT_PARAMETER_SET as typeof STREAM_DEFECT_CODE_SAMPLE_WITHOUT_PARAMETER_SET,
@@ -177,7 +177,7 @@ export const StreamDefectCode = {
 		STREAM_DEFECT_CODE_INVALID_ADAPTATION_FIELD as typeof STREAM_DEFECT_CODE_INVALID_ADAPTATION_FIELD,
 
 	/**
-	 * A PES packet does not start with the start code prefix, its header does not fit in the PES packet, or it lacks the bits '10' that its `stream_id` requires. The PES packet is absent.
+	 * A PES packet does not start with the start code prefix, its header does not fit in the PES packet, or a field of its header has a value that ISO/IEC 13818-1 does not permit. The demuxer checks the bits '10', the `PTS_DTS_flags`, the PTS, the DTS, and a `PES_packet_length` of 0 outside a video stream. The PES packet is absent.
 	 */
 	INVALID_PES_PACKET:
 		STREAM_DEFECT_CODE_INVALID_PES_PACKET as typeof STREAM_DEFECT_CODE_INVALID_PES_PACKET,
@@ -194,7 +194,7 @@ export const StreamDefectCode = {
 	PARTIAL_PACKET: STREAM_DEFECT_CODE_PARTIAL_PACKET as typeof STREAM_DEFECT_CODE_PARTIAL_PACKET,
 
 	/**
-	 * A packet has a `transport_scrambling_control` other than 0. The packet is absent.
+	 * A packet with a payload has a `transport_scrambling_control` other than 0. The packet is absent.
 	 */
 	SCRAMBLED_PACKET:
 		STREAM_DEFECT_CODE_SCRAMBLED_PACKET as typeof STREAM_DEFECT_CODE_SCRAMBLED_PACKET,

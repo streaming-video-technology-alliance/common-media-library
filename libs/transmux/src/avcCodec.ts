@@ -15,9 +15,10 @@ const codec: TransmuxCodec<'video'> & DemuxCodecImplementation<'video'> = {
  *
  * A track of this codec has an `avcC` box as its `config`. The box has each SPS and each PPS that the demuxer keeps at the first sample of the result.
  * The first slice of that sample names a PPS, and that PPS names the SPS of `width`, `height`, and `codec`.
+ * A sample is absent if the demuxer does not keep the PPS and the SPS that its first slice names.
  * Each sample is one access unit. Its `units` are the NAL units with no start code, and the parameter sets stay in the sample.
  * A sample with an IDR slice is a sync sample.
- * A sample is also a sync sample under two conditions. An SPS comes before a slice in the same PES packet.
+ * A sample is also a sync sample under two conditions. An SPS comes before a slice in the same sample.
  * Every slice of the sample after that SPS is an I slice or an SI slice.
  *
  * @example

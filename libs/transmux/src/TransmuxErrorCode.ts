@@ -8,7 +8,7 @@ import type { ValueOf } from '@svta/cml-utils'
 export const TRANSMUX_ERROR_CODE_SYNC_BYTE_MISSING = 'SYNC_BYTE_MISSING' as const
 
 /**
- * Transmux error `PROGRAM_TABLE_MISSING`: The input ended and has no PAT or no PMT.
+ * Transmux error `PROGRAM_TABLE_MISSING`: The input ended and has no PAT, or no PMT with a stream entry.
  *
  * @public
  */
@@ -64,7 +64,7 @@ export const TransmuxErrorCode = {
 		TRANSMUX_ERROR_CODE_SYNC_BYTE_MISSING as typeof TRANSMUX_ERROR_CODE_SYNC_BYTE_MISSING,
 
 	/**
-	 * The input ended and has no PAT or no PMT.
+	 * The input ended and has no PAT, or no PMT with a stream entry.
 	 */
 	PROGRAM_TABLE_MISSING:
 		TRANSMUX_ERROR_CODE_PROGRAM_TABLE_MISSING as typeof TRANSMUX_ERROR_CODE_PROGRAM_TABLE_MISSING,

@@ -31,7 +31,8 @@ function readExpected(state: PesState): number {
  * A PES packet with a PES_packet_length other than 0 also ends when it has that length.
  * The payload of a packet with no PES packet in progress is not read. Examples are the bytes
  * after the end of a PES packet and a payload before the first payload_unit_start_indicator of the PID.
- * A PES_packet_length of 0 is accepted for every stream.
+ * A PES packet with a PES_packet_length of 0 ends only at the next payload_unit_start_indicator or at `flushPes`.
+ * The caller checks that such a PES packet belongs to a video stream.
  *
  * `state` keeps views of the input until the PES packet ends, so the caller must not change the input before then.
  *

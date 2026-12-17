@@ -93,9 +93,9 @@ function demux(chunks: Uint8Array[]): Result {
 					header.payloadUnitStart,
 					section => {
 						if (pid === 0) {
-							pmtPid = readPat(section) ?? -1
+							pmtPid = readPat(section)?.pid ?? -1
 						} else if (pid === pmtPid) {
-							result.streams = (readPmt(section) ?? []).map(stream => [
+							result.streams = (readPmt(section, 1) ?? []).map(stream => [
 								stream.pid,
 								stream.streamType,
 							])
