@@ -10,7 +10,7 @@ The lead session is the only writer of this file. It updates a row after each me
 |---|---|---|
 | `feat/transmux` base on `main` | 319447003 | 2026-12-16 |
 | RFC 826, `rfc/mpeg-ts-transmuxer` | 96c870e6e | 2026-12-16 |
-| RFC 827, `rfc/iso-bmff-segment-writers` | bc3613fbf | 2026-12-16 |
+| RFC 827, `rfc/iso-bmff-segment-writers` | dc76369ca | 2026-12-16 |
 
 ## Steps
 
@@ -19,7 +19,7 @@ States: `todo`, `in progress`, `in review`, `merged`, `done`, `blocked`. A step 
 | Step | State | Branch | Pull request | Merge commit | Note |
 |---|---|---|---|---|---|
 | R1 | done | `feat/transmux` | 826, 827 | | The branch is pushed. Both RFC pull requests have the new base (2026-12-16). |
-| R2 | done | Both RFC branches | 826, 827 | | Rulings 1 to 3 and 13 to 20 are in RFC 826 at 96c870e6e. Rulings 9 to 12 and 21 to 26 are in RFC 827 at bc3613fbf. |
+| R2 | done | Both RFC branches | 826, 827 | | Rulings 1 to 3 and 13 to 20 are in RFC 826 at 96c870e6e. Rulings 9 to 12 and 21 to 30 are in RFC 827 at dc76369ca. |
 | F1 | done | | | | The survey is in "Fixture sources". Ruling 8 has the decision. |
 | A1 | in review | `worktree/iso-bmff-segment-writers-v3` | | | Head 1bf2a2822, pushed. The branch starts at `origin/main` and has no plan file. The branch has the code of steps A1 and A2 and of rulings 28 to 30. The lead read the source changes of the head commit and found no defect. No pull request yet. The older branch `worktree/iso-bmff-codec-config-boxes-d4b75b` at ec94456e5 is out of date. |
 | A2 | in review | `worktree/iso-bmff-segment-writers-v3` | | | Same branch and head as step A1. The older branch `worktree/iso-bmff-segment-writers` at 79c601cef is out of date. That branch has the changes of rulings 21 to 26 and the test changes of the review. The lead read the source change and found no defect. The contract is RFC 827 at 919ca034a, with the `pssh` input of `writeInitSegment`. |
@@ -171,7 +171,7 @@ The maintainer gave rulings 27 and 28 in the iso-bmff session, and that session 
 
 Ruling 31 settles the route. `steps.md` has the new steps A3 to A8 in "Route of RFC 827 since ruling 31". Two points stay open:
 
-- The lead changed the base of pull request 827 to `main` on 2026-12-16. The RFC edit for rulings 27 to 30 is the local commit dc76369ca of the lead, on top of bc3613fbf. The commit is not pushed. The push needs the word of the maintainer.
+- The lead changed the base of pull request 827 to `main` on 2026-12-16. The RFC edit for rulings 27 to 30 is commit dc76369ca, pushed on 2026-12-16 after the word of the maintainer. Step A3 is done.
 - Step B3 needs step A1, and step A1 reaches `feat/transmux` in step A7. Step A7 waits for the trial build and the Final Decision of RFC 827. No ruling says if step B3 waits for step A7.
 
 The iso-bmff session measured the default configurations with the four new functions, as minified and gzip bytes:
@@ -252,3 +252,4 @@ Step B2 reported nine points for step B3. Each point now has a result.
 | 2026-12-16 | 826 | d6ae9410f | 084fd5ba4 | None. The commit has rulings 13 and 14. The B1 session has the change of ruling 13. |
 | 2026-12-16 | 826 | 084fd5ba4 | 96c870e6e | None. The commit has rulings 15 to 20 and contract rules 22 to 26. Step B1 needs four new constants. Step B3 had not started. |
 | 2026-12-16 | 827 | c07c92d1f | bc3613fbf | None. The commit has rulings 21 to 26 and media rules 9 to 11. The A2 session has the changes. |
+| 2026-12-16 | 827 | bc3613fbf | dc76369ca | None. The commit has rulings 27 to 30. The code of these rulings is at 1bf2a2822 and came before the RFC text. The lead compared the two. |
