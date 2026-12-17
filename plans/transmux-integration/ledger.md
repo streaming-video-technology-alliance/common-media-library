@@ -23,6 +23,12 @@ States: `todo`, `in progress`, `in review`, `merged`, `done`, `blocked`. A step 
 | F1 | done | | | | The survey is in "Fixture sources". Ruling 8 has the decision. |
 | A1 | in review | `worktree/iso-bmff-segment-writers-v3` | | | Head 1bf2a2822, pushed. The branch starts at `origin/main` and has no plan file. The branch has the code of steps A1 and A2 and of rulings 28 to 30. The lead read the source changes of the head commit and found no defect. No pull request yet. The older branch `worktree/iso-bmff-codec-config-boxes-d4b75b` at ec94456e5 is out of date. |
 | A2 | in review | `worktree/iso-bmff-segment-writers-v3` | | | Same branch and head as step A1. The older branch `worktree/iso-bmff-segment-writers` at 79c601cef is out of date. That branch has the changes of rulings 21 to 26 and the test changes of the review. The lead read the source change and found no defect. The contract is RFC 827 at 919ca034a, with the `pssh` input of `writeInitSegment`. |
+| A3 | done | `rfc/iso-bmff-segment-writers` | 827 | | RFC 827 is at dc76369ca with rulings 27 to 30. Pull request 827 has the base `main`. |
+| A4 | in progress | | | | The session `writers-trial` (Opus, medium effort) started on 2026-12-16 after the word of the maintainer. The session tests playback in desktop Chrome, in Chrome 53, and on the TV. The harness and the results go to a local folder. The session commits nothing. |
+| A5 | todo | | 827 | | Needs the result of step A4. |
+| A6 | todo | `worktree/iso-bmff-segment-writers-v3` | | | Needs step A5. |
+| A7 | todo | | | | Needs step A6. |
+| A8 | todo | | | | Needs step A6. |
 | B1 | in review | `worktree/transmux-package-types-526fdb` | | | Head 6b4921d81, pushed. The branch has the 13 defect codes, the 7 error codes, and the fields `hSpacing` and `vSpacing`. Each of the two fields has a TSDoc comment. No pull request yet. |
 | B2 | in review | `worktree/transmux-internal-readers` | | | Head 8b684b899, pushed. The branch has a merge of step B1 at 6b4921d81 and the three throws of ruling 19. The TSDoc of the audio readers states the throws. No pull request yet. |
 | B3 | todo | | | | Needs A1 and B2. Rulings 15 to 20 and the table in "Points of step B2" apply. |
