@@ -9,7 +9,7 @@ The lead session is the only writer of this file. It updates a row after each me
 | Item | Commit | Date |
 |---|---|---|
 | `feat/transmux` base on `main` | 319447003 | 2026-12-16 |
-| RFC 826, `rfc/mpeg-ts-transmuxer` | c149d7b0e | 2026-12-17 |
+| RFC 826, `rfc/mpeg-ts-transmuxer` | 7062da943 | 2026-12-17 |
 | RFC 827, `rfc/iso-bmff-segment-writers` | 697b1bfba | 2026-12-17 |
 
 ## Steps
@@ -447,7 +447,7 @@ A `code-reviewer` subagent reviewed commit 1330f71db. It found no wrong byte in 
 
 The session `transmux-core` reported these gaps on 2026-12-17. RFC 826 and the rulings did not state the behaviour. Rulings 36 to 48 now decide rows 1 to 13, in that order. The last column is the behaviour of the code before the rulings. Rulings 37, 38, 44, 45, and 48 change that behaviour. The lead read the code of hls.js at cd338d2fa and of Shaka Player at 2ed47645f for each row before the question.
 
-The RFC edit for rulings 36 to 48 is the local commit b69de1b5f, on top of c149d7b0e. The commit is not pushed. A push needs the word of the maintainer. The lead sent the rulings to the session on 2026-12-17. Step B1 needs one more constant, `STREAM_DEFECT_CODE_PARTIAL_PACKET`. The session adds that constant in step B3.
+The RFC edit for rulings 36 to 48 is the local commit b69de1b5f, on top of c149d7b0e. The lead pushed the commit later on 2026-12-17, with the three commits after it. The lead sent the rulings to the session on 2026-12-17. Step B1 needs one more constant, `STREAM_DEFECT_CODE_PARTIAL_PACKET`. The session adds that constant in step B3.
 
 | Number | Case | Behaviour until the ruling |
 |---|---|---|
@@ -534,7 +534,7 @@ Open points of the commit:
 - No run on a device and no run in Chrome 53 exists for step B3.
 - Row 27 is new. It comes from the report of the session about ruling 48.
 - The slice length check differs between the players by the NAL unit header byte. The code has the form of hls.js.
-- A `flush` with no byte after `reset` returns the `PARTIAL_FRAME_DROPPED` defect of `reset`, by rule 6. The local RFC commit 8dc072e40 states that in rule 5. The commit is on top of b69de1b5f and is not pushed.
+- A `flush` with no byte after `reset` returns the `PARTIAL_FRAME_DROPPED` defect of `reset`, by rule 6. The local RFC commit 8dc072e40 states that in rule 5. The commit is on top of b69de1b5f.
 
 ### Text of the standard for the gap rows
 
@@ -592,7 +592,7 @@ Rulings 49, 51, 54, and 57 to 64 change the code of step B3. Rulings 50, 52, 53,
 
 The maintainer asked for one more fact in each question: which option is more spec compliant. The lead now reads the standard before each recommendation.
 
-The RFC edit for rulings 49 to 64 is two local commits, b41671051 and 7062da943, on top of 8dc072e40. The local head of RFC 826 is 7062da943, four commits after the pushed commit c149d7b0e. A push needs the word of the maintainer. The edit changes rules 20, 21, and 24 to 27, and adds rules 28 to 32. The defect table has the new row `SCRAMBLED_PACKET`. The section "Duplicate packets" now has the text of the standard. Unresolved question 5 is new: the output of the transmuxer for two tracks of one type.
+The RFC edit for rulings 49 to 64 is two local commits, b41671051 and 7062da943, on top of 8dc072e40. The local head of RFC 826 is 7062da943, four commits after c149d7b0e. The lead pushed the four commits on 2026-12-17 after the word of the maintainer ("Push it"). The edit changes rules 20, 21, and 24 to 27, and adds rules 28 to 32. The defect table has the new row `SCRAMBLED_PACKET`. The section "Duplicate packets" now has the text of the standard. Unresolved question 5 is new: the output of the transmuxer for two tracks of one type.
 
 The lead sent rulings 49 to 64 to the session `transmux-core` on 2026-12-17, and the session started. The message also asks the session to compare the eight reader files with the standard.
 
@@ -625,3 +625,4 @@ Step B2 reported nine points for step B3. Each point now has a result.
 | 2026-12-16 | 827 | bc3613fbf | dc76369ca | None. The commit has rulings 27 to 30. The code of these rulings is at 1bf2a2822 and came before the RFC text. The lead compared the two. |
 | 2026-12-17 | 827 | dc76369ca | 697b1bfba | None. The commit has the results of the trial build and ruling 32 as question 26. No rule of the RFC changes. |
 | 2026-12-17 | 826 | 96c870e6e | c149d7b0e | None. The commit has rulings 33 and 34 in contract rules 6 and 23. The brief of step B3 has the same text. |
+| 2026-12-17 | 826 | c149d7b0e | 7062da943 | Step B3 is in progress with the same rulings, 36 to 64. Step B1 needs two more constants, for `PARTIAL_PACKET` and `SCRAMBLED_PACKET`. Step B4 has a new point for two tracks of one type. |
