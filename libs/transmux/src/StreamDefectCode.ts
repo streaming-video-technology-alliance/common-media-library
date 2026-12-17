@@ -93,6 +93,13 @@ export const STREAM_DEFECT_CODE_INVALID_PES_PACKET = 'INVALID_PES_PACKET' as con
 export const STREAM_DEFECT_CODE_PARTIAL_PES_PACKET = 'PARTIAL_PES_PACKET' as const
 
 /**
+ * Stream defect `PARTIAL_PACKET`: The input has a partial TS packet at `flush`. The bytes of the partial packet are absent.
+ *
+ * @public
+ */
+export const STREAM_DEFECT_CODE_PARTIAL_PACKET = 'PARTIAL_PACKET' as const
+
+/**
  * The codes of a stream defect. The package writes the defined output of the defect and reports the defect.
  *
  * @enum
@@ -173,6 +180,11 @@ export const StreamDefectCode = {
 	 */
 	PARTIAL_PES_PACKET:
 		STREAM_DEFECT_CODE_PARTIAL_PES_PACKET as typeof STREAM_DEFECT_CODE_PARTIAL_PES_PACKET,
+
+	/**
+	 * The input has a partial TS packet at `flush`. The bytes of the partial packet are absent.
+	 */
+	PARTIAL_PACKET: STREAM_DEFECT_CODE_PARTIAL_PACKET as typeof STREAM_DEFECT_CODE_PARTIAL_PACKET,
 } as const
 
 /**

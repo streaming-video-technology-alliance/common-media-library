@@ -53,6 +53,18 @@ export function nonIdr(size = 16, seed = 1): Uint8Array {
 	return slice(0x41, size, seed)
 }
 
+/** A coded slice of a non-IDR picture with the `slice_type`, from 0 to 9. The `first_mb_in_slice` is 0. */
+export function sliceOf(sliceType: number, size = 16, seed = 1): Uint8Array {
+	const bytes = slice(0x41, size, seed)
+	const code = sliceType + 1
+	const zeros = Math.floor(Math.log2(code))
+	const length = 2 * zeros + 2
+
+	// The bit 1 is the ue(v) code of 0. The ue(v) code of the type follows.
+	bytes[1] = ((1 << (length - 1)) | code) << (8 - length)
+	return bytes
+}
+
 function slice(header: number, size: number, seed: number): Uint8Array {
 	const bytes = new Uint8Array(size)
 	bytes[0] = header

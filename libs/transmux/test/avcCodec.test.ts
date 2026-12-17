@@ -13,11 +13,11 @@ import {
 	H264,
 	idr,
 	keyFrame,
-	nonIdr,
 	PPS,
 	PPS_BASELINE,
 	samplesOf,
 	SPS,
+	sliceOf,
 	SPS_BASELINE,
 	VIDEO_PID,
 	type Stream,
@@ -88,13 +88,83 @@ describe('avcCodec', () => {
 		const stream = createStream()
 			.tables(TABLES)
 			.video(T, T, keyFrame(0))
-			// A slice of type 1 with the parameter sets is not an IDR picture.
-			.video(T + FRAME, T + FRAME, [AUD, SPS, PPS, nonIdr(16, 1)])
+			// A P slice with the parameter sets.
+			.video(T + FRAME, T + FRAME, [AUD, SPS, PPS, sliceOf(0)])
 			.video(T + 2 * FRAME, T + 2 * FRAME, [AUD, idr(24, 2)])
 
 		deepEqual(
 			samplesOf(demux(stream), 'video').map(sample => sample.sync),
 			[true, false, true],
+		)
+	})
+
+	it('a sample with an I slice or an SI slice is a sync sample if an SPS is in the same PES packet', () => {
+		const stream = createStream().tables(TABLES)
+
+		for (let sliceType = 0; sliceType <= 9; sliceType++) {
+			const time = T + sliceType * FRAME
+			stream.video(time, time, [AUD, SPS, PPS, sliceOf(sliceType)])
+		}
+
+		// The slice types 2 and 7 are I. The slice types 4 and 9 are SI.
+		deepEqual(
+			samplesOf(demux(stream), 'video').map(sample => sample.sync),
+			[false, false, true, false, true, false, false, true, false, true],
+		)
+	})
+
+	it('a sample with an I slice is not a sync sample if no SPS is in the same PES packet', () => {
+		const stream = createStream()
+			.tables(TABLES)
+			.video(T, T, keyFrame(0))
+			.video(T + FRAME, T + FRAME, [AUD, sliceOf(7)])
+			.video(T + 2 * FRAME, T + 2 * FRAME, [AUD, PPS, sliceOf(2)])
+
+		deepEqual(
+			samplesOf(demux(stream), 'video').map(sample => sample.sync),
+			[true, false, false],
+		)
+	})
+
+	it('a sample with an I slice is not a sync sample if the SPS is in another PES packet of the sample', () => {
+		const stream = createStream()
+			.tables(TABLES)
+			.video(T, T, keyFrame(0))
+			.video(T + FRAME, T + FRAME, [AUD, SPS, PPS])
+			// The stream has delimiters, so this PES packet continues the sample.
+			.video(T + 2 * FRAME, T + 2 * FRAME, [sliceOf(7)])
+		const samples = samplesOf(demux(stream), 'video')
+
+		deepEqual(
+			samples.map(sample => [sample.sync, sample.units.length]),
+			[
+				[true, 4],
+				[false, 4],
+			],
+		)
+	})
+
+	it('a sample with an I slice is not a sync sample if the SPS comes after the slice', () => {
+		const stream = createStream()
+			.tables(TABLES)
+			.video(T, T, keyFrame(0))
+			.video(T + FRAME, T + FRAME, [AUD, sliceOf(7), SPS])
+
+		deepEqual(
+			samplesOf(demux(stream), 'video').map(sample => sample.sync),
+			[true, false],
+		)
+	})
+
+	it('reads the slice type only from a slice of more than 4 bytes', () => {
+		const stream = createStream()
+			.tables(TABLES)
+			.video(T, T, [AUD, SPS, PPS, sliceOf(7, 4)])
+			.video(T + FRAME, T + FRAME, [AUD, SPS, PPS, sliceOf(7, 5)])
+
+		deepEqual(
+			samplesOf(demux(stream), 'video').map(sample => sample.sync),
+			[false, true],
 		)
 	})
 

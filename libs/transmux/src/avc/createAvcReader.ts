@@ -25,13 +25,16 @@ import { joinPieces } from '../util/joinPieces.ts'
 import {
 	AVC_NAL_UNIT_TYPE_AUD,
 	AVC_NAL_UNIT_TYPE_IDR_SLICE,
+	AVC_NAL_UNIT_TYPE_NON_IDR_SLICE,
 	AVC_NAL_UNIT_TYPE_PPS,
 	AVC_NAL_UNIT_TYPE_SPS,
 } from './AvcNalUnitType.ts'
 import type { AvcSps } from './AvcSps.ts'
+import { createBitReader } from './createBitReader.ts'
 import { readAvcPpsId } from './readAvcPpsId.ts'
 import { readAvcSps } from './readAvcSps.ts'
 import { readNalUnits } from './readNalUnits.ts'
+import { readUe } from './readUe.ts'
 
 type ParameterSet = {
 	readonly id: number
@@ -132,6 +135,22 @@ function createStartCode(zeros: number): Uint8Array {
 
 	bytes[2] = 1
 	return bytes
+}
+
+// Returns `true` if a coded slice has the slice_type I (2 and 7) or SI (4 and 9).
+// The slice header starts with first_mb_in_slice and slice_type. Both are ue(v) codes.
+function isIntraSlice(unit: Uint8Array): boolean {
+	if (unit.length <= 4) {
+		return false
+	}
+
+	const reader = createBitReader(unit, 8)
+
+	readUe(reader)
+
+	const sliceType = readUe(reader)
+
+	return !reader.error && (sliceType === 2 || sliceType === 4 || sliceType === 7 || sliceType === 9)
 }
 
 // The profiles whose `avcC` box has the chroma format and the bit depths. Source: the TSDoc of `writeAvcC`.
@@ -373,6 +392,8 @@ export function createAvcReader(): TrackReader {
 		const count = units.length
 		let index = 0
 		let startedHere = false
+		// `true` after an SPS that starts in this PES packet.
+		let spsHere = false
 
 		// The first unit of joined bytes is the last unit of the previous payload, with its new bytes.
 		if (joined && count > 0 && lastUnit) {
@@ -431,11 +452,18 @@ export function createAvcReader(): TrackReader {
 
 			startedHere = true
 
+			if (type === AVC_NAL_UNIT_TYPE_SPS) {
+				spsHere = true
+			}
+
 			if (skipping || !pending) {
 				continue
 			}
 
-			if (type === AVC_NAL_UNIT_TYPE_IDR_SLICE) {
+			if (
+				type === AVC_NAL_UNIT_TYPE_IDR_SLICE ||
+				(spsHere && type === AVC_NAL_UNIT_TYPE_NON_IDR_SLICE && isIntraSlice(unit))
+			) {
 				pending.sync = true
 			}
 

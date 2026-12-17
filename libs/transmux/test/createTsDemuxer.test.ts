@@ -11,7 +11,19 @@ import { readAvcC, readEsds, readIsoBoxes } from '@svta/cml-iso-bmff'
 import { deepEqual, equal, ok } from 'node:assert'
 import fs from 'node:fs'
 import { describe, it } from 'vite-plus/test'
-import { chunksOf, collect, loadFixture, plain, samplesOf } from './util/stream.ts'
+import {
+	AAC,
+	adts,
+	AUDIO_PID,
+	chunksOf,
+	collect,
+	createStream,
+	ID3,
+	ID3_PID,
+	loadFixture,
+	plain,
+	samplesOf,
+} from './util/stream.ts'
 
 // #region example
 const demuxer = createTsDemuxer({ codecs: [avcCodec, aacCodec] })
@@ -242,6 +254,52 @@ describe('createTsDemuxer', () => {
 				ok(sample.pts >= result.tracks[0].samples[0].pts)
 			}
 			deepEqual(result.defects, [])
+		})
+
+		it('reads the first stream of the PMT with the stream_type 0x15 as the ID3 stream, and ignores a second stream of that type', () => {
+			const stream = createStream()
+				.tables([
+					{ streamType: AAC, pid: AUDIO_PID },
+					{ streamType: ID3, pid: 0x105 },
+					{ streamType: ID3, pid: ID3_PID },
+				])
+				.audio(900000, [adts()])
+				.id3(900000, new Uint8Array([0x49, 0x44, 0x33, 1]), ID3_PID)
+				.id3(900000, new Uint8Array([0x49, 0x44, 0x33, 2]), 0x105)
+				.id3(903000, new Uint8Array([0x49, 0x44, 0x33, 3]), ID3_PID)
+				.id3(903000, new Uint8Array([0x49, 0x44, 0x33, 4]), 0x105)
+			const result = createTsDemuxer({ codecs: [aacCodec] }).flush(stream.bytes())
+
+			deepEqual(
+				result.metadata.map(sample => [sample.pts, Array.from(sample.data)]),
+				[
+					[900000, [0x49, 0x44, 0x33, 2]],
+					[903000, [0x49, 0x44, 0x33, 4]],
+				],
+			)
+			deepEqual(result.defects, [])
+		})
+
+		it('reads no descriptor of the ID3 stream', () => {
+			// A metadata_descriptor (tag 0x26) and a registration_descriptor (tag 0x05) with other values.
+			const lists = [undefined, [0x26, 0x02, 0xff, 0xff], [0x05, 0x04, 0x41, 0x42, 0x43, 0x44]]
+
+			for (const descriptors of lists) {
+				const stream = createStream()
+					.tables([
+						{ streamType: AAC, pid: AUDIO_PID },
+						{ streamType: ID3, pid: ID3_PID, descriptors },
+					])
+					.audio(900000, [adts()])
+					.id3(900000, new Uint8Array([1, 2, 3, 4]))
+				const result = createTsDemuxer({ codecs: [aacCodec] }).flush(stream.bytes())
+
+				deepEqual(
+					result.metadata.map(sample => [sample.pts, Array.from(sample.data)]),
+					[[900000, [1, 2, 3, 4]]],
+				)
+				deepEqual(result.defects, [])
+			}
 		})
 
 		it('reads a stream with H.264 and MP3', () => {

@@ -2,6 +2,7 @@ import {
 	STREAM_DEFECT_CODE_AUDIO_GAP,
 	STREAM_DEFECT_CODE_INVALID_ADAPTATION_FIELD,
 	STREAM_DEFECT_CODE_INVALID_PES_PACKET,
+	STREAM_DEFECT_CODE_PARTIAL_PACKET,
 	STREAM_DEFECT_CODE_PARTIAL_PES_PACKET,
 	StreamDefectCode,
 	type StreamDefect,
@@ -24,6 +25,7 @@ const RFC_CODES = [
 	'INVALID_ADAPTATION_FIELD',
 	'INVALID_PES_PACKET',
 	'PARTIAL_PES_PACKET',
+	'PARTIAL_PACKET',
 ]
 
 // #region example
@@ -34,7 +36,7 @@ function isAudioGap(defect: StreamDefect): boolean {
 
 describe('StreamDefectCode', () => {
 	it('has every code of the RFC table, with the code as the key', () => {
-		equal(RFC_CODES.length, 13)
+		equal(RFC_CODES.length, 14)
 		deepEqual(Object.keys(StreamDefectCode), RFC_CODES)
 		deepEqual(Object.values(StreamDefectCode), RFC_CODES)
 	})
@@ -45,6 +47,8 @@ describe('StreamDefectCode', () => {
 		equal(STREAM_DEFECT_CODE_INVALID_ADAPTATION_FIELD, 'INVALID_ADAPTATION_FIELD')
 		equal(STREAM_DEFECT_CODE_INVALID_PES_PACKET, 'INVALID_PES_PACKET')
 		equal(STREAM_DEFECT_CODE_PARTIAL_PES_PACKET, 'PARTIAL_PES_PACKET')
+		equal(STREAM_DEFECT_CODE_PARTIAL_PACKET, 'PARTIAL_PACKET')
+		equal(StreamDefectCode.PARTIAL_PACKET, STREAM_DEFECT_CODE_PARTIAL_PACKET)
 	})
 
 	it('accepts a string literal as the type', () => {

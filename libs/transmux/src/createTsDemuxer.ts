@@ -11,6 +11,7 @@ import {
 	STREAM_DEFECT_CODE_INVALID_ADAPTATION_FIELD,
 	STREAM_DEFECT_CODE_INVALID_PES_PACKET,
 	STREAM_DEFECT_CODE_PARTIAL_FRAME_DROPPED,
+	STREAM_DEFECT_CODE_PARTIAL_PACKET,
 	STREAM_DEFECT_CODE_PARTIAL_PES_PACKET,
 	STREAM_DEFECT_CODE_PES_WITHOUT_PTS,
 	STREAM_DEFECT_CODE_UNSUPPORTED_STREAM,
@@ -94,8 +95,12 @@ function findCodec(
  * `reset` removes all state. Call `reset` before a segment that does not follow the previous segment.
  *
  * The demuxer reads the first program of the PAT. It reads one video stream and one audio stream of the PMT.
- * Each is the first stream of its type that has a codec in `config.codecs`. It returns the payload of each ID3 PES packet in `metadata`.
+ * Each is the first stream of its type that has a codec in `config.codecs`.
+ * The ID3 stream is the first stream of the PMT with the `stream_type` 0x15. The demuxer reads no descriptor.
+ * `metadata` has the payload of each PES packet of the ID3 stream.
  * Each input between two `flush` calls needs a PAT and a PMT. The demuxer keeps the packets before the PMT.
+ * A `flush` with no byte of input since the last `flush` or `reset` returns an empty result.
+ * A partial TS packet stays between two `push` calls. `flush` removes it and reports `PARTIAL_PACKET`.
  *
  * The demuxer extends each PTS and DTS past the rollover of the 33-bit field.
  * The duration of a video sample is the DTS of the next sample minus its own DTS. So `push` keeps the last video sample.
@@ -138,6 +143,8 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 	let expectedTime: number | undefined
 	// The defects of `reset`, for the next result.
 	let carried: StreamDefect[] = []
+	// `true` if the input has a byte since the last `flush` or `reset`.
+	let received = false
 	let result: DemuxResult = { tracks: [], metadata: [], defects: [] }
 
 	function onPes(entry: Pid, pes: Uint8Array<ArrayBuffer>, truncated: boolean): void {
@@ -291,6 +298,7 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 		const previousAudio = audio
 		let videoPid = -1
 		let audioPid = -1
+		let metadataPid = -1
 		let supported = false
 
 		pids = new Map()
@@ -305,8 +313,11 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 			const codec = findCodec(codecs, streamType)
 
 			if (streamType === ID3_STREAM_TYPE) {
-				if (!keepPid(previous, pid, undefined)) {
-					createPid(pid)
+				if (metadataPid < 0) {
+					metadataPid = pid
+					if (!keepPid(previous, pid, undefined)) {
+						createPid(pid)
+					}
 				}
 			} else if (!codec) {
 				addDefect(result.defects, STREAM_DEFECT_CODE_UNSUPPORTED_STREAM, pid)
@@ -422,7 +433,7 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 		const hasPayload = header.hasPayload
 
 		// RFC 826 contract rule 25. The original packet has a payload.
-		if (counter !== entry.counter) {
+		if (counter !== entry.counter || header.discontinuity) {
 			entry.duplicate = false
 		} else if (hasPayload && entry.payload && !entry.duplicate) {
 			entry.duplicate = true
@@ -487,7 +498,15 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 		return result
 	}
 
+	function read(data: Uint8Array): void {
+		if (data.length > 0) {
+			received = true
+			readTsPackets(packets, data, onPacket)
+		}
+	}
+
 	function removeInputState(): void {
+		received = false
 		pids = new Map()
 		createPid(PAT_PID)
 		pmtPid = -1
@@ -502,7 +521,7 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 	return {
 		push(data: Uint8Array): DemuxResult {
 			begin()
-			readTsPackets(packets, data, onPacket)
+			read(data)
 			return end()
 		},
 
@@ -510,7 +529,11 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 			begin()
 
 			if (data) {
-				readTsPackets(packets, data, onPacket)
+				read(data)
+			}
+
+			if (!received) {
+				return result
 			}
 
 			if (!pmt) {
@@ -531,9 +554,9 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 				audio.reader.flush(audio)
 			}
 
-			// RFC 826 contract rule 23: after `flush`, the state has no view over an input buffer.
 			if (packets.partial) {
-				packets.partial = packets.partial.slice()
+				packets.partial = undefined
+				result.defects.push({ code: STREAM_DEFECT_CODE_PARTIAL_PACKET })
 			}
 
 			removeInputState()

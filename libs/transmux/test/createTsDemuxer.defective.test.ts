@@ -124,7 +124,10 @@ describe('createTsDemuxer with defective input', () => {
 			const result = create().flush(bytes.subarray(0, bytes.length - 50))
 			const whole = create().flush(bytes)
 
-			deepEqual(result.defects, [{ code: 'PARTIAL_PES_PACKET', pid: AUDIO_PID }])
+			deepEqual(result.defects, [
+				{ code: 'PARTIAL_PES_PACKET', pid: AUDIO_PID },
+				{ code: 'PARTIAL_PACKET' },
+			])
 			equal(samplesOf(result, 'audio').length, samplesOf(whole, 'audio').length - 2)
 			equal(samplesOf(result, 'video').length, samplesOf(whole, 'video').length)
 		})
@@ -138,19 +141,15 @@ describe('createTsDemuxer with defective input', () => {
 			deepEqual(result.defects, [])
 		})
 
-		it('keeps the truncated packet after flush, so the next segment throws SYNC_BYTE_MISSING', () => {
+		it('removes the truncated packet at flush, so the next segment starts at its first packet', () => {
 			const bytes = build().bytes()
 			const demuxer = create()
-			demuxer.flush(bytes.subarray(0, bytes.length - 50))
+			const first = demuxer.flush(bytes.subarray(0, bytes.length - 50))
+			const second = demuxer.flush(bytes)
 
-			throws(
-				() => demuxer.flush(bytes),
-				(error: unknown) => error instanceof TransmuxError && error.code === 'SYNC_BYTE_MISSING',
-			)
-
-			// `reset` removes the truncated packet.
-			demuxer.reset()
-			equal(samplesOf(demuxer.flush(bytes), 'video').length, 6)
+			ok(codesOf(first).includes('PARTIAL_PACKET'))
+			equal(codesOf(second).includes('PARTIAL_PACKET'), false)
+			equal(samplesOf(second, 'video').length, 6)
 		})
 
 		it('ends for each length of an ffmpeg file that is cut inside its last packets', () => {

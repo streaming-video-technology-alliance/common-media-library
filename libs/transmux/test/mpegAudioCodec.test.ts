@@ -73,6 +73,40 @@ describe('mpegAudioCodec', () => {
 		deepEqual(result.defects, [])
 	})
 
+	it('has the codec string mp3 for the layers 1, 2, and 3, and each layer gives samples', () => {
+		// MPEG-1 at 44.1 kHz: layer 1 at 128 kbit/s, layer 2 at 128 kbit/s, layer 3 at 128 kbit/s.
+		const headers = [
+			[0xff, 0xff, 0x40, 0x00],
+			[0xff, 0xfd, 0x80, 0x00],
+			[0xff, 0xfb, 0x90, 0x00],
+		]
+		const sampleCounts = [384, 1152, 1152]
+
+		headers.forEach((bytes, index) => {
+			const header = readMpegAudioHeader(new Uint8Array(bytes), 0)
+			const frame = new Uint8Array(header.frameLength).fill(0x55)
+			frame.set(bytes)
+			const result = createTsDemuxer({ codecs: [mpegAudioCodec] }).flush(
+				createStream()
+					.tables([{ streamType: MPEG1_AUDIO, pid: AUDIO_PID }])
+					.audio(900000, [frame, frame])
+					.bytes(),
+			)
+			const [audio] = result.tracks
+
+			equal(header.layer, index + 1)
+			equal(audio.codec, 'mp3')
+			deepEqual(
+				audio.samples.map(sample => [sample.duration, sample.units[0].length]),
+				[
+					[sampleCounts[index], header.frameLength],
+					[sampleCounts[index], header.frameLength],
+				],
+			)
+			deepEqual(result.defects, [])
+		})
+	})
+
 	it('reads the stream types 0x03 and 0x04', () => {
 		for (const streamType of [MPEG1_AUDIO, MPEG2_AUDIO]) {
 			const stream = createStream()

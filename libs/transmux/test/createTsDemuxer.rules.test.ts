@@ -16,6 +16,7 @@ import {
 	AAC_FRAME,
 	AC3,
 	adts,
+	annexB,
 	AUD,
 	AUDIO_PID,
 	chunksOf,
@@ -417,6 +418,37 @@ describe('createTsDemuxer contract', () => {
 			deepEqual(next.defects, [{ code: 'PARTIAL_FRAME_DROPPED', pid: AUDIO_PID }])
 			equal(samplesOf(next, 'audio').length, 2)
 			deepEqual(later.defects, [])
+		})
+
+		it('rule 6: a flush with no byte is the next result, so it reports PARTIAL_FRAME_DROPPED', () => {
+			const demuxer = create()
+			demuxer.flush(firstSegment().bytes())
+			demuxer.reset()
+
+			deepEqual(demuxer.flush(), {
+				tracks: [],
+				metadata: [],
+				defects: [{ code: 'PARTIAL_FRAME_DROPPED', pid: AUDIO_PID }],
+			})
+			deepEqual(demuxer.flush(), { tracks: [], metadata: [], defects: [] })
+		})
+
+		it('rule 6: a flush with no byte leaves the partial audio frame in the state', () => {
+			const demuxer = create()
+			demuxer.flush(firstSegment().bytes())
+
+			deepEqual(demuxer.flush(), { tracks: [], metadata: [], defects: [] })
+			deepEqual(demuxer.flush(new Uint8Array(0)), { tracks: [], metadata: [], defects: [] })
+
+			const next = demuxer.flush(secondSegment().bytes())
+			const reference = create()
+			reference.flush(firstSegment().bytes())
+
+			deepEqual(
+				samplesOf(next, 'audio').map(plain),
+				samplesOf(reference.flush(secondSegment().bytes()), 'audio').map(plain),
+			)
+			deepEqual(next.defects, [])
 		})
 
 		it('rule 6: reset reports no defect if the state has no partial frame', () => {
@@ -986,30 +1018,21 @@ describe('createTsDemuxer contract', () => {
 				.audio(T + 2 * AAC_FRAME, [frame.subarray(30), adts(13, 3)])
 			const firstBytes = first.bytes()
 			const secondBytes = second.bytes()
-			// The first input ends inside a packet. The second input starts with the rest of that packet.
-			const inputs = [
-				firstBytes.slice(0, 700),
-				firstBytes.slice(700),
-				secondBytes.slice(0, 100),
-				secondBytes.slice(100),
-			]
+			// The first push ends inside a packet. The first input ends inside an audio frame.
+			const inputs = [firstBytes.slice(0, 700), firstBytes.slice(700), secondBytes]
 
 			const reference = create()
 			const expected = [
-				collect([
-					reference.push(inputs[0].slice()),
-					reference.flush(concat([inputs[1], inputs[2]])),
-				]),
-				reference.flush(inputs[3].slice()),
+				collect([reference.push(inputs[0].slice()), reference.flush(inputs[1].slice())]),
+				reference.flush(inputs[2].slice()),
 			]
 
 			const demuxer = create()
-			const one = collect([demuxer.push(inputs[0]), demuxer.flush(concat([inputs[1], inputs[2]]))])
+			const one = collect([demuxer.push(inputs[0]), demuxer.flush(inputs[1])])
 			const kept = one.tracks.map(track => track.samples.map(plain))
 			inputs[0].fill(0xff)
 			inputs[1].fill(0xff)
-			inputs[2].fill(0xff)
-			const two = demuxer.flush(inputs[3])
+			const two = demuxer.flush(inputs[2])
 
 			deepEqual(
 				two.tracks.map(track => track.samples.map(plain)),
@@ -1127,6 +1150,22 @@ describe('createTsDemuxer contract', () => {
 			equal(samplesOf(result, 'video').length, 2)
 		})
 
+		it('rule 24: flush removes the continuity counters, so the first packet of the next input has no expected counter', () => {
+			const demuxer = create()
+			demuxer.flush(videoStream(3).bytes())
+
+			// The counters of the second input start at 0 again.
+			deepEqual(demuxer.flush(videoStream(3, T + 3 * FRAME).bytes()).defects, [])
+
+			const pushed = create()
+			pushed.push(videoStream(3).bytes())
+
+			deepEqual(
+				[...new Set(codesOf(pushed.flush(videoStream(3, T + 3 * FRAME).bytes())))],
+				['CONTINUITY_ERROR'],
+			)
+		})
+
 		it('rule 24: checks the PID of the PAT and of the PMT', () => {
 			const stream = createStream().pat().pat().pmt().video(T, T, keyFrame())
 			stream.packets[1][3] = (stream.packets[1][3] & 0xf0) | 5
@@ -1157,6 +1196,46 @@ describe('createTsDemuxer contract', () => {
 			deepEqual(
 				samplesOf(result, 'video').map(plain),
 				samplesOf(demux(build()), 'video').map(plain),
+			)
+		})
+
+		it('rule 25: a packet with the discontinuity indicator is never a duplicate packet', () => {
+			const next = buildPes(0xe0, annexB(deltaFrame(1)), { pts: T + FRAME, bounded: false })
+			const stream = createStream().tables().video(T, T, keyFrame(0))
+			// The packet repeats the counter 0 of the packet before it, and it has another payload.
+			stream.packet({
+				pid: VIDEO_PID,
+				counter: 0,
+				discontinuity: true,
+				unitStart: true,
+				payload: next,
+			})
+			const result = demux(stream)
+
+			deepEqual(result.defects, [])
+			deepEqual(
+				samplesOf(result, 'video').map(sample => sample.pts),
+				[T, T + FRAME],
+			)
+		})
+
+		it('rule 25: a packet that repeats a packet with the discontinuity indicator is a duplicate packet', () => {
+			const next = buildPes(0xe0, annexB(deltaFrame(1)), { pts: T + FRAME, bounded: false })
+			const stream = createStream().tables().video(T, T, keyFrame(0))
+			const packet = {
+				pid: VIDEO_PID,
+				counter: 0,
+				discontinuity: true,
+				unitStart: true,
+				payload: next,
+			}
+			stream.packet(packet).packet({ ...packet, discontinuity: false })
+			const result = demux(stream)
+
+			deepEqual(result.defects, [])
+			deepEqual(
+				samplesOf(result, 'video').map(sample => sample.pts),
+				[T, T + FRAME],
 			)
 		})
 

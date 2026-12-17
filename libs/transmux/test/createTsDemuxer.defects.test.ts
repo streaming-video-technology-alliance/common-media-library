@@ -33,9 +33,11 @@ import {
 	mp3,
 	MPEG1_AUDIO,
 	nonIdr,
+	plain,
 	PPS,
 	samplesOf,
 	SPS,
+	sliceOf,
 	SPS_BASELINE,
 	VIDEO_PID,
 	type Stream,
@@ -295,6 +297,21 @@ describe('createTsDemuxer defects', () => {
 				createStream()
 					.tables()
 					.video(T, T, keyFrame())
+					.video(T + FRAME, T + FRAME, deltaFrame()),
+			)
+
+			deepEqual(result.defects, [])
+			deepEqual(
+				samplesOf(result, 'video').map(sample => sample.sync),
+				[true, false],
+			)
+		})
+
+		it('NO_SYNC_AT_START: has no report for a first sample with an I slice and an SPS in the same PES packet', () => {
+			const result = demux(
+				createStream()
+					.tables()
+					.video(T, T, [AUD, SPS, PPS, sliceOf(7)])
 					.video(T + FRAME, T + FRAME, deltaFrame()),
 			)
 
@@ -728,6 +745,53 @@ describe('createTsDemuxer defects', () => {
 			deepEqual(audioTimes(result), [T + AAC_FRAME])
 		})
 	})
+
+	describe(StreamDefectCode.PARTIAL_PACKET, () => {
+		function build(): Stream {
+			return createStream()
+				.tables()
+				.video(T, T, keyFrame(0))
+				.video(T + FRAME, T + FRAME, deltaFrame(1))
+		}
+
+		it('PARTIAL_PACKET: flush removes a partial TS packet, and the bytes of the partial packet are absent', () => {
+			const bytes = build().bytes()
+			const demuxer = create()
+			// The input ends with the first 100 bytes of a packet.
+			const result = demuxer.flush(concat([bytes, bytes.subarray(0, 100)]))
+
+			deepEqual(result.defects, [{ code: 'PARTIAL_PACKET' }])
+			deepEqual(
+				samplesOf(result, 'video').map(plain),
+				samplesOf(demux(build()), 'video').map(plain),
+			)
+
+			// The next input starts at its first packet.
+			const next = createStream()
+				.tables()
+				.video(T + 2 * FRAME, T + 2 * FRAME, deltaFrame(2))
+			deepEqual(demuxer.flush(next.bytes()).defects, [])
+		})
+
+		it('PARTIAL_PACKET: a partial TS packet stays between two push calls, with no report', () => {
+			const bytes = build().bytes()
+			const demuxer = create()
+			const first = demuxer.push(bytes.slice(0, bytes.length - 50))
+			const second = demuxer.flush(bytes.slice(bytes.length - 50))
+
+			deepEqual(first.defects, [])
+			deepEqual(second.defects, [])
+			equal(samplesOf(first, 'video').length + samplesOf(second, 'video').length, 2)
+		})
+
+		it('PARTIAL_PACKET: a flush with a partial TS packet in its own data reports the defect', () => {
+			const bytes = build().bytes()
+			const demuxer = create()
+			demuxer.push(bytes)
+
+			deepEqual(demuxer.flush(bytes.subarray(0, 1)).defects, [{ code: 'PARTIAL_PACKET' }])
+		})
+	})
 })
 
 describe('createTsDemuxer errors', () => {
@@ -780,9 +844,35 @@ describe('createTsDemuxer errors', () => {
 			)
 		})
 
-		it('PROGRAM_TABLE_MISSING: throws for an input with no byte', () => {
-			throws(() => create().flush(), hasCode('PROGRAM_TABLE_MISSING'))
-			throws(() => create().flush(new Uint8Array(0)), hasCode('PROGRAM_TABLE_MISSING'))
+		it('PROGRAM_TABLE_MISSING: a flush with no byte since the last flush or reset returns an empty result', () => {
+			const empty = { tracks: [], metadata: [], defects: [] }
+			const build = (): Stream =>
+				createStream()
+					.tables()
+					.video(T, T, keyFrame())
+					.video(T + FRAME, T + FRAME, deltaFrame())
+			const demuxer = create()
+
+			deepEqual(demuxer.flush(), empty)
+			deepEqual(demuxer.flush(new Uint8Array(0)), empty)
+			demuxer.push(new Uint8Array(0))
+			deepEqual(demuxer.flush(), empty)
+
+			equal(samplesOf(demuxer.flush(build().bytes()), 'video').length, 2)
+			deepEqual(demuxer.flush(), empty)
+
+			demuxer.push(build().bytes())
+			demuxer.reset()
+			deepEqual(demuxer.flush(), empty)
+		})
+
+		it('PROGRAM_TABLE_MISSING: throws for an input of one byte', () => {
+			throws(() => create().flush(new Uint8Array([0x47])), hasCode('PROGRAM_TABLE_MISSING'))
+			throws(() => {
+				const demuxer = create()
+				demuxer.push(new Uint8Array([0x47]))
+				demuxer.flush()
+			}, hasCode('PROGRAM_TABLE_MISSING'))
 		})
 	})
 
