@@ -7,6 +7,7 @@ import { readAvc1 } from './readAvc1.ts'
 import { readAvc2 } from './readAvc2.ts'
 import { readAvc3 } from './readAvc3.ts'
 import { readAvc4 } from './readAvc4.ts'
+import { readAvcC } from './readAvcC.ts'
 import { readCo64 } from './readCo64.ts'
 import { readCtts } from './readCtts.ts'
 import { readDref } from './readDref.ts'
@@ -14,6 +15,7 @@ import { readElng } from './readElng.ts'
 import { readElst } from './readElst.ts'
 import { readEmsg } from './readEmsg.ts'
 import { readEnca } from './readEnca.ts'
+import { readEsds } from './readEsds.ts'
 import { readEncv } from './readEncv.ts'
 import { readFree } from './readFree.ts'
 import { readFrma } from './readFrma.ts'
@@ -104,6 +106,7 @@ export function createDefaultReaderConfig(options?: { int64?: IsoInt64Reader }):
 			avc2: readAvc2,
 			avc3: readAvc3,
 			avc4: readAvc4,
+			avcC: readAvcC,
 			co64: readCo64,
 			ctts: readCtts,
 			dav1: readVisualSampleEntry,
@@ -117,6 +120,7 @@ export function createDefaultReaderConfig(options?: { int64?: IsoInt64Reader }):
 			elst: readElst,
 			emsg: readEmsg,
 			enca: readEnca,
+			esds: readEsds,
 			encv: readEncv,
 			fLaC: readAudioSampleEntry,
 			free: readFree,

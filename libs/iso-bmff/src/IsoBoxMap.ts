@@ -1,4 +1,5 @@
 import type { AudioRenderingIndicationBox } from './boxes/AudioRenderingIndicationBox.ts'
+import type { AvcConfigurationBox } from './boxes/AvcConfigurationBox.ts'
 import type { AudioSampleEntry } from './boxes/AudioSampleEntry.ts'
 import type { ChunkLargeOffsetBox } from './boxes/ChunkLargeOffsetBox.ts'
 import type { ChunkOffsetBox } from './boxes/ChunkOffsetBox.ts'
@@ -14,6 +15,7 @@ import type { SubTrackDefinitionBox } from './boxes/SubTrackDefinitionBox.ts'
 import type { TimeToSampleBox } from './boxes/TimeToSampleBox.ts'
 import type { EditBox } from './boxes/EditBox.ts'
 import type { EditListBox } from './boxes/EditListBox.ts'
+import type { EsdBox } from './boxes/EsdBox.ts'
 import type { EventMessageBox } from './boxes/EventMessageBox.ts'
 import type { ExtendedLanguageBox } from './boxes/ExtendedLanguageBox.ts'
 import type { FileTypeBox } from './boxes/FileTypeBox.ts'
@@ -106,6 +108,7 @@ export type IsoBuiltInBoxMap<V extends IsoInt64 = number> = {
 	avc2: VisualSampleEntry<'avc2', V>
 	avc3: VisualSampleEntry<'avc3', V>
 	avc4: VisualSampleEntry<'avc4', V>
+	avcC: AvcConfigurationBox
 	co64: ChunkLargeOffsetBox<V>
 	ctts: CompositionOffsetBox
 	dinf: DataInformationBox<V>
@@ -120,6 +123,7 @@ export type IsoBuiltInBoxMap<V extends IsoInt64 = number> = {
 	elng: ExtendedLanguageBox
 	elst: EditListBox<V>
 	emsg: EventMessageBox<V>
+	esds: EsdBox
 	enca: AudioSampleEntry<'enca', V>
 	encv: VisualSampleEntry<'encv', V>
 	fLaC: AudioSampleEntry<'fLaC', V>

@@ -66,6 +66,7 @@ Some exports need a runtime API:
 
 - [Reading boxes](docs/reading-boxes.md) - Read ISO BMFF boxes from a buffer
 - [Writing boxes](docs/writing-boxes.md) - Write boxes to a byte array or a stream
+- [Writing segments](docs/writing-segments.md) - Write an initialization segment and a media segment for one track
 - [Utilities](docs/utilities.md) - Traverse boxes and type guards
 - [Migrating to version 2](docs/migrating-to-v2.md) - Update code from version 1 to version 2.0.0
 - [Migrating to version 3](docs/migrating-to-v3.md) - Update code from version 2 to version 3.0.0

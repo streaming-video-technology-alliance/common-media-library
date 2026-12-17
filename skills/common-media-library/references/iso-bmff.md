@@ -67,6 +67,7 @@ Some exports need a runtime API:
 
 - [Reading boxes](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md) - Read ISO BMFF boxes from a buffer
 - [Writing boxes](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/writing-boxes.md) - Write boxes to a byte array or a stream
+- [Writing segments](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/writing-segments.md) - Write an initialization segment and a media segment for one track
 - [Utilities](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/utilities.md) - Traverse boxes and type guards
 - [Migrating to version 2](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/migrating-to-v2.md) - Update code from version 1 to version 2.0.0
 - [Migrating to version 3](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/migrating-to-v3.md) - Update code from version 2 to version 3.0.0
@@ -405,6 +406,8 @@ Version 3.0.0 also makes the `subs` and `emsg` box types unions on `version`. Ve
 
 Version 3.0.0 also reads and writes the `ssrt` box of ISO/IEC 14496-12:2026.
 
+Version 3.0.0 also reads and writes the `avcC` and `esds` boxes with the default configurations.
+
 Version 3.0.0 also makes the `value` field of the `kind` box optional.
 
 Version 3.0.0 also uses the names of ISO/IEC 14496-12:2026. Version 2 uses the names of the 2015 edition. The compiler reports most of the changed names.
@@ -528,6 +531,17 @@ Version 3.0.0 has `readSsrt`, `writeSsrt`, and the type `SubSampleReferenceTable
 |---|---|
 | An `ssrt` box with the default readers is a raw box | The box is a box object with `isShortRef` and `entries`. `createDefaultWriterConfig` has `writeSsrt` for that box object. To get a raw box, pass a `readers` map with no `ssrt` key. See [Using specific readers](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#using-specific-readers). |
 | A program declares `ssrt` in `IsoCustomBoxMap` | The declaration compiles. `IsoBoxMap["ssrt"]` then requires the fields of both types. The compiler reports your reader under the `ssrt` key. The compiler also reports a box object of your type. A read of one of your fields after `isIsoBoxType("ssrt", box)` compiles and returns `undefined`. Delete the declaration. See [Changes in a minor release](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#changes-in-a-minor-release). |
+
+## The `avcC` and `esds` boxes
+
+Version 3.0.0 has `readAvcC`, `writeAvcC`, and the type `AvcConfigurationBox` for the AVC Configuration Box (`avcC`). It also has `readEsds`, `writeEsds`, and the type `EsdBox` for the Elementary Stream Descriptor Box (`esds`). [Reading `avcC` and `esds` boxes](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#reading-avcc-and-esds-boxes) in the reading guide has the rules.
+
+Each reader returns `undefined` for a box that its type cannot hold. A list read then returns the box as a raw box.
+
+| Package version 2 | Package version 3.0.0 |
+|---|---|
+| An `avcC` box or an `esds` box with the default readers is a raw box | The box is a box object, except a box that its type cannot hold. `createDefaultWriterConfig` has `writeAvcC` and `writeEsds` for these box objects. A box object has no `bytes` field. To get a raw box, pass a `readers` map with no `avcC` key or no `esds` key. See [Using specific readers](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#using-specific-readers). |
+| A program declares `avcC` or `esds` in `IsoCustomBoxMap` | The compiler reports your reader under the key. The compiler also reports a box object of your type. Delete the declaration. See [Changes in a minor release](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#changes-in-a-minor-release). |
 
 ## The `value` field of the `kind` box
 
@@ -686,7 +700,7 @@ The `readIsoBoxes` function reads boxes from a buffer and returns an array of bo
 - A **box object** has a `type` field and the fields of the box. A reader returns a box object.
 - A **raw box** is a box with no reader: `{ type, bytes, headerSize }`. `type` is the four-character code of the box. `bytes` is the complete box, with its header. The body of the box is `box.bytes.subarray(box.headerSize)`. A raw `uuid` box also has `userType`, the 16 bytes of the `usertype` field. No other raw box has that field.
 
-The bytes of a raw box share memory with the input. A box is also a raw box if its reader returns `undefined`. See [Unknown box versions](#unknown-box-versions), [Audio sample entries with no ISO layout](#audio-sample-entries-with-no-iso-layout), and [`meta` boxes with the QuickTime layout](#meta-boxes-with-the-quicktime-layout).
+The bytes of a raw box share memory with the input. A box is also a raw box if its reader returns `undefined`. See [Unknown box versions](#unknown-box-versions), [Audio sample entries with no ISO layout](#audio-sample-entries-with-no-iso-layout), [`meta` boxes with the QuickTime layout](#meta-boxes-with-the-quicktime-layout), and [Reading `avcC` and `esds` boxes](#reading-avcc-and-esds-boxes).
 
 Every box has its four-character code in `type`. A test such as `box.type === "tfdt"` matches a box object and a raw box, so the test does not narrow the box. Narrow a box with `isIsoBoxType`, which returns `false` for a raw box. A box with no reader is a raw box, so add the reader of a box type before you narrow to that type. The test `"bytes" in box` narrows a box to a raw box.
 
@@ -1098,6 +1112,40 @@ for (const cursor of seekIsoBoxes(initSegment, ["moov", "pssh"])) {
 `box` is the complete `pssh` box with its header, and it shares memory with the input. `parsePsshList` accepts `box`. `getPsshForKeySystem` takes an `ArrayBuffer`, so pass a copy of the box, `box.slice().buffer`. `box.buffer` is the whole input, and the function then returns `null`.
 
 For the `pssh` boxes of a media segment, use the path `["moof", "pssh"]`.
+
+## Reading `avcC` and `esds` boxes
+
+`readAvcC` reads the `avcC` box of an `avc1` sample entry. `readEsds` reads the `esds` box of an `mp4a` sample entry. `createDefaultReaderConfig` has both readers. In a `readers` map of your own, add the reader of the box, the reader of its sample entry, and `readStsd`:
+
+```typescript
+import { findIsoBox, isIsoBoxType, readAvc1, readAvcC, readEsds, readIsoBoxes, readMp4a, readStsd } from "@svta/cml-iso-bmff";
+
+const boxes = readIsoBoxes(initSegment, {
+	readers: { stsd: readStsd, avc1: readAvc1, avcC: readAvcC, mp4a: readMp4a, esds: readEsds },
+});
+const avcC = findIsoBox(boxes, box => isIsoBoxType("avcC", box));
+const esds = findIsoBox(boxes, box => isIsoBoxType("esds", box));
+
+console.log(avcC?.avcProfileIndication, avcC?.sequenceParameterSets.length);
+console.log(esds?.objectTypeIndication, esds?.decoderSpecificInfo);
+```
+
+Each parameter set and `decoderSpecificInfo` is a view of the input. Neither reader reads the content of these bytes. For AAC, `decoderSpecificInfo` is the AudioSpecificConfig.
+
+`readAvcC` reads `chromaFormat`, the two bit depth fields, and `sequenceParameterSetExts` only if the box has bytes after the picture parameter sets. If the box has no such bytes, the four fields are `undefined`, for every profile.
+
+Each reader returns `undefined` for some boxes, and `readIsoBoxes` then keeps the box as a raw box:
+
+- `readAvcC` returns `undefined` if `configurationVersion` is not 1.
+- `readAvcC` returns `undefined` if the box has bytes after `sequenceParameterSetExts`.
+- `readEsds` returns `undefined` for a version other than 0.
+- `readEsds` returns `undefined` for a box that `EsdBox` cannot hold. Examples are an ES_Descriptor with the flag for a URL, a descriptor other than the four descriptors of `EsdBox`, and an SLConfigDescriptor with a value other than 2. The TSDoc of `readEsds` lists each case.
+- `readEsds` returns `undefined` for a box with no ES_Descriptor, and for an ES_Descriptor length that passes the end of the box.
+- `readEsds` returns `undefined` if a length field has more bytes than its value needs and the length fields have different sizes. With one size for every length field, `readEsds` returns the size in `descriptorLengthSize`.
+
+Both readers throw a `RangeError` if a fixed field passes the end of the box.
+
+If your code needs `decoderSpecificInfo` of such a box, read the `bytes` of the raw box.
 
 ## Stepping over boxes
 
@@ -2008,7 +2056,7 @@ A writer throws a `RangeError` for a value that its field cannot hold. A writer 
 - A byte field takes a `Uint8Array` or an array of integers from 0 to 255. `systemId` and each `kid` of `pssh`, and `defaultKid` of `tenc`, have 16 bytes.
 - Each part of a packed field fits its bits, such as `referencedSize` of a `sidx` reference with 31 bits.
 - `fieldSize` of `stz2` is 4, 8, or 16.
-- A list fits its count field. The limits are 65535 references in `sidx`, 65535 subsamples in one `subs` entry, and 255 bytes in `defaultConstantIv` of `tenc`. With an `isShortRef` of 1, the limit of an `ssrt` box is 127 entries. With an `isShortRef` of 0, the limit is 32767 entries.
+- A list fits its count field. The limits are 65535 references in `sidx`, 65535 subsamples in one `subs` entry, and 255 bytes in `defaultConstantIv` of `tenc`. An `avcC` box has at most 31 sequence parameter sets, 255 picture parameter sets, and 255 sequence parameter set extensions. With an `isShortRef` of 1, the limit of an `ssrt` box is 127 entries. With an `isShortRef` of 0, the limit is 32767 entries.
 
 A field with a default in the specification, such as `pre_defined`, is optional and writes that default. Two cases throw a `TypeError` of the JavaScript engine: a missing list field, such as `entries` of a `stts` box, and a `bigint` in a fixed-point field.
 
@@ -2144,6 +2192,80 @@ console.log(pssh.length); // 52
 ```
 
 To find the `pssh` box of a key system in init data, use `@svta/cml-drm`.
+
+## Writing `avcC` and `esds` boxes
+
+`writeAvcC` and `writeEsds` write the codec configuration boxes of a sample entry. `createDefaultWriterConfig` has neither writer. Put the writer of each box in the `writers` map, next to the writer of its sample entry:
+
+```typescript
+import { writeAvc1, writeAvcC, writeIsoBox, type AvcConfigurationBox } from "@svta/cml-iso-bmff";
+
+declare const sps: Uint8Array;
+declare const pps: Uint8Array;
+
+const avcC: AvcConfigurationBox = {
+	type: "avcC",
+	configurationVersion: 1,
+	avcProfileIndication: 77,
+	profileCompatibility: 0,
+	avcLevelIndication: 31,
+	lengthSizeMinusOne: 3,
+	sequenceParameterSets: [sps],
+	pictureParameterSets: [pps],
+};
+
+const avc1 = writeIsoBox(
+	{
+		type: "avc1",
+		dataReferenceIndex: 1,
+		width: 1280,
+		height: 720,
+		horizResolution: 72,
+		vertResolution: 72,
+		frameCount: 1,
+		compressorName: "",
+		depth: 24,
+		boxes: [avcC],
+	},
+	{ writers: { avc1: writeAvc1, avcC: writeAvcC } },
+);
+```
+
+Neither writer reads the content of a parameter set or of `decoderSpecificInfo`. Your code supplies the profile fields and the level field of `avcC`.
+
+`writeAvcC` writes `chromaFormat`, the two bit depth fields, and `sequenceParameterSetExts` only if `chromaFormat` is not `undefined`. The two bit depth fields are then required. The rule applies to every profile. hls.js, Shaka Player, and many encoders write a box of the profiles 100, 110, 122, and 144 with no such fields. `writeAvcC` writes such a box with the same bytes.
+
+`writeAvcC` writes 1 in each reserved bit. `readAvcC` accepts a reserved bit of 0 or 1. A read and then a write can therefore change the reserved bits of a box, and no other byte changes.
+
+`writeEsds` writes one ES_Descriptor with a DecoderConfigDescriptor and an SLConfigDescriptor with the value 2. The writer writes a DecoderSpecificInfo only if `decoderSpecificInfo` is not `undefined`:
+
+```typescript
+import { writeEsds, writeIsoBox } from "@svta/cml-iso-bmff";
+
+const esds = writeIsoBox(
+	{
+		type: "esds",
+		version: 0,
+		flags: 0,
+		esId: 1,
+		streamPriority: 0,
+		objectTypeIndication: 0x40,
+		streamType: 5,
+		bufferSizeDb: 0,
+		maxBitrate: 128000,
+		avgBitrate: 128000,
+		// The AudioSpecificConfig of AAC-LC with 48 kHz and 2 channels.
+		decoderSpecificInfo: new Uint8Array([0x11, 0x90]),
+	},
+	{ writers: { esds: writeEsds } },
+);
+
+console.log(esds.length); // 39
+```
+
+A descriptor length field has 1 to 4 bytes. With `descriptorLengthSize`, `writeEsds` writes each length field with that many bytes. With no `descriptorLengthSize`, each length field has the fewest bytes. `readEsds` sets `descriptorLengthSize` if a length field has more bytes than its value needs. A read and a write of a box with length fields of 3 or 4 bytes then keep the size of the box.
+
+A read and then a write of an `esds` box can change one part of the box. The writer writes 1 in the reserved bit of the DecoderConfigDescriptor. No other byte changes.
 
 ## Streaming boxes
 
@@ -2479,6 +2601,251 @@ const bytes = writeIsoBoxes([emsg], createDefaultWriterConfig());
 
 A box object of version 0 needs `presentationTimeDelta`, and a box object of version 1 needs `presentationTime`.
 
+<!-- libs/iso-bmff/docs/writing-segments.md -->
+---
+title: Writing Segments
+description: Write an initialization segment and a media segment for one track
+---
+
+# Writing Segments
+
+Two functions write the segments of one track:
+
+- `writeInitSegment` writes an initialization segment: an `ftyp` box, then a `moov` box with one `trak` box.
+- `writeMediaSegment` writes a media segment: a `moof` box, then an `mdat` box, from a list of samples.
+
+Each function returns a `Uint8Array<ArrayBuffer>` that owns its buffer. `byteOffset` is 0, and `byteLength` is the length of the buffer. The result shares no memory with the input. A caller in a Worker can transfer the buffer. Neither function keeps state, and neither function changes its input.
+
+Each function writes a fixed tree of boxes. To write another tree, call `writeIsoBoxes` with your own boxes. See [Writing boxes](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/writing-boxes.md).
+
+## Writing an initialization segment
+
+Pass one track and the writers of its sample entry. This example writes a video track:
+
+```typescript
+import { writeAvc1, writeAvcC, writeInitSegment, type AvcConfigurationBox } from "@svta/cml-iso-bmff";
+
+const avcC: AvcConfigurationBox = {
+	type: "avcC",
+	configurationVersion: 1,
+	avcProfileIndication: 77,
+	profileCompatibility: 0,
+	avcLevelIndication: 31,
+	lengthSizeMinusOne: 3,
+	sequenceParameterSets: [sps],
+	pictureParameterSets: [pps],
+};
+
+const init = writeInitSegment(
+	{
+		trackId: 1,
+		timescale: 90000,
+		handlerType: "vide",
+		sampleEntry: {
+			type: "avc1",
+			dataReferenceIndex: 1,
+			width: 1280,
+			height: 720,
+			horizResolution: 72,
+			vertResolution: 72,
+			frameCount: 1,
+			compressorName: "",
+			depth: 24,
+			boxes: [avcC],
+		},
+	},
+	{ writers: { avc1: writeAvc1, avcC: writeAvcC } },
+);
+
+sourceBuffer.appendBuffer(init);
+```
+
+This example writes an audio track:
+
+```typescript
+import { writeEsds, writeInitSegment, writeMp4a, type EsdBox } from "@svta/cml-iso-bmff";
+
+const esds: EsdBox = {
+	type: "esds",
+	version: 0,
+	flags: 0,
+	esId: 1,
+	streamPriority: 0,
+	objectTypeIndication: 0x40,
+	streamType: 5,
+	bufferSizeDb: 0,
+	maxBitrate: 0,
+	avgBitrate: 0,
+	// The AudioSpecificConfig of AAC-LC with 48 kHz and 2 channels
+	decoderSpecificInfo: new Uint8Array([0x11, 0x90]),
+};
+
+const init = writeInitSegment(
+	{
+		trackId: 1,
+		timescale: 48000,
+		handlerType: "soun",
+		sampleEntry: {
+			type: "mp4a",
+			dataReferenceIndex: 1,
+			channelCount: 2,
+			sampleSize: 16,
+			sampleRate: 48000,
+			boxes: [esds],
+		},
+	},
+	{ writers: { mp4a: writeMp4a, esds: writeEsds } },
+);
+```
+
+`writeInitSegment` writes every other box of the tree. The `writers` map needs only the writer of the sample entry and the writers of its child boxes. If the map has no writer for one of these boxes, the function throws the `Error` of `writeChildBoxes`.
+
+A sample entry or a child box can be a raw box. The function copies a raw box and needs no writer for that box. The function does not test that a raw sample entry matches `handlerType`.
+
+The table shows the values of the boxes:
+
+| Box | Values |
+|---|---|
+| `ftyp` | `majorBrand`, `minor_version` 0, and `compatibleBrands` |
+| `mvhd` | Version 0. The `timescale` of the track. `duration` is 0. `next_track_ID` is `trackId` + 1. |
+| `tkhd` | Version 0. The flags are 0x000007. `duration` is 0. `volume` is 1 for audio and 0 for video. |
+| `mdhd` | Version 0. The `timescale` of the track. `duration` is 0. `language` is `und`. |
+| `hdlr` | `handler_type` is `handlerType`. `name` is an empty string. |
+| `vmhd` or `smhd` | The default values of ISO/IEC 14496-12. `handlerType` selects the box. |
+| `dref` | One `url ` box with the flags 0x000001 |
+| `stsd` | The sample entry |
+| `stts`, `stsc`, `stsz`, `stco` | No entry |
+| `trex` | `default_sample_description_index` is 1. The other default values are 0. |
+| `pssh` | The boxes of `pssh`, after the `mvex` box |
+
+The `moov` box has no sample, so the three `duration` fields are 0. CMAF gives the same value. The track has no input for a duration. `creation_time` and `modification_time` of the `mvhd`, `tkhd`, and `mdhd` boxes are also 0.
+
+For a video track, the `width` and the `height` of the `tkhd` box come from the sample entry. Pass `width` and `height` on the track for other values. For a raw sample entry, the default is 0.
+
+### Brands
+
+The default brand of the `ftyp` box is `iso6`. The default of `compatibleBrands` is a list with the major brand. Pass `majorBrand` and `compatibleBrands` for other brands. The function writes your `compatibleBrands` list as it is, also if the list has no major brand. Clause 4.3 of ISO/IEC 14496-12 recommends the major brand in the list. To mark the output as a CMAF track, add `cmfc` or `cmf2` to `compatibleBrands`.
+
+`writeInitSegment` throws a `RangeError` for the brands `isom`, `avc1`, `iso2`, `iso3`, and `iso4`. `writeMediaSegment` sets the `default-base-is-moof` flag, and clause 8.8.7.1 of ISO/IEC 14496-12 forbids that flag with these five brands.
+
+### Protected tracks
+
+For a protected track, pass the `pssh` boxes in `pssh`. The function writes the boxes at the end of the `moov` box, in order. A raw `pssh` box needs no writer. For a box object, add `writePssh` to the `writers` map:
+
+```typescript
+import { writeInitSegment, writeMp4a } from "@svta/cml-iso-bmff";
+
+const init = writeInitSegment(
+	{
+		trackId: 1,
+		timescale: 48000,
+		handlerType: "soun",
+		sampleEntry: {
+			type: "mp4a",
+			dataReferenceIndex: 1,
+			channelCount: 2,
+			sampleSize: 16,
+			sampleRate: 48000,
+			boxes: [],
+		},
+		pssh: [{ type: "pssh", bytes: psshBytes }],
+	},
+	{ writers: { mp4a: writeMp4a } },
+);
+```
+
+The function does not test that a raw box of `pssh` is a `pssh` box.
+
+## Writing a media segment
+
+A sample has a duration, flags, and data. `sampleCompositionTimeOffset` is the composition time minus the decode time. The value can be negative, and the default is 0:
+
+```typescript
+import { encodeSampleFlags, writeMediaSegment } from "@svta/cml-iso-bmff";
+
+const media = writeMediaSegment({
+	trackId: 1,
+	sequenceNumber: 1,
+	baseMediaDecodeTime: 900000,
+	nalUnitLengthSize: 4,
+	samples: [
+		{
+			sampleDuration: 3000,
+			sampleFlags: encodeSampleFlags({ sampleDependsOn: 2 }),
+			data: keyFrame,
+		},
+		{
+			sampleDuration: 3000,
+			sampleFlags: encodeSampleFlags({ sampleDependsOn: 1, sampleIsNonSyncSample: 1 }),
+			sampleCompositionTimeOffset: 3000,
+			data: nextFrame,
+		},
+	],
+});
+
+sourceBuffer.appendBuffer(media);
+```
+
+`sampleFlags` is required. The value 0 marks a sync sample, so a video track must pass the flags of each frame. `encodeSampleFlags` returns the number.
+
+`data` is one byte array or a list of byte arrays. The function copies each byte array one time, into the `mdat` box. With `nalUnitLengthSize`, the function writes the length of each byte array before that byte array. A demuxer can then pass each NAL unit as a view of its input. For audio, pass each frame as `data` and omit `nalUnitLengthSize`:
+
+```typescript
+import { writeMediaSegment } from "@svta/cml-iso-bmff";
+
+const media = writeMediaSegment({
+	trackId: 1,
+	sequenceNumber: 1,
+	baseMediaDecodeTime: 480000,
+	samples: audioFrames.map((data) => ({ sampleDuration: 1024, sampleFlags: 0, data })),
+});
+```
+
+The function keeps no state. Pass `sequenceNumber` and `baseMediaDecodeTime` for each media segment.
+
+### The boxes of a media segment
+
+The `moof` box has an `mfhd` box and one `traf` box. The `traf` box has a `tfhd` box, a `tfdt` box of version 1, and one `trun` box of version 1. The `tfhd` box has the flag `default-base-is-moof`. The function writes no `sdtp` box.
+
+The table shows the box that has each value of a sample:
+
+| Value | `tfhd` box | `trun` box |
+|---|---|---|
+| Duration | `default_sample_duration`, if every sample has the same duration | `sample_duration` of each sample, in every other case |
+| Size | `default_sample_size`, if every sample has the same size | `sample_size` of each sample, in every other case |
+| Flags | `default_sample_flags`, if every sample has the same flags, or only the first sample differs | `first_sample_flags`, if only the first sample differs. `sample_flags` of each sample, in every other case. |
+| Composition time offset | Never | The signed `sample_composition_time_offset` of each sample, if one sample has an offset other than 0 |
+
+The size of a sample is the total length of its byte arrays. With `nalUnitLengthSize`, the size also includes one length field for each byte array.
+
+An empty `samples` list is valid. The `tfhd` box then has no default value, the `trun` box has `sample_count` 0, and the `mdat` box has no payload.
+
+The function calculates the size of the result before the write. The result is one allocation. The `moof` box has `88 + 4 * d + 4 * f + 4 * n * samples.length` bytes:
+
+- `d` is the number of default values in the `tfhd` box.
+- `f` is 1 if the `trun` box has `first_sample_flags`, and 0 if it does not.
+- `n` is the number of fields for each sample in the `trun` box.
+
+### Errors
+
+`writeMediaSegment` throws a `RangeError` in these cases:
+
+- `trackId` is not an integer from 1 to 2^32 - 1. Clause 8.2.2.3 of ISO/IEC 14496-12 does not allow the `track_ID` 0.
+- `sequenceNumber` is not an integer from 0 to 2^32 - 1.
+- `baseMediaDecodeTime` is not an integer from 0 to 2^53 - 1.
+- `nalUnitLengthSize` is not 1, 2, 4, or `undefined`.
+- A value of a sample does not fit its field, such as a `sampleDuration` above 2^32 - 1.
+- With `nalUnitLengthSize`, a byte array is too long for the length field.
+- The `mdat` box has more than 2^32 - 1 bytes. The function does not write `largesize`.
+
+The function checks `trackId`, `sequenceNumber`, `baseMediaDecodeTime`, and `nalUnitLengthSize` before it allocates the result. It checks the values of a sample during the write.
+
+`writeInitSegment` throws a `RangeError` for a `trackId` outside 1 to 2^32 - 2, for a `timescale` outside 1 to 2^32 - 1, and for a `handlerType` other than `vide` and `soun`.
+
+## Runtime requirements
+
+`writeInitSegment` needs `TextEncoder`, as `writeHdlr` does. Neither function calls `BigInt`. Every 64-bit value is a `number`.
+
 <!-- libs/iso-bmff/config/cml-iso-bmff.api.md -->
 ## API Report File for "@svta/cml-iso-bmff"
 
@@ -2503,6 +2870,22 @@ export type AudioSampleEntry<T extends IsoBoxType = AudioSampleEntryType, V exte
 
 // @public
 export type AudioSampleEntryType = "mp4a" | "enca" | "ac-3" | "ac-4" | "ec-3" | "fLaC" | "Opus";
+
+// @public
+export type AvcConfigurationBox = {
+    type: "avcC";
+    configurationVersion: number;
+    avcProfileIndication: number;
+    profileCompatibility: number;
+    avcLevelIndication: number;
+    lengthSizeMinusOne: number;
+    sequenceParameterSets: Uint8Array[];
+    pictureParameterSets: Uint8Array[];
+    chromaFormat?: number;
+    bitDepthLumaMinus8?: number;
+    bitDepthChromaMinus8?: number;
+    sequenceParameterSetExts?: Uint8Array[];
+};
 
 // @public
 export function beginIsoBox(cursor: IsoBoxWriteCursor, type: string): number;
@@ -2634,6 +3017,21 @@ export function encodeSampleFlags(flags: Partial<SampleFlags>): number;
 export function endIsoBox(cursor: IsoBoxWriteCursor, start: number): void;
 
 // @public
+export type EsdBox = FullBox & {
+    type: "esds";
+    esId: number;
+    streamPriority: number;
+    objectTypeIndication: number;
+    streamType: number;
+    upStream?: number;
+    bufferSizeDb: number;
+    maxBitrate: number;
+    avgBitrate: number;
+    decoderSpecificInfo?: Uint8Array;
+    descriptorLengthSize?: number;
+};
+
+// @public
 export type EventMessageBox<V extends IsoInt64 = number> = {
     type: "emsg";
     schemeIdUri: string;
@@ -2704,6 +3102,23 @@ export type IdentifiedMediaDataBox = {
     imdaIdentifier: number;
     data: Uint8Array;
 };
+
+// @public
+export type InitSegmentTrack = {
+    trackId: number;
+    timescale: number;
+    majorBrand?: string;
+    compatibleBrands?: readonly string[];
+    pssh?: readonly (ProtectionSystemSpecificHeaderBox | IsoRawBox)[];
+} & ({
+    handlerType: "vide";
+    sampleEntry: VisualSampleEntry<VisualSampleEntryType, IsoInt64> | IsoRawBox;
+    width?: number;
+    height?: number;
+} | {
+    handlerType: "soun";
+    sampleEntry: AudioSampleEntry<AudioSampleEntryType, IsoInt64> | IsoRawBox;
+});
 
 // @public
 export function isContainer<T extends {
@@ -2846,6 +3261,7 @@ export type IsoBuiltInBoxMap<V extends IsoInt64 = number> = {
     avc2: VisualSampleEntry<"avc2", V>;
     avc3: VisualSampleEntry<"avc3", V>;
     avc4: VisualSampleEntry<"avc4", V>;
+    avcC: AvcConfigurationBox;
     co64: ChunkLargeOffsetBox<V>;
     ctts: CompositionOffsetBox;
     dinf: DataInformationBox<V>;
@@ -2860,6 +3276,7 @@ export type IsoBuiltInBoxMap<V extends IsoInt64 = number> = {
     elng: ExtendedLanguageBox;
     elst: EditListBox<V>;
     emsg: EventMessageBox<V>;
+    esds: EsdBox;
     enca: AudioSampleEntry<"enca", V>;
     encv: VisualSampleEntry<"encv", V>;
     fLaC: AudioSampleEntry<"fLaC", V>;
@@ -3041,6 +3458,23 @@ export type MediaInformationBox<V extends IsoInt64 = number> = {
 };
 
 // @public
+export type MediaSegment = {
+    trackId: number;
+    sequenceNumber: number;
+    baseMediaDecodeTime: number;
+    nalUnitLengthSize?: 1 | 2 | 4;
+    samples: readonly MediaSegmentSample[];
+};
+
+// @public
+export type MediaSegmentSample = {
+    sampleDuration: number;
+    sampleFlags: number;
+    sampleCompositionTimeOffset?: number;
+    data: Uint8Array | readonly Uint8Array[];
+};
+
+// @public
 export type MetaBox<V extends IsoInt64 = number> = FullBox & {
     type: "meta";
     boxes: ParsedIsoBox<V>[];
@@ -3167,6 +3601,9 @@ export function readAvc3<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): Visua
 export function readAvc4<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): VisualSampleEntry<"avc4", V>;
 
 // @public
+export function readAvcC(cursor: IsoBoxReadCursor<IsoInt64>): AvcConfigurationBox | undefined;
+
+// @public
 export function readBytes(cursor: IsoBoxReadCursor<IsoInt64>, length: number): Uint8Array;
 
 // @public
@@ -3201,6 +3638,9 @@ export function readEnca<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): Audio
 
 // @public
 export function readEncv<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): VisualSampleEntry<"encv", V>;
+
+// @public
+export function readEsds(cursor: IsoBoxReadCursor<IsoInt64>): EsdBox | undefined;
 
 // @public
 export function readFourCc(cursor: IsoBoxReadCursor<IsoInt64>): string;
@@ -4018,6 +4458,9 @@ export function writeAvc3(cursor: IsoBoxWriteCursor, box: VisualSampleEntry<"avc
 export function writeAvc4(cursor: IsoBoxWriteCursor, box: VisualSampleEntry<"avc4", IsoInt64>): void;
 
 // @public
+export function writeAvcC(cursor: IsoBoxWriteCursor, box: AvcConfigurationBox): void;
+
+// @public
 export function writeBytes(cursor: IsoBoxWriteCursor, data: ArrayLike<number>): void;
 
 // @public
@@ -4054,6 +4497,9 @@ export function writeEnca(cursor: IsoBoxWriteCursor, box: AudioSampleEntry<"enca
 export function writeEncv(cursor: IsoBoxWriteCursor, box: VisualSampleEntry<"encv", IsoInt64>): void;
 
 // @public
+export function writeEsds(cursor: IsoBoxWriteCursor, box: EsdBox): void;
+
+// @public
 export function writeFourCc(cursor: IsoBoxWriteCursor, value: string): void;
 
 // @public
@@ -4082,6 +4528,9 @@ export function writeIden(cursor: IsoBoxWriteCursor, box: WebVttCueIdBox): void;
 
 // @public
 export function writeImda(cursor: IsoBoxWriteCursor, box: IdentifiedMediaDataBox): void;
+
+// @public
+export function writeInitSegment(track: InitSegmentTrack, config?: IsoBoxWriteConfig): Uint8Array<ArrayBuffer>;
 
 // @public
 export function writeInt16(cursor: IsoBoxWriteCursor, value: number): void;
@@ -4115,6 +4564,9 @@ export function writeMdhd(cursor: IsoBoxWriteCursor, box: MediaHeaderBox<IsoInt6
 
 // @public
 export function writeMdia(cursor: IsoBoxWriteCursor, box: MediaBox<IsoInt64>): void;
+
+// @public
+export function writeMediaSegment(segment: MediaSegment): Uint8Array<ArrayBuffer>;
 
 // @public
 export function writeMehd(cursor: IsoBoxWriteCursor, box: MovieExtendsHeaderBox<IsoInt64>): void;

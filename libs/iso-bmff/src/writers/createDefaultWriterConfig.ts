@@ -5,6 +5,7 @@ import { writeAvc1 } from './writeAvc1.ts'
 import { writeAvc2 } from './writeAvc2.ts'
 import { writeAvc3 } from './writeAvc3.ts'
 import { writeAvc4 } from './writeAvc4.ts'
+import { writeAvcC } from './writeAvcC.ts'
 import { writeCo64 } from './writeCo64.ts'
 import { writeCtts } from './writeCtts.ts'
 import { writeDref } from './writeDref.ts'
@@ -12,6 +13,7 @@ import { writeElng } from './writeElng.ts'
 import { writeElst } from './writeElst.ts'
 import { writeEmsg } from './writeEmsg.ts'
 import { writeEnca } from './writeEnca.ts'
+import { writeEsds } from './writeEsds.ts'
 import { writeEncv } from './writeEncv.ts'
 import { writeFree } from './writeFree.ts'
 import { writeFrma } from './writeFrma.ts'
@@ -90,6 +92,7 @@ export function createDefaultWriterConfig(): Required<IsoBoxWriteConfig> {
 			avc2: writeAvc2,
 			avc3: writeAvc3,
 			avc4: writeAvc4,
+			avcC: writeAvcC,
 			co64: writeCo64,
 			ctts: writeCtts,
 			dav1: writeVisualSampleEntry,
@@ -103,6 +106,7 @@ export function createDefaultWriterConfig(): Required<IsoBoxWriteConfig> {
 			elst: writeElst,
 			emsg: writeEmsg,
 			enca: writeEnca,
+			esds: writeEsds,
 			encv: writeEncv,
 			fLaC: writeAudioSampleEntry,
 			free: writeFree,
