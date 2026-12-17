@@ -103,6 +103,22 @@ The maintainer ruled on each row. The words in quotation marks are the selected 
 | 46 | 2026-12-17 | A packet with `adaptation_field_control` 0 is absent, with `INVALID_ADAPTATION_FIELD`. | "INVALID_ADAPTATION_FIELD" | RFC 826, B3 |
 | 47 | 2026-12-17 | A PES packet with a header that does not fit is absent, with `INVALID_PES_PACKET`. | "INVALID_PES_PACKET" | RFC 826, B3 |
 | 48 | 2026-12-17 | A video sample is a sync sample if it has an IDR slice. A sample with an I or SI slice is also a sync sample if an SPS is in the same PES packet. | "IDR, or I slice after SPS" | RFC 826, B3 |
+| 49 | 2026-12-17 | Ruling 38 is withdrawn. A packet with the discontinuity indicator can be a duplicate packet, and the demuxer removes it. Clause 2.4.3.5 of ITU-T H.222.0 permits that removal. | "Remove it" | RFC 826, B3 |
+| 50 | 2026-12-17 | A duplicate packet needs a previous packet of the PID that also has a payload. Rule 25 gets those words. | "Payload original" | RFC 826 |
+| 51 | 2026-12-17 | A packet with `INVALID_ADAPTATION_FIELD` sets the expected counter of rule 24. That packet gets no counter check. | "Packet sets the counter" | RFC 826, B3 |
+| 52 | 2026-12-17 | Rule 24 covers the PIDs that the demuxer reads: the PAT, the PMT, the selected streams, and the ID3 stream. | "PIDs that are read" | RFC 826 |
+| 53 | 2026-12-17 | The `time` of a defect is the PTS of the PES packet or of the sample, after rule 7. Five codes have a time. A defect of a TS packet, of a PES header, or of a call has none. | "PTS, five codes" | RFC 826 |
+| 54 | 2026-12-17 | The track config has every kept SPS and PPS. The SPS that the first slice of the first sample names through its PPS gives `width`, `height`, and `codec`. | "SPS of the first slice" | RFC 826, B3 |
+| 55 | 2026-12-17 | Bytes before the first start code, with no NAL unit in progress, are removed with no report. | "Removed, no report" | RFC 826 |
+| 56 | 2026-12-17 | At a PMT change inside one input, the PES packet in progress of a PID that leaves ends as at `flush`. The same codec continues on the new PID. Another codec starts a second track of that type in the result. | "End the PES, new track" | RFC 826, B4 |
+| 57 | 2026-12-17 | An audio format change inside one result ends the track and starts a new track of the same type. Both tracks are in the result. | "New track" | RFC 826, B3, B4 |
+| 58 | 2026-12-17 | If a PES packet has a delimiter, a sample starts at the delimiter. With no sample in progress, an SPS or a PPS before it goes to the kept sets and to no sample. Other NAL units before it are absent with no report. | "Sets kept, rest absent" | RFC 826, B3 |
+| 59 | 2026-12-17 | Payload bytes after the `PES_packet_length` in the same TS packet are absent, with `PARTIAL_PES_PACKET`. The PES packet stays in the result. | "PARTIAL_PES_PACKET" | RFC 826, B3 |
+| 60 | 2026-12-17 | The `stream_id` decides the header form of a PES packet, as Table 2-21 of ITU-T H.222.0. A PES packet with one of the eight values is absent with no report. Another PES packet without the bits '10' gives `INVALID_PES_PACKET`. | "stream_id decides" | RFC 826, B3 |
+| 61 | 2026-12-17 | A packet with a `transport_scrambling_control` other than '00' is absent, with a new defect code. The proposed name is `SCRAMBLED_PACKET`. A packet with the `transport_error_indicator` is read as any other packet. The package has 15 defect codes. | "Defect for scrambled" | RFC 826, B1, B3 |
+| 62 | 2026-12-17 | A PMT section with an `ES_info_length` that passes the end of the section is not a PMT. The demuxer waits for the next PMT. | "Not a PMT" | RFC 826, B3 |
+| 63 | 2026-12-17 | Rule 27 for I and SI slices needs every slice of the sample after the SPS to be I or SI. This rule differs from both players, where the last slice decides. | "Every slice" | RFC 826, B3 |
+| 64 | 2026-12-17 | `adaptation_field_control` '11' with an `adaptation_field_length` of 183 gives `INVALID_ADAPTATION_FIELD`. Control '10' with another length than 183 gives the same defect. | "INVALID_ADAPTATION_FIELD" | RFC 826, B3 |
 
 Additions of the lead that have no ruling:
 
@@ -551,6 +567,30 @@ Results of the lead from that text:
 - Row 28 is new. The 109 test files have 148 packets with `adaptation_field_control` '11' and an `adaptation_field_length` of 183. All are in 8 files of one stream. The counter increments in each of them. The code reads such a packet as a packet with an empty payload, with no report. hls.js and Shaka Player skip the packet.
 - The 109 test files have 14,527 PES packets with a `PES_packet_length`. None has more bytes or fewer bytes than that length.
 - No file has `adaptation_field_control` '10' with another length than 183.
+
+### Rulings 49 to 64 for the gap rows
+
+The maintainer ruled on rows 14 to 28 and on ruling 38 on 2026-12-17. Ruling 49 withdraws ruling 38. Rulings 50 to 64 decide rows 14 to 28, in that order.
+
+The lead read ITU-T H.264 (06/26) for rows 18, 19, 22, and 27. The maintainer approved that download ("Download it"). The file has 15,530,891 bytes and 854 pages. It is in `~/Downloads/itu-t-h264-2026-06/` and is not in the repository.
+
+| Clause of H.264 | Text of the standard | Rows |
+|---|---|---|
+| 7.4.1.2.1 | A decoder stores the parameter sets for all ids. A slice names its PPS, and that PPS names the active SPS. | 18 |
+| Annex B, B.1.1 and B.2 | Only bytes equal to 0x00 can be before the first start code. The decoder discards them. | 19 |
+| 7.4.1.2.3 | A delimiter, when present, is the first NAL unit of its access unit. | 22 |
+| 7.4.3, `slice_type` | With the values 5 to 9, all slices of the picture have the same type. | 27 |
+| 3.69 | After an IDR picture, no picture needs an earlier picture. | 27 |
+
+More counts of the lead in the test files of Shaka Player:
+
+- No H.264 file has more than one SPS id or more than one PPS id.
+- No audio file has a format change. The script read the first frame header of 6,719 audio PES packets in 60 files.
+- No picture has both intra slices and other slices in the 74 files with delimiters.
+
+Rulings 49, 51, 54, and 57 to 64 change the code of step B3. Rulings 50, 52, 53, 55, and 56 confirm the code. Ruling 61 needs one more constant in step B1. Rulings 56 and 57 give step B4 a new point: the transmuxer must define its output for two tracks of one type.
+
+The maintainer asked for one more fact in each question: which option is more spec compliant. The lead now reads the standard before each recommendation.
 
 ## Points of step B2
 
