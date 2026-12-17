@@ -9,7 +9,7 @@ The lead session is the only writer of this file. It updates a row after each me
 | Item | Commit | Date |
 |---|---|---|
 | `feat/transmux` base on `main` | 319447003 | 2026-12-16 |
-| RFC 826, `rfc/mpeg-ts-transmuxer` | 96c870e6e | 2026-12-16 |
+| RFC 826, `rfc/mpeg-ts-transmuxer` | c149d7b0e | 2026-12-17 |
 | RFC 827, `rfc/iso-bmff-segment-writers` | 697b1bfba | 2026-12-17 |
 
 ## Steps
@@ -163,7 +163,7 @@ No file has MPEG audio layer 1. The B2 session wrote the TS and PES readers from
 
 Ruling 29 removes the throw of `avcC` rule 5, so the point of the A1 review about its error message is closed.
 
-Rulings 33 and 34 close the two points of rule 23 of RFC 826. The RFC edit of rules 6 and 23 is the local commit c149d7b0e, on top of 96c870e6e. The commit is not pushed. A push needs the word of the maintainer. The brief of step B3 has the two new texts.
+Rulings 33 and 34 close the two points of rule 23 of RFC 826. The RFC edit of rules 6 and 23 is commit c149d7b0e, on top of 96c870e6e. The lead pushed the commit on 2026-12-17 after the word of the maintainer ("Push it"). The brief of step B3 has the two new texts, and the lead sent the new head to the session.
 
 The questions of both RFCs are part of step R3.
 
@@ -442,3 +442,4 @@ Step B2 reported nine points for step B3. Each point now has a result.
 | 2026-12-16 | 827 | c07c92d1f | bc3613fbf | None. The commit has rulings 21 to 26 and media rules 9 to 11. The A2 session has the changes. |
 | 2026-12-16 | 827 | bc3613fbf | dc76369ca | None. The commit has rulings 27 to 30. The code of these rulings is at 1bf2a2822 and came before the RFC text. The lead compared the two. |
 | 2026-12-17 | 827 | dc76369ca | 697b1bfba | None. The commit has the results of the trial build and ruling 32 as question 26. No rule of the RFC changes. |
+| 2026-12-17 | 826 | 96c870e6e | c149d7b0e | None. The commit has rulings 33 and 34 in contract rules 6 and 23. The brief of step B3 has the same text. |
