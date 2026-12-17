@@ -472,7 +472,7 @@ The maintainer ruled on 2026-12-14 that the reference software is the source for
 
 ### Costs
 
-This RFC has no implementation. The table shows the size of the existing exports that one implementation of a new function calls, in bytes. No number includes the code of the new function.
+The first table is older than the trial build. The table shows the size of the existing exports that one implementation of a new function calls, in bytes. No number includes the code of the new function. [Trial build](#trial-build) has the size of each new function.
 
 | Existing exports | Minified | gzip |
 |---|---|---|
@@ -491,12 +491,12 @@ This RFC has no implementation. The table shows the size of the existing exports
 - The `pssh` input adds no export to row A. The caller passes a raw box, or adds `writePssh` to `config.writers`.
 - A bundle that imports none of the new exports and no default configuration does not change.
 
-The trial build gives the size of each default configuration, before and after the four new functions. The method is not recorded in this RFC.
+The trial build gives the size of each default configuration, before and after the four new functions. The method is the method of the first table, and the count does not include the source map comment.
 
 | Export | Minified before | Minified after | gzip before | gzip after |
 |---|---|---|---|---|
-| `createDefaultReaderConfig` | 14,974 | 16,522 | 5,029 | 5,598 |
-| `createDefaultWriterConfig` | 15,931 | 17,466 | 5,275 | 5,850 |
+| `createDefaultReaderConfig` | 14,936 | 16,485 | 4,986 | 5,557 |
+| `createDefaultWriterConfig` | 15,893 | 17,429 | 5,206 | 5,804 |
 
 A prototype of `writeMediaSegment` gives the next two tables. The prototype is not part of this RFC. Each size includes the existing exports of row F.
 
@@ -516,14 +516,85 @@ A prototype of `writeMediaSegment` gives the next two tables. The prototype is n
 
 ### Trial build
 
-The Final Decision needs these measurements.
+The trial build is the implementation at commit 1bf2a2822. The measurements ran on 2026-12-16 and 2026-12-17. `writeMediaSegment` writes each field at the write cursor, as in row F of [Costs](#costs).
 
-| Measurement | Method |
+#### Bundle size
+
+| Export | Minified | gzip |
+|---|---|---|
+| `writeInitSegment` | 8,178 | 3,055 |
+| `writeMediaSegment` | 4,411 | 1,951 |
+| `readAvcC` | 976 | 533 |
+| `writeAvcC` | 2,470 | 1,147 |
+| `readEsds` | 1,445 | 752 |
+| `writeEsds` | 2,830 | 1,349 |
+
+- Method: the method of [Costs](#costs). The count does not include the source map comment.
+- Each number includes the existing exports that the function calls.
+
+#### Time for one media segment
+
+The table shows the median in microseconds. The video input has 180 samples and 1,760,515 bytes. The audio input has 281 samples and 83,541 bytes.
+
+| Input | Variant | Node 24 | Chrome 53 | TV |
+|---|---|---|---|---|
+| Video | `writeMediaSegment`, one array for each NAL unit | 100.3 | 768 | 3,779 |
+| Video | `writeMediaSegment`, one array for each sample | 95.9 | 711 | 3,928 |
+| Video | `MP4.moof` of hls.js and its `mdat` loop | 104.0 | 688 | 4,404 |
+| Video | `segmentData` of Shaka Player | 97.8 | 628 | 4,005 |
+| Audio | `writeMediaSegment`, one array for each frame | 13.7 | 148 | 224 |
+| Audio | `MP4.moof` of hls.js and its `mdat` loop | 23.6 | 95 | 304 |
+| Audio | `segmentData` of Shaka Player | 19.3 | 59 | 258 |
+
+- Node 24 runs on Apple silicon. The TV is an LG webOS 22 TV with Chrome 87. Chrome 53 is Electron 1.4.16, an x86-64 program that runs under Rosetta 2 on the same Apple silicon machine.
+- Node and the TV: no video difference is outside the range of the runs. For audio, `writeMediaSegment` is the fastest variant.
+- Chrome 53: `writeMediaSegment` is the slowest variant for both inputs, and no two ranges overlap.
+- The `% 1` integer test of `writeBytes` is the cause of most of that difference. V8 5.3 computes the remainder with the x87 instruction `fprem` on x86-64, and Rosetta 2 emulates that instruction. One test takes about 200 ns there. In Node 24, the test has no cost that the measurement shows.
+- A build with `Math.floor` in place of `% 1` takes 87 microseconds for the audio input and 690 for the video input on Chrome 53. No device with Chrome 53 was measured. See question 26.
+- On Node, `writeMediaSegment` allocates `ArrayBuffer` memory equal to its result. Both players allocate about 10 kB more for video and about 18 kB more for audio.
+- The hls.js variant is a copy of the `mdat` loop of its remuxer in the test code, with no timestamp code. Both players write an `sdtp` box and four fields for each sample.
+
+#### Playback
+
+Each target plays five cases through Media Source Extensions:
+
+1. Video with audio.
+2. Video with one array for each NAL unit.
+3. Video with one array for each sample.
+4. Audio.
+5. A High profile `avcC` box with no last four fields.
+
+| Target | Result |
 |---|---|
-| Bundle size of each new function | The method of [Costs](#costs), for both implementations of rows E and F |
-| Time and allocated bytes for one media segment | The trial build, `MP4.moof` of hls.js, and `segmentData` of Shaka Player. Node, Chrome 53, and an LG webOS TV. |
-| The output plays | Chrome, Firefox, Safari, Chrome 53, and the TV. The test includes the `iso6` brand, the duration 0, and a segment with no `sdtp` box. |
-| `readAvcC` and `readEsds` return the correct fields | The conformance files of MPEG for the file format, against the output of a second parser |
+| Chrome 159, headless | The five cases play |
+| Firefox 162, headless | The five cases play |
+| Safari 27.2 | The five cases play, after one click on the page |
+| Chrome 53 (Electron 1.4.16) | The five cases play |
+| LG webOS 22 TV (Chrome 87) | The five cases play |
+
+- Every target rejects a segment with a wrong `data_offset`, with a decode error.
+- Each initialization segment has the brand `iso6` and the duration 0. No segment has an `sdtp` box. Each video segment has 46 to 49 samples with a negative composition offset.
+- The video source with B-frames has the Main profile and 180x144 pixels. The High profile source has no B-frames and 0.5 seconds.
+- No source has an `avcC` box with the last four fields.
+- The video element is muted in Safari. The audio case there proves that playback time reaches the end, and does not prove that sound came out.
+
+#### `readAvcC` and `readEsds` against a second parser
+
+The second parser is `mp4dump` of Bento4 1.6.0.0. The first set of files is the conformance files of MPEG for the file format, release r20250529. The second set is the MP4 test files of this package, of Shaka Player, of hls.js, and of dash.js.
+
+| Measure | Conformance files | Test files |
+|---|---|---|
+| Files, unique | 224 | 155 |
+| `avcC` boxes | 33 | 36 |
+| `esds` boxes | 73 | 23 |
+| Boxes that a reader returns as `undefined` | 0 | 0 |
+| Fields that differ | 0 | 0 |
+| Boxes with different bytes after a write | 1 | 1 |
+
+- Each of the two boxes with different bytes has 0 in a reserved bit of `avcC`, and `writeAvcC` writes 1.
+- `mp4dump` does not print the last four fields of `avcC`. These fields are in 13 boxes of the conformance files and in 7 boxes of the test files. All 20 boxes have the same bytes after a write.
+- `mp4dump` shows no box for 5 of the 106 boxes of the conformance files. No field of these 5 boxes is compared.
+- The box tree of the default configuration has 66 of the 106 boxes. The other 40 boxes are in a box that the default configuration does not read, such as an `mp4s` or `mp4v` sample entry. The comparison found those 40 boxes by a search of the file bytes.
 
 ## Drawbacks
 
@@ -662,7 +733,7 @@ Differences:
 
 ## Unresolved questions
 
-The maintainer decided questions 3 and 4 on 2026-12-11, and questions 1, 2, and 5 to 12 on 2026-12-14. The maintainer decided question 14 on 2026-12-16. The trial build raised questions 15 to 25, and the maintainer decided them on 2026-12-16. On that date the maintainer also decided question 13 and changed the decisions of questions 2, 5, and 6.
+The maintainer decided questions 3 and 4 on 2026-12-11, and questions 1, 2, and 5 to 12 on 2026-12-14. The maintainer decided question 14 on 2026-12-16. The trial build raised questions 15 to 25, and the maintainer decided them on 2026-12-16. On that date the maintainer also decided question 13 and changed the decisions of questions 2, 5, and 6. The measurements of the trial build raised question 26, and the maintainer decided it on 2026-12-17.
 
 1. **Who reads the three documents?** No one has a copy of ISO/IEC 14496-15, 14496-14, or 14496-1. **Decision:** the reference software of MPEG is the source. The RFC keeps the statement that no one read the documents. The acceptance does not wait for a reader.
 2. **Does `writeAvcC` throw for a High profile with no last four fields?** Neither hls.js nor Shaka Player writes such fields for any profile. **Decision:** no. `writeAvcC` writes the last four fields only if `chromaFormat` is not `undefined`, for every profile. `readAvcC` accepts such a box. The first decision was a throw for the profiles 100, 110, 122, and 144. Three test files of the package have such a box, and the default configurations must write them.
@@ -673,7 +744,7 @@ The maintainer decided questions 3 and 4 on 2026-12-11, and questions 1, 2, and 
 7. **Are the names correct?** `writeInitializationSegment` is the alternative with no abbreviation. **Decision:** `writeInitSegment`, `writeMediaSegment`, `nalUnitLengthSize`, and `EsdBox` stay. `@svta/cml-c2pa` already exports `InitSegmentValidation`.
 8. **Does `readEsds` read a box with other descriptors?** **Decision:** no. Such a box stays a raw box.
 9. **Does the `trun` box always have four fields for each sample?** **Decision:** no. The `tfhd` box has a default value for each field that is equal in every sample. The `trun` box always has version 1.
-10. **Does a target need the `sdtp` box?** **Decision:** the writer writes no `sdtp` box. The trial build tests such a segment on Chrome 53 and on the TV.
+10. **Does a target need the `sdtp` box?** **Decision:** the writer writes no `sdtp` box. **Result:** such a segment plays on the five targets of the trial build.
 11. **Is an unknown duration 0 or all 1s?** **Decision:** 0, with no input for a duration.
 12. **Which value has the reserved bit of the DecoderConfigDescriptor?** The reference software of MPEG, hls.js, and FFmpeg write 1. **Decision:** `writeEsds` writes 1, and `readEsds` accepts both values.
 13. **Does the next major release add the new readers and writers to the default configurations?** That change removes the exception of question 5. Code that reads `bytes` of an `avcC` box then breaks. **Decision:** yes. Release 3.0.0 is that release, because it is not published yet.
@@ -689,6 +760,7 @@ The maintainer decided questions 3 and 4 on 2026-12-11, and questions 1, 2, and 
 23. **Which fields does an error message name?** The box writers of the package name no field. A check of each sample field costs three checks for each sample. **Decision:** the message names a field of the segment. A sample field keeps the message of its field function.
 24. **What does `writeInitSegment` do with a `compatibleBrands` list that has no major brand?** The standard says "should be repeated" and has no "shall". **Decision:** the function writes the list as it is.
 25. **Does a read and then a write of an `esds` box keep the size of its length fields?** Three test files of the package have length fields of 3 or 4 bytes for a small value. **Decision:** yes. `EsdBox` gets the optional field `descriptorLengthSize`.
+26. **Does the `% 1` integer test of `writeBytes` change?** The test is slow on Chrome 53 under Rosetta 2. See [Trial build](#trial-build). **Decision:** no. The test stays. No device with Chrome 53 was measured.
 
 ## Future possibilities
 
