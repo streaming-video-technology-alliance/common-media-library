@@ -405,7 +405,11 @@ describe('createTsDemuxer with defective input', () => {
 			deepEqual(result.tracks, [])
 			ok(
 				codesOf(result).every(
-					code => code === 'PARTIAL_PES_PACKET' || code === 'INVALID_PES_PACKET',
+					code =>
+						code === 'PARTIAL_PES_PACKET' ||
+						code === 'INVALID_PES_PACKET' ||
+						// A packet with an adaptation field of 184 bytes and no payload byte.
+						code === 'INVALID_ADAPTATION_FIELD',
 				),
 			)
 		})

@@ -15,6 +15,8 @@ export type AudioFormat<F> = {
 	getSampleRate(frame: F): number
 	/** Returns the bytes of the frame for the `units` of its sample. */
 	getUnit(frame: F): Uint8Array
+	/** Returns a number for the format of the frame. Two frames with the same `codec`, sample rate, channel count, and `config` have the same number. */
+	getFormat(frame: F): number
 	/** Creates the track of a result from its first frame, with no sample. */
 	describe(frame: F, pid: number): DemuxedTrack
 }

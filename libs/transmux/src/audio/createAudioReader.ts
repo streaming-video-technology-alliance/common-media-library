@@ -12,11 +12,12 @@ import { joinPieces } from '../util/joinPieces.ts'
 import type { AudioFormat } from './AudioFormat.ts'
 
 /**
- * Creates the reader of one audio stream. The reader follows RFC 826 contract rules 6 and 9 and the rules of the two audio defects.
+ * Creates the reader of one audio stream. The reader follows RFC 826 contract rules 6, 9, and 30 and the rules of the two audio defects.
  *
  * A frame has a time from the PES headers. The first frame that starts in a PES packet has the PTS of that packet.
  * Each later frame of the packet has the time of the frame before it plus one duration.
- * The first sample of a result has the time from the PES headers. Each later sample of the result follows the sample before it.
+ * The first sample of a track has the time from the PES headers. Each later sample of the track follows the sample before it.
+ * A frame with another format than the track ends the track and starts a new track in the same result.
  * The reader compares a PTS with the previous frame only if a frame starts in the PES packet.
  *
  * @param format - The functions of the audio format.
@@ -31,15 +32,25 @@ export function createAudioReader<F>(format: AudioFormat<F>): TrackReader {
 	let partialTime = 0
 	// The duration of the last frame in 90 kHz units.
 	let frameDuration = 0
-	// The time of the next sample of the current result.
+	// The time of the next sample of the current track.
 	let time = 0
+	// The format of the current track.
+	let trackFormat = -1
 
 	function addSample(frame: F, frameTime: number, output: TrackOutput): void {
 		const sampleCount = format.getSampleCount(frame)
+		const frameFormat = format.getFormat(frame)
 		let track = output.track
+
+		// RFC 826 contract rule 30.
+		if (track && frameFormat !== trackFormat) {
+			output.tracks.push(track)
+			track = undefined
+		}
 
 		if (!track) {
 			track = output.track = format.describe(frame, output.pid)
+			trackFormat = frameFormat
 			time = frameTime
 		}
 

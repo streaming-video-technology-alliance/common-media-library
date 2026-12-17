@@ -28,6 +28,37 @@ function readMp3Frames(segment: Uint8Array): Uint8Array[] {
 // #endregion example
 
 describe('mpegAudioCodec', () => {
+	it('a frame with another sample rate or another channel count starts a new track in the same result', () => {
+		const stereo = mp3(1)
+		// The sampling_frequency index 1 is 48 kHz for MPEG-1. The frame has 384 bytes at 128 kbit/s.
+		const other = mp3(2).slice(0, 384)
+		other[2] = 0x94
+		// The mode 3 is single_channel.
+		const mono = mp3(3)
+		mono[3] = 0xc0
+		const stream = createStream()
+			.tables([{ streamType: MPEG1_AUDIO, pid: AUDIO_PID }])
+			.audio(900000, [stereo, mp3(4)])
+			.audio(904702, [other])
+			.audio(906862, [mono])
+		const result = createTsDemuxer({ codecs: [mpegAudioCodec] }).flush(stream.bytes())
+
+		deepEqual(
+			result.tracks.map(track => [
+				track.codec,
+				track.sampleRate,
+				track.channelCount,
+				track.samples.length,
+			]),
+			[
+				['mp3', 44100, 2, 2],
+				['mp3', 48000, 2, 1],
+				['mp3', 44100, 1, 1],
+			],
+		)
+		deepEqual(result.tracks[1].samples[0].pts, 904702)
+	})
+
 	it('has the type audio and no container', () => {
 		equal(mpegAudioCodec.type, 'audio')
 		equal('container' in mpegAudioCodec, false)

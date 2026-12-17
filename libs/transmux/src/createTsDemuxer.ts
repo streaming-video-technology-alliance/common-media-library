@@ -14,6 +14,7 @@ import {
 	STREAM_DEFECT_CODE_PARTIAL_PACKET,
 	STREAM_DEFECT_CODE_PARTIAL_PES_PACKET,
 	STREAM_DEFECT_CODE_PES_WITHOUT_PTS,
+	STREAM_DEFECT_CODE_SCRAMBLED_PACKET,
 	STREAM_DEFECT_CODE_UNSUPPORTED_STREAM,
 } from './StreamDefectCode.ts'
 import { TransmuxError } from './TransmuxError.ts'
@@ -105,7 +106,11 @@ function findCodec(
  * The demuxer extends each PTS and DTS past the rollover of the 33-bit field.
  * The duration of a video sample is the DTS of the next sample minus its own DTS. So `push` keeps the last video sample.
  * At `flush`, the last video sample gets the duration of the sample before it, or 0 if the stream had no earlier sample.
- * The first audio sample of a result has the time of its PES header. Each later audio sample of that result follows the sample before it.
+ * The first audio sample of a track has the time of its PES header. Each later audio sample of that track follows the sample before it.
+ * An audio format change inside one result ends the track and starts a new track. The result then has two audio tracks.
+ *
+ * The `config` of a video track has each SPS and each PPS that the demuxer keeps, one for each id.
+ * The first slice of the first sample of the result names a PPS, and that PPS names an SPS. That SPS gives `width`, `height`, and `codec`.
  *
  * The demuxer repairs nothing. The result lists each defect of the stream in `defects`.
  *
@@ -161,6 +166,11 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 			if (track) {
 				track.reader.drop()
 			}
+			return
+		}
+
+		// RFC 826 contract rule 31.
+		if (!packet.hasHeader) {
 			return
 		}
 
@@ -258,6 +268,7 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 		return {
 			pid,
 			track: undefined,
+			tracks: result.tracks,
 			defects: result.defects,
 			codec,
 			reader: codec.createReader(),
@@ -424,16 +435,20 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 
 		const { defects } = result
 
-		if (header.invalidAdaptationField) {
-			addDefect(defects, STREAM_DEFECT_CODE_INVALID_ADAPTATION_FIELD, pid)
-			return
-		}
-
 		const counter = header.continuityCounter
 		const hasPayload = header.hasPayload
 
+		// RFC 826 contract rule 24. The packet sets the previous counter and has no expected counter.
+		if (header.invalidAdaptationField) {
+			addDefect(defects, STREAM_DEFECT_CODE_INVALID_ADAPTATION_FIELD, pid)
+			entry.counter = counter
+			entry.payload = false
+			entry.duplicate = false
+			return
+		}
+
 		// RFC 826 contract rule 25. The original packet has a payload.
-		if (counter !== entry.counter || header.discontinuity) {
+		if (counter !== entry.counter) {
 			entry.duplicate = false
 		} else if (hasPayload && entry.payload && !entry.duplicate) {
 			entry.duplicate = true
@@ -448,6 +463,11 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 		entry.counter = counter
 		entry.payload = hasPayload
 
+		if (header.scrambled) {
+			addDefect(defects, STREAM_DEFECT_CODE_SCRAMBLED_PACKET, pid)
+			return
+		}
+
 		if (!hasPayload) {
 			return
 		}
@@ -461,8 +481,11 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 		} else if (pid === pmtPid) {
 			readPsiSections(entry.psi, packet, start, end, unitStart, onPmt)
 		} else if (unitStart || entry.pes.length > 0) {
-			entry.orphan = false
-			pushPesPayload(entry.pes, packet.subarray(start, end), unitStart, entry.onPes)
+			entry.orphan = pushPesPayload(entry.pes, packet.subarray(start, end), unitStart, entry.onPes)
+
+			if (entry.orphan) {
+				addDefect(defects, STREAM_DEFECT_CODE_PARTIAL_PES_PACKET, pid)
+			}
 		} else if (end > start && !entry.orphan) {
 			entry.orphan = true
 			addDefect(defects, STREAM_DEFECT_CODE_PARTIAL_PES_PACKET, pid)
@@ -475,10 +498,12 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 
 		if (video) {
 			video.track = undefined
+			video.tracks = result.tracks
 			video.defects = result.defects
 		}
 		if (audio) {
 			audio.track = undefined
+			audio.tracks = result.tracks
 			audio.defects = result.defects
 		}
 

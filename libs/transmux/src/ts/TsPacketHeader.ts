@@ -5,12 +5,12 @@
  * @internal
  */
 export type TsPacketHeader = {
-	/** The transport_error_indicator. */
-	transportError: boolean
 	/** The payload_unit_start_indicator. */
 	payloadUnitStart: boolean
 	/** The PID, 13 bits. */
 	pid: number
+	/** `true` when the transport_scrambling_control is not '00'. The header and the adaptation field are never scrambled. */
+	scrambled: boolean
 	/** The continuity_counter, 4 bits. */
 	continuityCounter: number
 	/** The discontinuity_indicator of the adaptation field. `false` when the packet has no adaptation field. */
@@ -27,7 +27,8 @@ export type TsPacketHeader = {
 	/** The offset after the last payload byte, which is the end of the packet, in the buffer of the packet. */
 	payloadEnd: number
 	/**
-	 * `true` when the adaptation_field_length does not fit in the packet, or the adaptation_field_control is the reserved value 0.
+	 * `true` when the adaptation_field_control is the reserved value '00', or the adaptation_field_length is not a permitted value.
+	 * The permitted values are 0 to 182 for the adaptation_field_control '11', and 183 for '10'.
 	 * The packet then has no payload.
 	 */
 	invalidAdaptationField: boolean

@@ -6,9 +6,11 @@ const PMT_TABLE_ID = 0x02
  * Returns the elementary streams of a PMT section, in the order of the section, or `undefined`.
  *
  * The result is `undefined` when the table_id is not 2 or when the current_next_indicator is 0.
- * A stream whose descriptors do not fit in the section ends the list.
+ * The result is also `undefined` when a stream entry passes the end of the section.
+ * The function does not read the section_syntax_indicator and the program_number.
+ * It reads all 12 bits of the section_length, the program_info_length, and the ES_info_length.
  *
- * Layout source: https://en.wikipedia.org/wiki/Program-specific_information. ISO/IEC 13818-1 was not read.
+ * Source: ITU-T H.222.0 (08/2023), which is also ISO/IEC 13818-1:2023, clauses 2.4.4.9 and 2.4.4.10.
  *
  * @param section - One complete section, from its table_id to the end of its CRC_32.
  *
@@ -24,13 +26,18 @@ export function readPmt(section: Uint8Array): PmtStream[] | undefined {
 	const streams: PmtStream[] = []
 	let offset = 12 + programInfoLength
 
-	while (offset + 5 <= end) {
+	while (offset < end) {
 		const descriptorsStart = offset + 5
+
+		if (descriptorsStart > end) {
+			return undefined
+		}
+
 		const descriptorsEnd =
 			descriptorsStart + (((section[offset + 3] & 0x0f) << 8) | section[offset + 4])
 
 		if (descriptorsEnd > end) {
-			break
+			return undefined
 		}
 
 		streams.push({

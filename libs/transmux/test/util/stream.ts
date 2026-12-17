@@ -3,6 +3,13 @@ import type { DemuxResult, MediaSample } from '@svta/cml-transmux'
 import fs from 'node:fs'
 import { buildHeader } from '../aac/buildAdtsHeader.ts'
 import {
+	addEmulationPrevention,
+	createBitWriter,
+	toRbsp,
+	writeU,
+	writeUe,
+} from '../avc/bitWriter.ts'
+import {
 	buildPacket,
 	buildPat,
 	buildPes,
@@ -63,6 +70,27 @@ export function sliceOf(sliceType: number, size = 16, seed = 1): Uint8Array {
 	// The bit 1 is the ue(v) code of 0. The ue(v) code of the type follows.
 	bytes[1] = ((1 << (length - 1)) | code) << (8 - length)
 	return bytes
+}
+
+/**
+ * A coded slice with the given fields at the start of its slice header, and 12 more bytes.
+ * `header` is the NAL unit header: 0x41 for a non-IDR picture and 0x65 for an IDR picture.
+ */
+export function sliceWith(
+	fields: { firstMb?: number; sliceType: number; ppsId: number },
+	header = 0x41,
+): Uint8Array {
+	const writer = createBitWriter()
+
+	writeU(writer, header, 8)
+	writeUe(writer, fields.firstMb ?? 0)
+	writeUe(writer, fields.sliceType)
+	writeUe(writer, fields.ppsId)
+	for (let i = 0; i < 12; i++) {
+		writeU(writer, 0x55 + i, 8)
+	}
+
+	return addEmulationPrevention(toRbsp(writer))
 }
 
 function slice(header: number, size: number, seed: number): Uint8Array {

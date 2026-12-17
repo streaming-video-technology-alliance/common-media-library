@@ -15,6 +15,12 @@ function getUnit(frame: MpegAudioFrame): Uint8Array {
 	return frame.data
 }
 
+function getFormat(frame: MpegAudioFrame): number {
+	const { sampleRate, channelCount } = frame.header
+
+	return sampleRate * 4 + channelCount
+}
+
 /**
  * Creates the reader of one MPEG audio stream. Each sample is one whole frame, with its header. A track has no `config`.
  *
@@ -26,6 +32,7 @@ export function createMpegAudioReader(): TrackReader {
 		getSampleCount,
 		getSampleRate,
 		getUnit,
+		getFormat,
 		describe(frame, pid) {
 			const { sampleRate, channelCount } = frame.header
 

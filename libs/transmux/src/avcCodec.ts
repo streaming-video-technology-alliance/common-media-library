@@ -13,10 +13,12 @@ const codec: TransmuxCodec<'video'> & DemuxCodecImplementation<'video'> = {
 /**
  * The video codec for H.264, the `stream_type` 0x1b. Pass it in `codecs` of `createTsDemuxer`.
  *
- * A track of this codec has an `avcC` box as its `config`. The box has the parameter sets that apply to the first sample of the result.
+ * A track of this codec has an `avcC` box as its `config`. The box has each SPS and each PPS that the demuxer keeps at the first sample of the result.
+ * The first slice of that sample names a PPS, and that PPS names the SPS of `width`, `height`, and `codec`.
  * Each sample is one access unit. Its `units` are the NAL units with no start code, and the parameter sets stay in the sample.
  * A sample with an IDR slice is a sync sample.
- * A sample with an I slice or an SI slice is also a sync sample if an SPS comes before the slice in the same PES packet.
+ * A sample is also a sync sample under two conditions. An SPS comes before a slice in the same PES packet.
+ * Every slice of the sample after that SPS is an I slice or an SI slice.
  *
  * @example
  * {@includeCode ../test/createTsDemuxer.test.ts#example}

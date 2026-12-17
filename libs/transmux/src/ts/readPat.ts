@@ -5,8 +5,10 @@ const PAT_TABLE_ID = 0x00
  *
  * The result is `undefined` when the table_id is not 0, when the current_next_indicator is 0,
  * or when the section has no program with a program_number other than 0. Program number 0 is the network PID.
+ * The function reads one section. It does not read the section_syntax_indicator, the section_number,
+ * and the last_section_number. It reads all 12 bits of the section_length.
  *
- * Layout source: https://en.wikipedia.org/wiki/Program-specific_information. ISO/IEC 13818-1 was not read.
+ * Source: ITU-T H.222.0 (08/2023), which is also ISO/IEC 13818-1:2023, clauses 2.4.4.4 and 2.4.4.6.
  *
  * @param section - One complete section, from its table_id to the end of its CRC_32.
  *

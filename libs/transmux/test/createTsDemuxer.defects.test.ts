@@ -607,8 +607,41 @@ describe('createTsDemuxer defects', () => {
 				samplesOf(result, 'audio').map(sample => sample.units[0][0]),
 				[adts(13, 1)[7], adts(13, 3)[7]],
 			)
-			// The absent packet had a payload, so the next packet has a continuity error. The lost frame is a gap.
-			deepEqual(codesOf(result), ['INVALID_ADAPTATION_FIELD', 'CONTINUITY_ERROR', 'AUDIO_GAP'])
+			// The absent packet sets the previous counter, so the next packet has the expected counter. The lost frame is a gap.
+			deepEqual(codesOf(result), ['INVALID_ADAPTATION_FIELD', 'AUDIO_GAP'])
+		})
+
+		it('INVALID_ADAPTATION_FIELD: reports the adaptation_field_control 11 with an adaptation_field_length of 183', () => {
+			const stream = createStream()
+				.tables()
+				.audio(T, [adts(13, 1)])
+			// The packet has an adaptation field of 184 bytes and no payload byte. Its counter is the next counter.
+			stream.packet({ pid: AUDIO_PID, payload: new Uint8Array(0) })
+			stream.audio(T + AAC_FRAME, [adts(13, 2)])
+			const packet = stream.packets[3]
+			equal(packet[3] >> 4, 3)
+			equal(packet[4], 183)
+			const result = demux(stream)
+
+			deepEqual(result.defects, [{ code: 'INVALID_ADAPTATION_FIELD', pid: AUDIO_PID }])
+			equal(samplesOf(result, 'audio').length, 2)
+		})
+
+		it('INVALID_ADAPTATION_FIELD: reports the adaptation_field_control 10 with another adaptation_field_length than 183', () => {
+			for (const length of [0, 1, 182]) {
+				const stream = createStream()
+					.tables()
+					.audio(T, [adts(13, 1)])
+				stream.packet({ pid: AUDIO_PID, adaptationOnly: true })
+				stream.audio(T + AAC_FRAME, [adts(13, 2)])
+				deepEqual(demux(stream).defects, [])
+
+				stream.packets[3][4] = length
+				const result = demux(stream)
+
+				deepEqual(result.defects, [{ code: 'INVALID_ADAPTATION_FIELD', pid: AUDIO_PID }])
+				equal(samplesOf(result, 'audio').length, 2)
+			}
 		})
 
 		it('INVALID_ADAPTATION_FIELD: reports the reserved adaptation_field_control 0', () => {
@@ -743,6 +776,223 @@ describe('createTsDemuxer defects', () => {
 			// The packet with the continuity error starts the next PES packet. That start ends the short PES packet.
 			deepEqual(codesOf(result), ['CONTINUITY_ERROR', 'PARTIAL_PES_PACKET'])
 			deepEqual(audioTimes(result), [T + AAC_FRAME])
+		})
+	})
+
+	describe('PARTIAL_PES_PACKET for bytes after the PES_packet_length', () => {
+		it('PARTIAL_PES_PACKET: payload bytes after the PES_packet_length in the same TS packet are absent, and the PES packet stays', () => {
+			const pes = buildPes(0xc0, adts(13, 1), { pts: T })
+			const stream = createStream().tables()
+			stream.packet({
+				pid: AUDIO_PID,
+				unitStart: true,
+				payload: concat([pes, adts(13, 9)]),
+			})
+			stream.audio(T + AAC_FRAME, [adts(13, 2)])
+			const result = demux(stream)
+
+			deepEqual(result.defects, [{ code: 'PARTIAL_PES_PACKET', pid: AUDIO_PID }])
+			deepEqual(audioTimes(result), [T, T + AAC_FRAME])
+			deepEqual(
+				samplesOf(result, 'audio').map(sample => sample.units[0][0]),
+				[adts(13, 1)[7], adts(13, 2)[7]],
+			)
+		})
+
+		it('PARTIAL_PES_PACKET: the bytes after the PES_packet_length and the next packets with no PES packet give one report', () => {
+			const pes = buildPes(0xc0, adts(13, 1), { pts: T })
+			const stream = createStream().tables()
+			stream.packet({ pid: AUDIO_PID, unitStart: true, payload: concat([pes, adts(13, 9)]) })
+			stream.packet({ pid: AUDIO_PID, payload: adts(13, 8) })
+			stream.packet({ pid: AUDIO_PID, payload: adts(13, 7) })
+			stream.audio(T + AAC_FRAME, [adts(13, 2)])
+			const result = demux(stream)
+
+			deepEqual(result.defects, [{ code: 'PARTIAL_PES_PACKET', pid: AUDIO_PID }])
+			deepEqual(audioTimes(result), [T, T + AAC_FRAME])
+		})
+
+		it('PARTIAL_PES_PACKET: a PES packet that ends at the last payload byte has no report', () => {
+			const stream = createStream()
+				.tables()
+				.audio(T, [adts(13, 1)])
+				.audio(T + AAC_FRAME, [adts(400, 2)])
+
+			deepEqual(demux(stream).defects, [])
+		})
+	})
+
+	describe(StreamDefectCode.SCRAMBLED_PACKET, () => {
+		function build(): Stream {
+			return createStream()
+				.tables()
+				.audio(T, [adts(13, 1)])
+				.audio(T + AAC_FRAME, [adts(13, 2)])
+				.audio(T + 2 * AAC_FRAME, [adts(13, 3)])
+		}
+
+		it('SCRAMBLED_PACKET: a packet with a transport_scrambling_control other than 0 is absent', () => {
+			for (const control of [1, 2, 3]) {
+				const stream = build()
+				stream.packets[3][3] |= control << 6
+				const result = demux(stream)
+
+				// The counter of the scrambled packet is the expected counter. The lost frame is a gap.
+				deepEqual(result.defects.slice(0, 1), [{ code: 'SCRAMBLED_PACKET', pid: AUDIO_PID }])
+				deepEqual(codesOf(result), ['SCRAMBLED_PACKET', 'AUDIO_GAP'])
+				deepEqual(audioTimes(result), [T, T + AAC_FRAME])
+				deepEqual(
+					samplesOf(result, 'audio').map(sample => sample.units[0][0]),
+					[adts(13, 1)[7], adts(13, 3)[7]],
+				)
+			}
+		})
+
+		it('SCRAMBLED_PACKET: rule 24 applies to a scrambled packet as to any packet', () => {
+			const stream = build()
+			stream.packets[3][3] = (stream.packets[3][3] & 0x30) | 0x80 | 9
+
+			// The scrambled packet has the counter 9, and 1 is expected. The next packet has the counter 2, and 10 is expected.
+			deepEqual(codesOf(demux(stream)), [
+				'CONTINUITY_ERROR',
+				'SCRAMBLED_PACKET',
+				'CONTINUITY_ERROR',
+				'AUDIO_GAP',
+			])
+		})
+
+		it('SCRAMBLED_PACKET: rule 25 removes a duplicate of a scrambled packet, with no second report', () => {
+			const stream = build()
+			stream.packets[3][3] |= 0xc0
+			stream.packets.splice(3, 0, stream.packets[3])
+
+			deepEqual(codesOf(demux(stream)), ['SCRAMBLED_PACKET', 'AUDIO_GAP'])
+		})
+
+		it('SCRAMBLED_PACKET: reports a scrambled packet with no payload', () => {
+			const stream = build()
+			stream.packet({ pid: AUDIO_PID, adaptationOnly: true })
+			stream.packets[5][3] |= 0x40
+
+			deepEqual(demux(stream).defects, [{ code: 'SCRAMBLED_PACKET', pid: AUDIO_PID }])
+		})
+
+		it('SCRAMBLED_PACKET: does not report a packet of a PID that the demuxer does not read', () => {
+			const stream = build()
+			stream.packet({ pid: 0x1ff0, payload: new Uint8Array(184) })
+			stream.packets[5][3] |= 0xc0
+
+			deepEqual(demux(stream).defects, [])
+		})
+
+		it('SCRAMBLED_PACKET: every packet of a scrambled stream has a report, and the stream has no sample', () => {
+			const stream = createStream()
+				.tables()
+				.video(T, T, keyFrame(0))
+				.video(T + FRAME, T + FRAME, deltaFrame(1))
+			const count = stream.packets.length - 2
+			stream.packets.slice(2).forEach(packet => {
+				packet[3] |= 0x80
+			})
+			const result = demux(stream)
+
+			deepEqual(result.tracks, [])
+			deepEqual(result.defects, new Array(count).fill({ code: 'SCRAMBLED_PACKET', pid: VIDEO_PID }))
+		})
+	})
+
+	describe('the time of a defect', () => {
+		const WRAP = 2 ** 33
+
+		it('time: five codes have the PTS of the PES packet or of the sample, after rule 7', () => {
+			const demuxer = create()
+			// The expected time is after one rollover, so rule 7 adds 2^33 to each timestamp.
+			demuxer.reset(WRAP + T)
+			const stream = createStream()
+				.tables()
+				// A sample with no SPS and no PPS, then a first sample that is not a sync sample.
+				.video(T, T, deltaFrame(0))
+				.video(T + FRAME, T + FRAME, [AUD, SPS, PPS, nonIdr(16, 1)])
+				// A PTS before its DTS.
+				.video(T + 2 * FRAME - 10, T + 2 * FRAME, deltaFrame(2))
+				.audio(T, [adts(13, 1)])
+				.audio(T + 3 * AAC_FRAME, [adts(13, 2)])
+				.audio(T + AAC_FRAME, [adts(13, 3)])
+			const result = demuxer.flush(stream.bytes())
+			const byCode = [...result.defects].sort((a, b) => a.code.localeCompare(b.code))
+
+			deepEqual(byCode, [
+				{
+					code: 'AUDIO_GAP',
+					pid: AUDIO_PID,
+					time: WRAP + T + 3 * AAC_FRAME,
+					duration: 2 * AAC_FRAME,
+				},
+				{
+					code: 'AUDIO_OVERLAP',
+					pid: AUDIO_PID,
+					time: WRAP + T + AAC_FRAME,
+					duration: 3 * AAC_FRAME,
+				},
+				{ code: 'NO_SYNC_AT_START', pid: VIDEO_PID, time: WRAP + T + FRAME },
+				{ code: 'PTS_BEFORE_DTS', pid: VIDEO_PID, time: WRAP + T + 2 * FRAME - 10 },
+				{ code: 'SAMPLE_WITHOUT_PARAMETER_SET', pid: VIDEO_PID, time: WRAP + T },
+			])
+		})
+
+		it('time: a defect of a TS packet, of a PES header, or of a call has no time', () => {
+			const demuxer = createTsDemuxer({ codecs: [aacCodec] })
+			// A partial audio frame at reset gives PARTIAL_FRAME_DROPPED in the next result.
+			demuxer.flush(
+				createStream()
+					.tables()
+					.audio(T, [adts(13, 1), adts(13, 2).subarray(0, 10)])
+					.bytes(),
+			)
+			demuxer.reset()
+
+			const stream = createStream()
+				// UNSUPPORTED_STREAM for the video stream.
+				.tables()
+				.audio(T, [adts(13, 1)])
+				// PES_WITHOUT_PTS.
+				.audio(undefined, [adts(13, 2)])
+				.audio(T + 2 * AAC_FRAME, [adts(13, 3)])
+				.audio(T + 3 * AAC_FRAME, [adts(13, 4)])
+				.audio(T + 4 * AAC_FRAME, [adts(13, 5)])
+				.audio(T + 5 * AAC_FRAME, [adts(13, 6)])
+				.audio(T + 6 * AAC_FRAME, [adts(13, 7)])
+				.audio(T + 7 * AAC_FRAME, [adts(400, 8)])
+			const [, , , , third, fourth, fifth, sixth, seventh] = stream.packets
+			// CONTINUITY_ERROR, INVALID_ADAPTATION_FIELD, SCRAMBLED_PACKET, and INVALID_PES_PACKET.
+			third[3] = (third[3] & 0xf0) | 9
+			fourth[3] = (fourth[3] & 0xf0) | 10
+			fourth[4] = 184
+			fifth[3] = (fifth[3] & 0x30) | 0x40 | 11
+			sixth[3] = (sixth[3] & 0xf0) | 12
+			sixth[sixth.length - buildPes(0xc0, adts(13, 6), { pts: T }).length + 2] = 2
+			seventh[3] = (seventh[3] & 0xf0) | 13
+			// PARTIAL_PES_PACKET and PARTIAL_PACKET: the input ends inside the last PES packet.
+			const bytes = stream.bytes()
+			const result = demuxer.flush(bytes.subarray(0, bytes.length - 100))
+			const codes = codesOf(result)
+
+			for (const code of [
+				'PARTIAL_FRAME_DROPPED',
+				'UNSUPPORTED_STREAM',
+				'PES_WITHOUT_PTS',
+				'CONTINUITY_ERROR',
+				'INVALID_ADAPTATION_FIELD',
+				'SCRAMBLED_PACKET',
+				'INVALID_PES_PACKET',
+				'PARTIAL_PES_PACKET',
+				'PARTIAL_PACKET',
+			]) {
+				ok(codes.includes(code), code)
+			}
+			for (const defect of result.defects) {
+				equal('time' in defect, defect.code === 'AUDIO_GAP', defect.code)
+			}
 		})
 	})
 

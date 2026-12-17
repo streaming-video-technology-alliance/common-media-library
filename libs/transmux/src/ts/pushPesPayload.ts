@@ -31,16 +31,18 @@ function readExpected(state: PesState): number {
  * A PES packet with a PES_packet_length other than 0 also ends when it has that length.
  * The payload of a packet with no PES packet in progress is not read. Examples are the bytes
  * after the end of a PES packet and a payload before the first payload_unit_start_indicator of the PID.
+ * A PES_packet_length of 0 is accepted for every stream.
  *
  * `state` keeps views of the input until the PES packet ends, so the caller must not change the input before then.
  *
- * Source for the PES_packet_length rule: https://en.wikipedia.org/wiki/Packetized_elementary_stream.
- * ISO/IEC 13818-1 was not read.
+ * Source: ITU-T H.222.0 (08/2023), which is also ISO/IEC 13818-1:2023, clause 2.4.3.3 for the
+ * payload_unit_start_indicator and clause 2.4.3.7 for the PES_packet_length.
  *
  * @param state - The state of the PID. The caller owns it.
  * @param payload - The payload of the TS packet.
  * @param unitStart - The payload_unit_start_indicator of the TS packet.
  * @param onPes - Receives each complete PES packet.
+ * @returns `true` if `payload` has bytes after the end of the PES packet that it completes. Those bytes are not read.
  *
  * @internal
  */
@@ -49,17 +51,17 @@ export function pushPesPayload(
 	payload: Uint8Array,
 	unitStart: boolean,
 	onPes: PesCallback,
-): void {
+): boolean {
 	if (unitStart) {
 		if (state.length > 0) {
 			emitPes(state, onPes)
 		}
 	} else if (state.length === 0) {
-		return
+		return false
 	}
 
 	if (payload.length === 0) {
-		return
+		return false
 	}
 
 	state.pieces.push(payload)
@@ -70,6 +72,11 @@ export function pushPesPayload(
 	}
 
 	if (state.expected > 0 && state.length >= state.expected) {
+		const extra = state.length > state.expected
+
 		emitPes(state, onPes)
+		return extra
 	}
+
+	return false
 }

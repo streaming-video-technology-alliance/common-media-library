@@ -43,7 +43,10 @@ function append(
  * Bytes before the first payload_unit_start_indicator of the PID are not read.
  * The CRC_32 is not checked.
  *
- * Layout source: https://en.wikipedia.org/wiki/Program-specific_information. ISO/IEC 13818-1 was not read.
+ * The function reads all 12 bits of the section_length.
+ *
+ * Source: ITU-T H.222.0 (08/2023), which is also ISO/IEC 13818-1:2023, clause 2.4.3.3 for the
+ * payload_unit_start_indicator and clauses 2.4.4.1 to 2.4.4.3 for the sections and the pointer_field.
  *
  * @param state - The state of the PID. The caller owns it.
  * @param packet - The buffer that holds the packet.

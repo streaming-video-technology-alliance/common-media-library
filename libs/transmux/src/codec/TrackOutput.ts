@@ -11,6 +11,8 @@ export type TrackOutput = {
 	pid: number
 	/** The track of the current result. `undefined` before the first sample of the result. */
 	track: DemuxedTrack | undefined
+	/** The tracks of the current result that ended before the end of the result. */
+	tracks: DemuxedTrack[]
 	/** The defects of the current result. */
 	defects: StreamDefect[]
 }

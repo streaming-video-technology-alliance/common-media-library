@@ -7,9 +7,9 @@ import type { TsPacketHeader } from './TsPacketHeader.ts'
  */
 export function createTsPacketHeader(): TsPacketHeader {
 	return {
-		transportError: false,
 		payloadUnitStart: false,
 		pid: 0,
+		scrambled: false,
 		continuityCounter: 0,
 		discontinuity: false,
 		randomAccess: false,

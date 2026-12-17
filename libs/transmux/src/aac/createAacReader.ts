@@ -22,6 +22,12 @@ function getUnit(frame: AdtsFrame): Uint8Array {
 	return frame.payload
 }
 
+function getFormat(frame: AdtsFrame): number {
+	const { profile, samplingFrequencyIndex, channelConfiguration } = frame.header
+
+	return (profile << 8) | (samplingFrequencyIndex << 4) | channelConfiguration
+}
+
 function writeConfig(header: AdtsHeader): IsoRawBox {
 	return {
 		type: 'esds',
@@ -54,21 +60,22 @@ function writeConfig(header: AdtsHeader): IsoRawBox {
  */
 export function createAacReader(): TrackReader {
 	let config: IsoRawBox | undefined
-	let key = -1
+	let configFormat = -1
 
 	return createAudioReader<AdtsFrame>({
 		read: readAdtsFrames,
 		getSampleCount,
 		getSampleRate,
 		getUnit,
+		getFormat,
 		describe(frame, pid) {
 			const { header } = frame
 			const { profile, channelConfiguration, sampleRate } = header
-			const next = (profile << 8) | (header.samplingFrequencyIndex << 4) | channelConfiguration
+			const frameFormat = getFormat(frame)
 
-			if (!config || next !== key) {
+			if (!config || frameFormat !== configFormat) {
 				config = writeConfig(header)
-				key = next
+				configFormat = frameFormat
 			}
 
 			return {

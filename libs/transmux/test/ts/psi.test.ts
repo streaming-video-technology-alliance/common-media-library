@@ -109,15 +109,35 @@ describe('readPmt', () => {
 		equal(readPmt(buildPmt([{ streamType: 0x1b, pid: 0x100 }], false)), undefined)
 	})
 
-	it('ends the list at a stream whose descriptors do not fit', () => {
+	it('returns undefined for a stream entry with an ES_info_length that passes the end of the section', () => {
 		const section = buildPmt([
 			{ streamType: 0x1b, pid: 0x100 },
 			{ streamType: 0x0f, pid: 0x101 },
 		])
 		section[12 + 5 + 4] = 0x40
-		deepEqual(
-			readPmt(section)?.map(stream => stream.pid),
-			[0x100],
-		)
+		equal(readPmt(section), undefined)
+
+		// The descriptors can end at the CRC_32.
+		const exact = buildPmt([
+			{ streamType: 0x1b, pid: 0x100 },
+			{ streamType: 0x0f, pid: 0x101, descriptors: [0x0a, 0x04, 0x65, 0x6e, 0x67, 0x00] },
+		])
+		equal(readPmt(exact)?.length, 2)
+		exact[12 + 5 + 4] = 7
+		equal(readPmt(exact), undefined)
+	})
+
+	it('returns undefined for a stream entry with fewer than 5 bytes before the CRC_32', () => {
+		const section = buildPmt([
+			{ streamType: 0x1b, pid: 0x100 },
+			{ streamType: 0x0f, pid: 0x101 },
+		])
+		// The section_length loses 2 bytes, so the second entry has 3 bytes.
+		section[2] -= 2
+		equal(readPmt(section), undefined)
+	})
+
+	it('returns an empty list for a section with no stream entry', () => {
+		deepEqual(readPmt(buildPmt([])), [])
 	})
 })

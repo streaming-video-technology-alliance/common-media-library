@@ -85,6 +85,31 @@ describe('pushPesPayload', () => {
 		deepEqual(push([[payload, true]]), [{ bytes: Array.from(pes), truncated: false }])
 	})
 
+	it('returns true for a payload with bytes after the PES_packet_length, and false for every other payload', () => {
+		const pes = buildPes(0xc0, counting(10), { pts: 9000 })
+		const extra = new Uint8Array(pes.length + 1)
+		extra.set(pes)
+		const state = createPesState()
+		let count = 0
+		const onPes = (): void => {
+			count++
+		}
+
+		equal(pushPesPayload(state, extra, true, onPes), true)
+		equal(pushPesPayload(state, pes, true, onPes), false)
+		equal(pushPesPayload(state, counting(20), false, onPes), false)
+		equal(pushPesPayload(state, pes.subarray(0, 8), true, onPes), false)
+		equal(pushPesPayload(state, pes.subarray(8), false, onPes), false)
+		// A PES_packet_length of 0 has no end before the next payload_unit_start_indicator.
+		equal(
+			pushPesPayload(state, buildPes(0xe0, counting(10), { bounded: false }), true, onPes),
+			false,
+		)
+		equal(pushPesPayload(state, counting(100), false, onPes), false)
+		// The three complete PES packets with a PES_packet_length.
+		equal(count, 3)
+	})
+
 	it('reads the PES_packet_length across payloads with fewer than 6 bytes', () => {
 		const pes = buildPes(0xc0, counting(10), { pts: 9000 })
 		const emitted = push(
@@ -117,6 +142,7 @@ describe('readPesPacket', () => {
 			buildPes(0xe0, counting(30), { pts: 0x1ffffffff, dts: 0x1fffffff0 }),
 		)
 		equal(packet?.streamId, 0xe0)
+		equal(packet?.hasHeader, true)
 		equal(packet?.pts, 0x1ffffffff)
 		equal(packet?.dts, 0x1fffffff0)
 		deepEqual(Array.from(packet?.payload ?? []), Array.from(counting(30)))
@@ -136,10 +162,29 @@ describe('readPesPacket', () => {
 		equal(packet?.payload.byteOffset, 14)
 	})
 
-	it('reads a packet without the optional header', () => {
-		const packet = readPesPacket(new Uint8Array([0, 0, 1, 0xbf, 0, 3, 1, 2, 3]))
-		equal(packet?.pts, undefined)
-		deepEqual(Array.from(packet?.payload ?? []), [1, 2, 3])
+	it('reads the eight stream_id values of Table 2-21 with no optional header', () => {
+		// program_stream_map, padding_stream, private_stream_2, ECM, EMM, DSMCC_stream, H.222.1 type E, program_stream_directory.
+		for (const streamId of [0xbc, 0xbe, 0xbf, 0xf0, 0xf1, 0xf2, 0xf8, 0xff]) {
+			const packet = readPesPacket(new Uint8Array([0, 0, 1, streamId, 0, 3, 0x81, 2, 3]))
+			equal(packet?.streamId, streamId)
+			equal(packet?.hasHeader, false)
+			equal(packet?.pts, undefined)
+			deepEqual(Array.from(packet?.payload ?? []), [0x81, 2, 3])
+		}
+	})
+
+	it('returns undefined for another stream_id without the bits 10', () => {
+		// private_stream_1, an audio stream, a video stream, and the extended_stream_id have the optional header.
+		for (const streamId of [0xbd, 0xc0, 0xe0, 0xfd]) {
+			for (const bits of [0x00, 0x40, 0xc0]) {
+				const pes = buildPes(streamId, counting(10), { pts: 9000 })
+				pes[6] = bits | (pes[6] & 0x3f)
+				equal(readPesPacket(pes), undefined)
+			}
+			equal(readPesPacket(buildPes(streamId, counting(10), { pts: 9000 }))?.hasHeader, true)
+		}
+		// The bits are absent in a PES packet of fewer than 9 bytes.
+		equal(readPesPacket(new Uint8Array([0, 0, 1, 0xe0, 0, 2, 0x80, 0])), undefined)
 	})
 
 	it('returns undefined without the packet_start_code_prefix', () => {

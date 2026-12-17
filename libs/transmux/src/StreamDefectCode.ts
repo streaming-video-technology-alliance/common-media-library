@@ -58,7 +58,7 @@ export const STREAM_DEFECT_CODE_PARAMETER_SET_CHANGE = 'PARAMETER_SET_CHANGE' as
 export const STREAM_DEFECT_CODE_PARTIAL_FRAME_DROPPED = 'PARTIAL_FRAME_DROPPED' as const
 
 /**
- * Stream defect `PES_WITHOUT_PTS`: An audio PES packet has no PTS. The packet is absent.
+ * Stream defect `PES_WITHOUT_PTS`: An audio PES packet or an ID3 PES packet has no PTS, or a video sample starts in a PES packet with no PTS. The packet or the sample is absent.
  *
  * @public
  */
@@ -72,21 +72,21 @@ export const STREAM_DEFECT_CODE_PES_WITHOUT_PTS = 'PES_WITHOUT_PTS' as const
 export const STREAM_DEFECT_CODE_PTS_BEFORE_DTS = 'PTS_BEFORE_DTS' as const
 
 /**
- * Stream defect `INVALID_ADAPTATION_FIELD`: The adaptation field of a packet is longer than the packet. The packet is absent.
+ * Stream defect `INVALID_ADAPTATION_FIELD`: The adaptation field of a packet is longer than the packet, the `adaptation_field_control` is 0, or the `adaptation_field_length` is not a value that ISO/IEC 13818-1 permits. The packet is absent.
  *
  * @public
  */
 export const STREAM_DEFECT_CODE_INVALID_ADAPTATION_FIELD = 'INVALID_ADAPTATION_FIELD' as const
 
 /**
- * Stream defect `INVALID_PES_PACKET`: A PES packet does not start with the start code prefix. The PES packet is absent.
+ * Stream defect `INVALID_PES_PACKET`: A PES packet does not start with the start code prefix, its header does not fit in the PES packet, or it lacks the bits '10' that its `stream_id` requires. The PES packet is absent.
  *
  * @public
  */
 export const STREAM_DEFECT_CODE_INVALID_PES_PACKET = 'INVALID_PES_PACKET' as const
 
 /**
- * Stream defect `PARTIAL_PES_PACKET`: A PES packet has no start in the input since the last `reset`, or is not complete at `flush`. The bytes of the PES packet are absent.
+ * Stream defect `PARTIAL_PES_PACKET`: A PES packet has no start in the input since the last `reset`, or is not complete at `flush` or at the start of the next PES packet. Payload bytes after the `PES_packet_length` of a complete PES packet give the same code. The bytes are absent. A complete PES packet stays.
  *
  * @public
  */
@@ -98,6 +98,13 @@ export const STREAM_DEFECT_CODE_PARTIAL_PES_PACKET = 'PARTIAL_PES_PACKET' as con
  * @public
  */
 export const STREAM_DEFECT_CODE_PARTIAL_PACKET = 'PARTIAL_PACKET' as const
+
+/**
+ * Stream defect `SCRAMBLED_PACKET`: A packet has a `transport_scrambling_control` other than 0. The packet is absent.
+ *
+ * @public
+ */
+export const STREAM_DEFECT_CODE_SCRAMBLED_PACKET = 'SCRAMBLED_PACKET' as const
 
 /**
  * The codes of a stream defect. The package writes the defined output of the defect and reports the defect.
@@ -154,7 +161,7 @@ export const StreamDefectCode = {
 		STREAM_DEFECT_CODE_PARTIAL_FRAME_DROPPED as typeof STREAM_DEFECT_CODE_PARTIAL_FRAME_DROPPED,
 
 	/**
-	 * An audio PES packet has no PTS. The packet is absent.
+	 * An audio PES packet or an ID3 PES packet has no PTS, or a video sample starts in a PES packet with no PTS. The packet or the sample is absent.
 	 */
 	PES_WITHOUT_PTS: STREAM_DEFECT_CODE_PES_WITHOUT_PTS as typeof STREAM_DEFECT_CODE_PES_WITHOUT_PTS,
 
@@ -164,19 +171,19 @@ export const StreamDefectCode = {
 	PTS_BEFORE_DTS: STREAM_DEFECT_CODE_PTS_BEFORE_DTS as typeof STREAM_DEFECT_CODE_PTS_BEFORE_DTS,
 
 	/**
-	 * The adaptation field of a packet is longer than the packet. The packet is absent.
+	 * The adaptation field of a packet is longer than the packet, the `adaptation_field_control` is 0, or the `adaptation_field_length` is not a value that ISO/IEC 13818-1 permits. The packet is absent.
 	 */
 	INVALID_ADAPTATION_FIELD:
 		STREAM_DEFECT_CODE_INVALID_ADAPTATION_FIELD as typeof STREAM_DEFECT_CODE_INVALID_ADAPTATION_FIELD,
 
 	/**
-	 * A PES packet does not start with the start code prefix. The PES packet is absent.
+	 * A PES packet does not start with the start code prefix, its header does not fit in the PES packet, or it lacks the bits '10' that its `stream_id` requires. The PES packet is absent.
 	 */
 	INVALID_PES_PACKET:
 		STREAM_DEFECT_CODE_INVALID_PES_PACKET as typeof STREAM_DEFECT_CODE_INVALID_PES_PACKET,
 
 	/**
-	 * A PES packet has no start in the input since the last `reset`, or is not complete at `flush`. The bytes of the PES packet are absent.
+	 * A PES packet has no start in the input since the last `reset`, or is not complete at `flush` or at the start of the next PES packet. Payload bytes after the `PES_packet_length` of a complete PES packet give the same code. The bytes are absent. A complete PES packet stays.
 	 */
 	PARTIAL_PES_PACKET:
 		STREAM_DEFECT_CODE_PARTIAL_PES_PACKET as typeof STREAM_DEFECT_CODE_PARTIAL_PES_PACKET,
@@ -185,6 +192,12 @@ export const StreamDefectCode = {
 	 * The input has a partial TS packet at `flush`. The bytes of the partial packet are absent.
 	 */
 	PARTIAL_PACKET: STREAM_DEFECT_CODE_PARTIAL_PACKET as typeof STREAM_DEFECT_CODE_PARTIAL_PACKET,
+
+	/**
+	 * A packet has a `transport_scrambling_control` other than 0. The packet is absent.
+	 */
+	SCRAMBLED_PACKET:
+		STREAM_DEFECT_CODE_SCRAMBLED_PACKET as typeof STREAM_DEFECT_CODE_SCRAMBLED_PACKET,
 } as const
 
 /**

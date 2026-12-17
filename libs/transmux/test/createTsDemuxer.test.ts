@@ -316,7 +316,15 @@ describe('createTsDemuxer', () => {
 			equal(audio.channelCount, 2)
 			equal(audio.samples.length, 94)
 			ok(audio.samples.every(sample => sample.duration === 1152))
-			deepEqual(result.defects, [])
+			// The file has 10 packets with the adaptation_field_control '11' and an adaptation_field_length of 183.
+			// Such a packet has no payload byte, so no sample loses a byte.
+			deepEqual(
+				result.defects,
+				[256, 257, 257, 257, 257, 257, 257, 257, 257, 257].map(pid => ({
+					code: 'INVALID_ADAPTATION_FIELD',
+					pid,
+				})),
+			)
 		})
 	})
 })

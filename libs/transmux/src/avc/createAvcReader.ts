@@ -41,6 +41,8 @@ type ParameterSet = {
 	readonly bytes: Uint8Array
 	// The fields of an SPS.
 	readonly sps: AvcSps | undefined
+	// The seq_parameter_set_id of a PPS. -1 for an SPS, and for a PPS with no valid value.
+	readonly spsId: number
 }
 
 type Description = {
@@ -137,20 +139,53 @@ function createStartCode(zeros: number): Uint8Array {
 	return bytes
 }
 
+// Returns one of the first fields of a slice header, or -1 for an invalid code.
+// The slice header starts with first_mb_in_slice (index 0), slice_type (1), and pic_parameter_set_id (2). All are ue(v) codes.
+// An emulation prevention byte needs 22 zero bits. The three codes have fewer for a first_mb_in_slice below 524,287,
+// and the largest frame of Table A-1 has 139,264 macroblocks.
+// Source: ITU-T H.264 (06/2026), clauses 7.3.3 and 7.4.3.
+function readSliceField(unit: Uint8Array, index: number): number {
+	const reader = createBitReader(unit, 8)
+	let value = 0
+
+	for (let i = 0; i <= index; i++) {
+		value = readUe(reader)
+	}
+
+	return reader.error ? -1 : value
+}
+
 // Returns `true` if a coded slice has the slice_type I (2 and 7) or SI (4 and 9).
-// The slice header starts with first_mb_in_slice and slice_type. Both are ue(v) codes.
 function isIntraSlice(unit: Uint8Array): boolean {
 	if (unit.length <= 4) {
 		return false
 	}
 
+	const sliceType = readSliceField(unit, 1)
+
+	return sliceType === 2 || sliceType === 4 || sliceType === 7 || sliceType === 9
+}
+
+// Returns the seq_parameter_set_id of a PPS, or -1. The field follows the pic_parameter_set_id.
+// Both codes end before an emulation prevention byte can occur.
+function readPpsSpsId(unit: Uint8Array): number {
 	const reader = createBitReader(unit, 8)
 
 	readUe(reader)
 
-	const sliceType = readUe(reader)
+	const id = readUe(reader)
 
-	return !reader.error && (sliceType === 2 || sliceType === 4 || sliceType === 7 || sliceType === 9)
+	return reader.error || id > 31 ? -1 : id
+}
+
+function findSet(list: ParameterSet[], id: number): ParameterSet | undefined {
+	for (const set of list) {
+		if (set.id === id) {
+			return set
+		}
+	}
+
+	return undefined
 }
 
 // The profiles whose `avcC` box has the chroma format and the bit depths. Source: the TSDoc of `writeAvcC`.
@@ -185,11 +220,13 @@ function describe(sps: AvcSps, spsList: ParameterSet[], ppsList: ParameterSet[])
 }
 
 /**
- * Creates the reader of one H.264 stream. The reader follows RFC 826 contract rules 10, 11, 20, and 21.
+ * Creates the reader of one H.264 stream. The reader follows RFC 826 contract rules 10, 11, 20, 21, 27, and 28.
  *
  * The reader keeps each SPS and each PPS by its id, as copies. A set with the id of an earlier set replaces that set.
  * A set that the reader cannot read is not kept, and neither is a set of more than 65,535 bytes.
  * The `avcC` box of a track has the sets that the reader holds after the first sample of the result.
+ * The first slice of that sample names a PPS, and that PPS names the SPS of the track (ITU-T H.264, clause 7.4.1.2.1).
+ * If the reader does not hold the PPS or the SPS, the last SPS of the stream is the SPS of the track.
  *
  * A NAL unit can continue in the next PES packet. A payload that does not start with a start code continues
  * the last NAL unit of the PES packet before it.
@@ -208,6 +245,12 @@ export function createAvcReader(): TrackReader {
 	let started = false
 	// `true` while the NAL units belong to a sample that is absent.
 	let skipping = false
+	// The state of rule 27 for the sample in progress: it has an IDR slice, it has an SPS,
+	// it has an I or SI slice after an SPS of the same PES packet, and it has another slice after an SPS.
+	let hasIdr = false
+	let hasSps = false
+	let hasIntra = false
+	let hasInter = false
 	// The sample in progress. It waits for the DTS of the next sample.
 	let pending: MediaSample | undefined
 	// The bytes that the next payload can continue. The first piece starts with a start code.
@@ -240,6 +283,7 @@ export function createAvcReader(): TrackReader {
 
 		let id: number
 		let next: AvcSps | undefined
+		let spsId = -1
 
 		if (isSps) {
 			next = readAvcSps(unit)
@@ -262,9 +306,11 @@ export function createAvcReader(): TrackReader {
 			if (id < 0) {
 				return
 			}
+
+			spsId = readPpsSpsId(unit)
 		}
 
-		const set = { id, bytes: unit.slice(), sps: next }
+		const set = { id, bytes: unit.slice(), sps: next, spsId }
 		let index = 0
 
 		while (index < list.length && list[index].id !== id) {
@@ -283,8 +329,24 @@ export function createAvcReader(): TrackReader {
 		}
 	}
 
+	// RFC 826 contract rule 28. Returns the SPS that the first slice of `sample` names through its PPS.
+	function findActiveSps(sample: MediaSample): AvcSps | undefined {
+		for (const unit of sample.units) {
+			const type = unit[0] & 0x1f
+
+			if (type === AVC_NAL_UNIT_TYPE_NON_IDR_SLICE || type === AVC_NAL_UNIT_TYPE_IDR_SLICE) {
+				const pps = findSet(ppsList, readSliceField(unit, 2))
+				const set = pps ? findSet(spsList, pps.spsId) : undefined
+
+				return set ? set.sps : undefined
+			}
+		}
+
+		return undefined
+	}
+
 	function createTrack(pid: number, current: AvcSps): DemuxedTrack {
-		if (!description) {
+		if (!description || description.sps !== current) {
 			description = describe(current, spsList, ppsList)
 		}
 
@@ -339,7 +401,7 @@ export function createAvcReader(): TrackReader {
 		let track = output.track
 
 		if (!track) {
-			track = output.track = createTrack(pid, sps)
+			track = output.track = createTrack(pid, findActiveSps(sample) || sps)
 		}
 
 		track.samples.push(sample)
@@ -376,6 +438,10 @@ export function createAvcReader(): TrackReader {
 
 		previousDts = dts
 		pending = { pts, dts, duration: 0, sync: false, units: [] }
+		hasIdr = false
+		hasSps = false
+		hasIntra = false
+		hasInter = false
 		return true
 	}
 
@@ -437,13 +503,20 @@ export function createAvcReader(): TrackReader {
 			open = []
 		}
 
+		// `true` if a delimiter starts in this PES packet. Each sample of the PES packet then starts at a delimiter.
+		let delimiterHere = false
+
+		for (let i = index; i < count && !delimiterHere; i++) {
+			delimiterHere = (units[i][0] & 0x1f) === AVC_NAL_UNIT_TYPE_AUD
+		}
+
+		if (delimiterHere) {
+			delimited = true
+		}
+
 		for (; index < count; index++) {
 			const unit = units[index]
 			const type = unit[0] & 0x1f
-
-			if (type === AVC_NAL_UNIT_TYPE_AUD) {
-				delimited = true
-			}
 
 			// RFC 826 contract rule 20.
 			if (type === AVC_NAL_UNIT_TYPE_AUD || (!delimited && !startedHere)) {
@@ -456,17 +529,39 @@ export function createAvcReader(): TrackReader {
 				spsHere = true
 			}
 
-			if (skipping || !pending) {
+			if (skipping) {
 				continue
 			}
 
-			if (
-				type === AVC_NAL_UNIT_TYPE_IDR_SLICE ||
-				(spsHere && type === AVC_NAL_UNIT_TYPE_NON_IDR_SLICE && isIntraSlice(unit))
-			) {
-				pending.sync = true
+			// With no sample in progress, a parameter set before the first delimiter goes to the kept sets and to no sample.
+			if (!pending) {
+				if (!delimiterHere) {
+					continue
+				}
+
+				if (type === AVC_NAL_UNIT_TYPE_SPS) {
+					keepSet(spsList, unit, MAX_SPS_COUNT)
+				} else if (type === AVC_NAL_UNIT_TYPE_PPS) {
+					keepSet(ppsList, unit, MAX_PPS_COUNT)
+				}
+
+				continue
 			}
 
+			// RFC 826 contract rule 27.
+			if (type === AVC_NAL_UNIT_TYPE_SPS) {
+				hasSps = true
+			} else if (type === AVC_NAL_UNIT_TYPE_IDR_SLICE) {
+				hasIdr = true
+			} else if (type === AVC_NAL_UNIT_TYPE_NON_IDR_SLICE && (spsHere || hasSps)) {
+				if (!isIntraSlice(unit)) {
+					hasInter = true
+				} else if (spsHere) {
+					hasIntra = true
+				}
+			}
+
+			pending.sync = hasIdr || (hasIntra && !hasInter)
 			pending.units.push(unit)
 		}
 	}

@@ -18,6 +18,7 @@ import {
 	samplesOf,
 	SPS,
 	sliceOf,
+	sliceWith,
 	SPS_BASELINE,
 	VIDEO_PID,
 	type Stream,
@@ -98,7 +99,68 @@ describe('avcCodec', () => {
 		)
 	})
 
-	it('a sample with an I slice or an SI slice is a sync sample if an SPS is in the same PES packet', () => {
+	it('a sample is a sync sample if an SPS is in the same PES packet and every slice after that SPS is an I slice or an SI slice', () => {
+		const stream = createStream()
+			.tables(TABLES)
+			.video(T, T, [AUD, SPS, PPS, sliceOf(7), sliceOf(7, 16, 2)])
+			.video(T + FRAME, T + FRAME, [AUD, SPS, PPS, sliceOf(2), sliceOf(4), sliceOf(9)])
+			// One slice is not enough.
+			.video(T + 2 * FRAME, T + 2 * FRAME, [AUD, SPS, PPS, sliceOf(7), sliceOf(0)])
+			// In hls.js and Shaka Player, the last slice decides, so this sample is a key frame there.
+			.video(T + 3 * FRAME, T + 3 * FRAME, [AUD, SPS, PPS, sliceOf(0), sliceOf(7)])
+			.video(T + 4 * FRAME, T + 4 * FRAME, [AUD, SPS, PPS, sliceOf(2), sliceOf(1), sliceOf(2)])
+
+		deepEqual(
+			samplesOf(demux(stream), 'video').map(sample => sample.sync),
+			[true, true, false, false, false],
+		)
+	})
+
+	it('a slice before the SPS does not count, and a slice with no slice type after the SPS is no I slice', () => {
+		const stream = createStream()
+			.tables(TABLES)
+			.video(T, T, keyFrame(0))
+			.video(T + FRAME, T + FRAME, [AUD, sliceOf(0), SPS, PPS, sliceOf(7)])
+			// A slice of 4 bytes has no slice type that the demuxer reads.
+			.video(T + 2 * FRAME, T + 2 * FRAME, [AUD, SPS, PPS, sliceOf(7), sliceOf(7, 4)])
+
+		deepEqual(
+			samplesOf(demux(stream), 'video').map(sample => sample.sync),
+			[true, true, false],
+		)
+	})
+
+	it('a slice of the sample in a later PES packet that is not an I slice or an SI slice ends the sync state', () => {
+		const stream = createStream()
+			.tables(TABLES)
+			.video(T, T, [AUD, SPS, PPS, sliceOf(7)])
+			// The stream has delimiters, so these PES packets continue the sample.
+			.video(T + 500, T + 500, [sliceOf(7, 16, 2)])
+			.video(T + FRAME, T + FRAME, [AUD, SPS, PPS, sliceOf(7)])
+			.video(T + FRAME + 500, T + FRAME + 500, [sliceOf(0)])
+		const samples = samplesOf(demux(stream), 'video')
+
+		deepEqual(
+			samples.map(sample => [sample.sync, sample.units.length]),
+			[
+				[true, 5],
+				[false, 5],
+			],
+		)
+	})
+
+	it('a sample with an IDR slice is a sync sample, also with another slice after an SPS', () => {
+		const stream = createStream()
+			.tables(TABLES)
+			.video(T, T, [AUD, SPS, PPS, idr(24, 0), sliceOf(0)])
+
+		deepEqual(
+			samplesOf(demux(stream), 'video').map(sample => sample.sync),
+			[true],
+		)
+	})
+
+	it('a sample with one I slice or one SI slice is a sync sample if an SPS is in the same PES packet', () => {
 		const stream = createStream().tables(TABLES)
 
 		for (let sliceType = 0; sliceType <= 9; sliceType++) {
@@ -243,7 +305,7 @@ describe('avcCodec', () => {
 		)
 	})
 
-	it('describes a track with the last SPS of the stream, also when the reader has that SPS', () => {
+	it('describes a track with the last SPS of the stream if the first slice names a PPS that the demuxer does not keep', () => {
 		const second = buildSps({
 			profileIdc: 100,
 			levelIdc: 11,
@@ -268,6 +330,30 @@ describe('avcCodec', () => {
 		)
 
 		deepEqual(widths, [160, 320, 160])
+	})
+
+	it('describes a track with the last SPS of the stream if the PPS names an SPS that the demuxer does not keep', () => {
+		// The PPS with the id 1 names the SPS with the id 5.
+		const pps = new Uint8Array([0x68, 0x46, 0xbc])
+		const stream = createStream()
+			.tables(TABLES)
+			.video(T, T, [AUD, SPS, PPS, pps, sliceWith({ sliceType: 7, ppsId: 1 }, 0x65)])
+		const result = demux(stream)
+
+		deepEqual(codesOf(result), [])
+		equal(result.tracks[0].width, 160)
+		equal(readConfig(result).pictureParameterSets.length, 2)
+	})
+
+	it('describes a track with the last SPS of the stream if the first sample has no slice', () => {
+		const stream = createStream()
+			.tables(TABLES)
+			.video(T, T, [AUD, SPS, PPS, new Uint8Array([0x06, 0x05, 0x01, 0xaa, 0x80])])
+			.video(T + FRAME, T + FRAME, [AUD, idr()])
+		const result = demux(stream)
+
+		equal(result.tracks[0].width, 160)
+		equal(samplesOf(result, 'video').length, 2)
 	})
 
 	it('shares the avcC box between results while the parameter sets do not change', () => {
