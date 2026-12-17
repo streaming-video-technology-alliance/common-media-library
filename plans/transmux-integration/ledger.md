@@ -674,6 +674,10 @@ Ruling 77 changes one earlier output. `PTS_DTS_flags` '01' had the output `PES_W
 
 Rulings 65 to 78 and 80 change the code of step B3. Ruling 79 confirms the code. No ruling adds a defect code or an error code.
 
+The lead sent rulings 65 to 80 to the session `transmux-core` on 2026-12-17, and the session started.
+
+The RFC edit for rulings 65 to 80 is the local commit 65c8e71e0, on top of 7062da943. The lead has not pushed it. The edit changes rules 1, 20, and 25 to 28, and four rows of the defect table. Rule 32 gets the two limits that the demuxer does not check. Rules 33 to 37 are new. Rules 34 to 37 are the group "Program tables". The rows of `PROGRAM_TABLE_MISSING` and `NO_SUPPORTED_STREAM` have the PMT with no stream entry.
+
 ## Points of step B2
 
 Step B2 reported nine points for step B3. Each point now has a result.
