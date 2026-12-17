@@ -260,7 +260,7 @@ A packed audio segment with MP3 needs no conversion. The player appends the segm
 | `mpegAudioCodec` | constant | The audio codec for MP3. For the demuxer only. |
 | `TransmuxError` | class | The error of the package, with a `code` |
 | `StreamDefectCode`, `TransmuxErrorCode` | constant and type | An object with one member for each code, and the type of its values |
-| `STREAM_DEFECT_CODE_AUDIO_GAP` and 20 more | constant | One constant for each code. See [Constants for the codes](#constants-for-the-codes). |
+| `STREAM_DEFECT_CODE_AUDIO_GAP` and 21 more | constant | One constant for each code. See [Constants for the codes](#constants-for-the-codes). |
 
 The segment writers are not in this package. See [Use of other packages](#use-of-other-packages). HEVC, AC-3, and E-AC-3 are later additions. See [Future possibilities](#future-possibilities).
 
@@ -509,8 +509,8 @@ Runtime:
 
 Video samples:
 
-20. A video sample starts at each access unit delimiter NAL unit. If the demuxer found no access unit delimiter since the last `reset`, a video sample starts at each PES packet.
-21. A video sample has the PTS and the DTS of the PES packet in which the sample starts. If that PES packet has no PTS, the sample is absent, and the result reports `PES_WITHOUT_PTS`. NAL units before the start of that sample join the open sample.
+20. A video sample starts at each access unit delimiter NAL unit. If the demuxer found no access unit delimiter since the last `reset`, a video sample starts at each PES packet. If a PES packet has a delimiter, each sample of that PES packet starts at a delimiter. With no open sample, an SPS or a PPS before the first delimiter goes to the kept parameter sets and to no sample. Every other NAL unit there is absent, with no report.
+21. A video sample has the PTS and the DTS of the PES packet in which the sample starts. If that PES packet has no PTS, the sample is absent, and the result reports `PES_WITHOUT_PTS`. NAL units before the start of that sample join the open sample. Bytes before the first start code of a PES packet continue the NAL unit in progress. With no NAL unit in progress, the demuxer removes those bytes with no report.
 22. The demuxer reads the pixel aspect ratio of the SPS. If the ratio is present and is not 1:1, the `avc1` sample entry has a `pasp` box with that ratio.
 
 Input buffers:
@@ -519,13 +519,27 @@ Input buffers:
 
 Packets:
 
-24. The expected continuity counter of a packet with a payload is the previous counter of the same PID plus 1, modulo 16. For a packet with no payload, the expected counter is the previous counter. The first packet of a PID has no expected counter. Neither has a packet with the discontinuity indicator.
-25. A packet with a payload that repeats the counter of the previous packet of the same PID is a duplicate packet. A packet with the discontinuity indicator is never a duplicate packet. The demuxer removes one duplicate packet after each original packet, with no report. See [Duplicate packets](#duplicate-packets).
-26. The demuxer does not check the `CRC_32` field of a PAT or a PMT.
+24. The expected continuity counter of a packet with a payload is the previous counter of the same PID plus 1, modulo 16. For a packet with no payload, the expected counter is the previous counter. The first packet of a PID has no expected counter. Neither has a packet with the discontinuity indicator. The demuxer checks the PIDs that it reads: the PAT, the PMT, the selected streams, and the ID3 stream. A packet with `INVALID_ADAPTATION_FIELD` sets the previous counter and has no expected counter.
+25. A packet with a payload is a duplicate packet under two conditions. It repeats the counter of the previous packet of the same PID. That previous packet also has a payload. The demuxer removes one duplicate packet after each original packet, with no report. This rule also applies to a packet with the discontinuity indicator. See [Duplicate packets](#duplicate-packets).
+26. The demuxer does not check the `CRC_32` field of a PAT or a PMT. A PMT section with a stream entry that passes the end of the section is not a PMT. The demuxer then waits for the next PMT.
 
 Sync samples:
 
-27. A video sample is a sync sample if it has an IDR slice. A sample with a slice of type I or SI is also a sync sample if an SPS is in the same PES packet. Both players have the same rule.
+27. A video sample is a sync sample if it has an IDR slice. A sample is also a sync sample under two conditions. An SPS is in the same PES packet. Every slice after that SPS has the type I or SI. The players hls.js and Shaka Player have a similar rule, in which the last slice decides.
+
+Track configuration:
+
+28. The `config` of a video track has every SPS and every PPS that the demuxer keeps. The demuxer keeps one set for each id, and a new set replaces the set with the same id. The first slice of the first sample of the result names a PPS, and that PPS names an SPS. That SPS gives `width`, `height`, and `codec`.
+
+Changes inside one result:
+
+29. A PMT can change inside one input. The PES packet in progress of a PID that leaves the PMT then ends as at `flush`. A track continues on a new PID if the codec is the same. Another codec ends the track and starts a new track of the same type.
+30. An audio format change inside one result also ends the track and starts a new track of the same type. The audio format is the profile, the sample rate, and the channel count of AAC, or the layer and the sample rate of MPEG audio. A demuxer result can therefore have two tracks of one type.
+
+Fields of a packet:
+
+31. The `stream_id` decides the header form of a PES packet, as Table 2-21 of ISO/IEC 13818-1 states. A PES packet with a `stream_id` that has no optional header is absent, with no report. Those values are 0xBC, 0xBE, 0xBF, 0xF0, 0xF1, 0xF2, 0xF8, and 0xFF.
+32. The demuxer does not read the `transport_error_indicator`. The semantics of that field in ISO/IEC 13818-1 have no rule for a decoder.
 
 The package writes no log output.
 
@@ -545,10 +559,13 @@ A defect has a defined output. The package writes the output and reports the def
 | `PARTIAL_FRAME_DROPPED` | `reset` removed a partial frame | The frame is absent |
 | `PES_WITHOUT_PTS` | An audio PES packet or an ID3 PES packet has no PTS, or a video sample starts in a PES packet with no PTS | The packet or the sample is absent |
 | `PTS_BEFORE_DTS` | A PTS is less than its DTS | Unchanged. The offset in the `trun` box is negative. |
-| `INVALID_ADAPTATION_FIELD` | The adaptation field of a packet is longer than the packet, or `adaptation_field_control` is 0 | The packet is absent |
-| `INVALID_PES_PACKET` | A PES packet does not start with the start code prefix, or its header does not fit in the PES packet | The PES packet is absent |
-| `PARTIAL_PES_PACKET` | A PES packet has no start in the input since the last `reset`, is not complete at `flush`, or is not complete when the next PES packet of the PID starts | The bytes of the PES packet are absent |
+| `INVALID_ADAPTATION_FIELD` | The adaptation field of a packet is longer than the packet, `adaptation_field_control` is 0, or the `adaptation_field_length` is not a value that ISO/IEC 13818-1 permits. The permitted values are 0 to 182 with a payload, and 183 with no payload. | The packet is absent |
+| `INVALID_PES_PACKET` | A PES packet does not start with the start code prefix, its header does not fit in the PES packet, or it lacks the bits '10' that its `stream_id` requires | The PES packet is absent |
+| `PARTIAL_PES_PACKET` | A PES packet has no start in the input since the last `reset`, is not complete at `flush`, or is not complete when the next PES packet of the PID starts. Payload bytes after the `PES_packet_length` of a complete PES packet give the same code. | The bytes are absent. A complete PES packet stays. |
 | `PARTIAL_PACKET` | The input has a partial TS packet at `flush` | The bytes of the partial packet are absent |
+| `SCRAMBLED_PACKET` | A packet has a `transport_scrambling_control` other than 0 | The packet is absent |
+
+Five codes have a `time`: `PTS_BEFORE_DTS`, `AUDIO_GAP`, `AUDIO_OVERLAP`, `SAMPLE_WITHOUT_PARAMETER_SET`, and `NO_SYNC_AT_START`. The `time` is the PTS of the PES packet or of the sample, after rule 7. A defect of a TS packet, of a PES header, or of a call has no `time`.
 
 A PES packet is not complete if it has fewer bytes than its `PES_packet_length` field states. A PES packet with a length of 0 is complete. The header of a PES packet does not fit in two cases. In the first case, the stated header length ends after the last byte of the PES packet. In the second case, the PTS and DTS fields end after the stated header length.
 
@@ -603,7 +620,7 @@ export const StreamDefectCode = {
 export type StreamDefectCode = ValueOf<typeof StreamDefectCode>
 ```
 
-The block shows one of the 14 codes of `StreamDefectCode`. `TransmuxErrorCode` has the same form for its 7 codes, with the prefix `TRANSMUX_ERROR_CODE_`. A comparison with the string also compiles, as in `defect.code === 'AUDIO_GAP'`.
+The block shows one of the 15 codes of `StreamDefectCode`. `TransmuxErrorCode` has the same form for its 7 codes, with the prefix `TRANSMUX_ERROR_CODE_`. A comparison with the string also compiles, as in `defect.code === 'AUDIO_GAP'`.
 
 ### Use of other packages
 
@@ -668,7 +685,7 @@ The rule changes no timestamp and removes no sample, so the rule is not a repair
 
 ### Duplicate packets
 
-ISO/IEC 13818-1 may permit one duplicate of a packet, with the same continuity counter as the original packet. Patent texts quote that rule. Nobody read the standard itself for this RFC. hls.js reports a repeated counter as a continuity error. Shaka Player has no continuity check.
+ISO/IEC 13818-1, clause 2.4.3.3, permits duplicate packets. They are two consecutive packets of one PID, and only two, with the same continuity counter. Both have a payload. Each byte of the duplicate packet equals the original packet, except a PCR value. For the discontinuity state, clause 2.4.3.5 states that a decoder may discard the second packet. The same clause requires that a stream loses no data by that. The clauses are from the 08/23 edition of ITU-T H.222.0, which has the same text as ISO/IEC 13818-1:2023. The player hls.js has no duplicate rule, and its optional continuity check reports a repeated counter. Shaka Player has no continuity check.
 
 ### Why `avc1` and where the parameter sets are
 
@@ -761,6 +778,7 @@ Designs that this RFC takes from the two players:
 2. **Is the packed audio transmuxer necessary in the first release?** Chrome reports support for `audio/aac`. The tested TV played a packed AAC segment from an `audio/aac` buffer. The player then sets `timestampOffset` from the ID3 timestamp. Firefox does not accept `audio/aac`. Recommendation: keep the export, because one output format for all platforms is simpler for a player.
 3. **Which output does MP3 need?** The tested TV reports no support for MP3 in MP4. It reports support for `audio/mpeg`. A player on that TV can pass the frames of `createTsDemuxer` to an `audio/mpeg` buffer. The alternative is an output option of the transmuxer. **Decision of 2026-12-16:** the first release writes no MP3 track in MP4. `mpegAudioCodec` is a codec for the demuxer only. A Chromium 156 build of a desktop application also reports no support for MP3 in MP4. That build reports support for `audio/mpeg`. hls.js appends the frames to an `audio/mpeg` buffer when the browser accepts that type.
 4. **Does each target read a changed parameter set from a sample of an `avc1` track?** hls.js and Shaka Player depend on that behaviour. The trial build must test a stream with such a change on each target. A second point is open. A caller that uses only `push` can get many results that do not start with a sync sample. The next `init` is then late.
+5. **What does the transmuxer write for two tracks of one type in one result?** A PMT change or an audio format change inside one input gives the demuxer result two tracks of one type (rules 29 and 30). Rule 14 permits one `moof` for each track. The implementation must define the output before the Final Decision. None of the 109 TS test files of Shaka Player has such a change.
 
 ## Future possibilities
 
