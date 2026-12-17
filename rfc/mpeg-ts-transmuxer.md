@@ -475,7 +475,7 @@ The example writes no `pasp` box. An adopter adds that box to `boxes` as a raw b
 
 Input:
 
-1. A TS segment has 188-byte packets and one program. The demuxer reads the first program of the PAT.
+1. A TS segment has 188-byte packets and one program. The demuxer reads the first program of the PAT (rule 34).
 2. The demuxer reads the first video stream and the first audio stream of the PMT that have a codec in `codecs`. The ID3 stream is the first stream of the PMT with `stream_type` 0x15. The demuxer reads no descriptor of that stream.
 3. A PMT can arrive after the first media packet. The demuxer keeps the packets until it has the PMT. The first release does not support a TS playlist with an `EXT-X-MAP` tag. RFC 8216 permits a segment of such a playlist to have no PAT and no PMT. That segment gives the error `PROGRAM_TABLE_MISSING`.
 4. The caller decrypts an encrypted segment before the call.
@@ -509,7 +509,7 @@ Runtime:
 
 Video samples:
 
-20. A video sample starts at each access unit delimiter NAL unit. If the demuxer found no access unit delimiter since the last `reset`, a video sample starts at each PES packet. If a PES packet has a delimiter, each sample of that PES packet starts at a delimiter. With no open sample, an SPS or a PPS before the first delimiter goes to the kept parameter sets and to no sample. Every other NAL unit there is absent, with no report.
+20. A video sample starts at each access unit delimiter NAL unit. If the demuxer found no access unit delimiter since the last `flush` or `reset`, a video sample starts at each PES packet. If a PES packet has a delimiter, each sample of that PES packet starts at a delimiter. With no open sample, an SPS or a PPS before the first delimiter goes to the kept parameter sets and to no sample. Every other NAL unit there is absent, with no report.
 21. A video sample has the PTS and the DTS of the PES packet in which the sample starts. If that PES packet has no PTS, the sample is absent, and the result reports `PES_WITHOUT_PTS`. NAL units before the start of that sample join the open sample. Bytes before the first start code of a PES packet continue the NAL unit in progress. With no NAL unit in progress, the demuxer removes those bytes with no report.
 22. The demuxer reads the pixel aspect ratio of the SPS. If the ratio is present and is not 1:1, the `avc1` sample entry has a `pasp` box with that ratio.
 
@@ -520,16 +520,16 @@ Input buffers:
 Packets:
 
 24. The expected continuity counter of a packet with a payload is the previous counter of the same PID plus 1, modulo 16. For a packet with no payload, the expected counter is the previous counter. The first packet of a PID has no expected counter. Neither has a packet with the discontinuity indicator. The demuxer checks the PIDs that it reads: the PAT, the PMT, the selected streams, and the ID3 stream. A packet with `INVALID_ADAPTATION_FIELD` sets the previous counter and has no expected counter.
-25. A packet with a payload is a duplicate packet under two conditions. It repeats the counter of the previous packet of the same PID. That previous packet also has a payload. The demuxer removes one duplicate packet after each original packet, with no report. This rule also applies to a packet with the discontinuity indicator. See [Duplicate packets](#duplicate-packets).
-26. The demuxer does not check the `CRC_32` field of a PAT or a PMT. A PMT section with a stream entry that passes the end of the section is not a PMT. The demuxer then waits for the next PMT.
+25. A packet with a payload is a duplicate packet under three conditions. It repeats the counter of the previous packet of the same PID. That previous packet also has a payload. Each byte equals the byte of that previous packet, except the PCR fields. The demuxer removes one duplicate packet after each original packet, with no report. A packet with the discontinuity indicator needs the first two conditions only. See [Duplicate packets](#duplicate-packets).
+26. The demuxer does not check the `CRC_32` field of a PAT or a PMT. A section is not a PAT or a PMT in three cases. The `section_syntax_indicator` is 0. The `section_length` is above 1021, or the first two bits of a length field are not '00'. The `program_info_length` or a stream entry of a PMT passes the end of the section. The demuxer then waits for the next section, with no report.
 
 Sync samples:
 
-27. A video sample is a sync sample if it has an IDR slice. A sample is also a sync sample under two conditions. An SPS is in the same PES packet. Every slice after that SPS has the type I or SI. The players hls.js and Shaka Player have a similar rule, in which the last slice decides.
+27. A video sample is a sync sample if it has an IDR slice. A sample is also a sync sample under two conditions. An SPS is in the same sample. Every slice after that SPS has the type I or SI. The players hls.js and Shaka Player have a similar rule, in which the last slice decides.
 
 Track configuration:
 
-28. The `config` of a video track has every SPS and every PPS that the demuxer keeps. The demuxer keeps one set for each id, and a new set replaces the set with the same id. The first slice of the first sample of the result names a PPS, and that PPS names an SPS. That SPS gives `width`, `height`, and `codec`.
+28. The `config` of a video track has every SPS and every PPS that the demuxer keeps. The demuxer keeps one set for each id, and a new set replaces the set with the same id. The demuxer also keeps a set of a sample that is absent. The first slice of each sample names a PPS, and that PPS names an SPS. If the demuxer keeps no set with one of those ids, the sample is absent, and the result reports `SAMPLE_WITHOUT_PARAMETER_SET`. The SPS of the first sample of the result gives `width`, `height`, and `codec`. If that sample has no slice, the last SPS gives those fields.
 
 Changes inside one result:
 
@@ -539,7 +539,15 @@ Changes inside one result:
 Fields of a packet:
 
 31. The `stream_id` decides the header form of a PES packet, as Table 2-21 of ISO/IEC 13818-1 states. A PES packet with a `stream_id` that has no optional header is absent, with no report. Those values are 0xBC, 0xBE, 0xBF, 0xF0, 0xF1, 0xF2, 0xF8, and 0xFF.
-32. The demuxer does not read the `transport_error_indicator`. The semantics of that field in ISO/IEC 13818-1 have no rule for a decoder.
+32. The demuxer does not read the `transport_error_indicator`. The semantics of that field in ISO/IEC 13818-1 have no rule for a decoder. The demuxer also does not check the limits of clause 2.4.3.5 for the discontinuity indicator. It does not count the stuffing bytes of a PES header. Clause 2.4.3.7 states that a decoder discards those bytes.
+33. A packet with `SCRAMBLED_PACKET` and the `payload_unit_start_indicator` ends the PES packet in progress of its PID, as the start of the next PES packet does. A packet with `INVALID_ADAPTATION_FIELD` ends no PES packet.
+
+Program tables:
+
+34. A PAT can have more than one section. The demuxer reads the `section_number` of each section. The first program of the PAT is the first program of the section with the lowest `section_number` that has a program.
+35. A section on the PMT PID is the PMT only if its `program_number` equals the `program_number` of that PAT entry.
+36. A packet can have more than one section. The demuxer reads each section that starts in a packet. The read ends at the end of the payload or at a stuffing byte 0xFF.
+37. A PMT section with no stream entry gives no error. At a discontinuity of the PSI version number, clause 2.4.3.5 of ISO/IEC 13818-1 requires such a section and then a complete PMT. The PES packets in progress end as in rule 29. The demuxer then waits for the next PMT, as in rule 3. If no PMT with a stream entry follows, `flush` throws `PROGRAM_TABLE_MISSING`.
 
 The package writes no log output.
 
@@ -554,20 +562,20 @@ A defect has a defined output. The package writes the output and reports the def
 | `AUDIO_GAP` | The PTS of a PES packet is later than the end of the previous frame, by one frame or more | The later samples of the fragment are earlier than their PTS, by `duration` |
 | `AUDIO_OVERLAP` | The PTS of a PES packet is earlier than the end of the previous frame, by one frame or more | The later samples of the fragment are later than their PTS, by `duration` |
 | `NO_SYNC_AT_START` | The first video sample after `reset` is not a sync sample | Unchanged |
-| `SAMPLE_WITHOUT_PARAMETER_SET` | A video sample arrived before any SPS and PPS | The sample is absent |
+| `SAMPLE_WITHOUT_PARAMETER_SET` | A video sample arrived before any SPS and PPS, or its first slice names a PPS or an SPS that the demuxer does not keep (rule 28) | The sample is absent |
 | `PARAMETER_SET_CHANGE` | A parameter set differs from the sets of the last `init` | The set stays in its sample |
 | `PARTIAL_FRAME_DROPPED` | `reset` removed a partial frame | The frame is absent |
 | `PES_WITHOUT_PTS` | An audio PES packet or an ID3 PES packet has no PTS, or a video sample starts in a PES packet with no PTS | The packet or the sample is absent |
 | `PTS_BEFORE_DTS` | A PTS is less than its DTS | Unchanged. The offset in the `trun` box is negative. |
 | `INVALID_ADAPTATION_FIELD` | The adaptation field of a packet is longer than the packet, `adaptation_field_control` is 0, or the `adaptation_field_length` is not a value that ISO/IEC 13818-1 permits. The permitted values are 0 to 182 with a payload, and 183 with no payload. | The packet is absent |
-| `INVALID_PES_PACKET` | A PES packet does not start with the start code prefix, its header does not fit in the PES packet, or it lacks the bits '10' that its `stream_id` requires | The PES packet is absent |
+| `INVALID_PES_PACKET` | A PES packet does not start with the start code prefix, its header does not fit in the PES packet, or it lacks the bits '10' that its `stream_id` requires. Three more cases give the same code: `PTS_DTS_flags` '01', a wrong fixed bit in the PTS or the DTS field, and a `PES_packet_length` of 0 on a PID that is not video. | The PES packet is absent |
 | `PARTIAL_PES_PACKET` | A PES packet has no start in the input since the last `reset`, is not complete at `flush`, or is not complete when the next PES packet of the PID starts. Payload bytes after the `PES_packet_length` of a complete PES packet give the same code. | The bytes are absent. A complete PES packet stays. |
 | `PARTIAL_PACKET` | The input has a partial TS packet at `flush` | The bytes of the partial packet are absent |
-| `SCRAMBLED_PACKET` | A packet has a `transport_scrambling_control` other than 0 | The packet is absent |
+| `SCRAMBLED_PACKET` | A packet with a payload has a `transport_scrambling_control` other than 0 | The packet is absent |
 
 Five codes have a `time`: `PTS_BEFORE_DTS`, `AUDIO_GAP`, `AUDIO_OVERLAP`, `SAMPLE_WITHOUT_PARAMETER_SET`, and `NO_SYNC_AT_START`. The `time` is the PTS of the PES packet or of the sample, after rule 7. A defect of a TS packet, of a PES header, or of a call has no `time`.
 
-A PES packet is not complete if it has fewer bytes than its `PES_packet_length` field states. A PES packet with a length of 0 is complete. The header of a PES packet does not fit in two cases. In the first case, the stated header length ends after the last byte of the PES packet. In the second case, the PTS and DTS fields end after the stated header length.
+A PES packet is not complete if it has fewer bytes than its `PES_packet_length` field states. A video PES packet with a length of 0 is complete. The header of a PES packet does not fit in two cases. In the first case, the stated header length ends after the last byte of the PES packet. In the second case, the PTS and DTS fields end after the stated header length.
 
 An SPS that the demuxer cannot read counts as no SPS for `SAMPLE_WITHOUT_PARAMETER_SET`.
 
@@ -582,8 +590,8 @@ An error is an input that the demuxer cannot read or that the output cannot hold
 | `TransmuxError.code` | Meaning |
 |---|---|
 | `SYNC_BYTE_MISSING` | A packet does not start with 0x47 |
-| `PROGRAM_TABLE_MISSING` | The input ended, has at least one byte, and has no PAT or no PMT |
-| `NO_SUPPORTED_STREAM` | The PMT has no stream with a codec in `codecs` |
+| `PROGRAM_TABLE_MISSING` | The input ended, has at least one byte, and has no PAT or no PMT. A PMT with no stream entry counts as no PMT (rule 37). |
+| `NO_SUPPORTED_STREAM` | The PMT has a stream entry and has no stream with a codec in `codecs` |
 | `INVALID_AUDIO_HEADER` | An audio frame header has a reserved or invalid value |
 | `UNSUPPORTED_AUDIO_FORMAT` | An audio frame is valid, and the package cannot convert it |
 | `DTS_NOT_INCREASING` | A video DTS is not greater than the previous DTS of the stream. See [Why few conditions throw](#why-few-conditions-throw). |
@@ -685,7 +693,7 @@ The rule changes no timestamp and removes no sample, so the rule is not a repair
 
 ### Duplicate packets
 
-ISO/IEC 13818-1, clause 2.4.3.3, permits duplicate packets. They are two consecutive packets of one PID, and only two, with the same continuity counter. Both have a payload. Each byte of the duplicate packet equals the original packet, except a PCR value. For the discontinuity state, clause 2.4.3.5 states that a decoder may discard the second packet. The same clause requires that a stream loses no data by that. The clauses are from the 08/23 edition of ITU-T H.222.0, which has the same text as ISO/IEC 13818-1:2023. The player hls.js has no duplicate rule, and its optional continuity check reports a repeated counter. Shaka Player has no continuity check.
+ISO/IEC 13818-1, clause 2.4.3.3, permits duplicate packets. They are two consecutive packets of one PID, and only two, with the same continuity counter. Both have a payload. Each byte of the duplicate packet equals the original packet, except a PCR value. Rule 25 has the same three conditions. For the discontinuity state, clause 2.4.3.5 states that a decoder may discard the second packet. The same clause requires that a stream loses no data by that. The clauses are from the 08/23 edition of ITU-T H.222.0, which has the same text as ISO/IEC 13818-1:2023. The player hls.js has no duplicate rule, and its optional continuity check reports a repeated counter. Shaka Player has no continuity check.
 
 ### Why `avc1` and where the parameter sets are
 
