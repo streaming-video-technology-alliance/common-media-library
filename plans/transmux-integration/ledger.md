@@ -75,6 +75,8 @@ The maintainer ruled on each row. The words in quotation marks are the selected 
 | 24 | 2026-12-16 | `trackId` of a media segment is an integer from 1 to 2^32 - 1. | "1 to 2^32 - 1" | RFC 827, A2 |
 | 25 | 2026-12-16 | `sequenceNumber` gets a check with its name before the allocation. A sample field keeps the message of its field function. The three other message texts stay. | "Segment fields only" | RFC 827, A2 |
 | 26 | 2026-12-16 | `writeInitSegment` writes a `compatibleBrands` list of the caller as it is, also with no major brand. | "Write the list as it is" | RFC 827, A2 |
+| 27 | 2026-12-16 | The new exports of RFC 827 are part of `@svta/cml-iso-bmff` 3.0.0, not 3.1.0. This ruling replaces the decision of question 6 of RFC 827. | "We would like these new API members to be release in version 3" | RFC 827, A1, A2, R6 |
+| 28 | 2026-12-16 | `createDefaultReaderConfig` and `createDefaultWriterConfig` get `readAvcC`, `readEsds`, `writeAvcC`, and `writeEsds` in 3.0.0. This ruling answers question 13 of RFC 827 and replaces the decision of question 5. | "Yes, in 3.0.0" | RFC 827, A1 |
 
 Additions of the lead that have no ruling:
 
@@ -161,6 +163,17 @@ Casey approved two TSDoc fixes for step B1 and step B2. Both fixes are done:
 - Step B2 at 8b684b899: the TSDoc of `AdtsHeader.rawDataBlocks` and `AdtsHeader.channelConfiguration` states the values after ruling 19. The `@throws` lines of `readAdtsFrames` and `readMpegAudioFrames` name `UNSUPPORTED_AUDIO_FORMAT`.
 
 The lead read both diffs. The diffs change TSDoc only. The session reports that the root `npm test` passed on both branches.
+
+The maintainer gave rulings 27 and 28 in the iso-bmff session, and that session reported them to the lead. The lead read the answer of ruling 28 in the transcript of that session. The lead did not read the message of ruling 27.
+
+Rulings 27 and 28 have consequences with no ruling:
+
+- Condition 2 of the merge to `main` in `steps.md` waits for release 3.0.0. Ruling 27 needs the iso-bmff code on `main` before that release. The plan cannot meet both statements.
+- The iso-bmff session proposes that PR 827 and the code of steps A1 and A2 go to `main` and not to `feat/transmux`. That session builds a branch from `origin/main` with the commits of steps A1 and A2 and with the change of ruling 28. The first request of the maintainer puts all work on `feat/transmux`.
+- RFC 827 at bc3613fbf states the old decisions in questions 5, 6, and 13, and in four other places. The RFC has no edit for rulings 27 and 28 yet.
+- Step R6 in `steps.md` names release 3.1.0.
+- Step B3 needs step A1. If step A1 goes to `main`, `feat/transmux` gets step A1 by a merge of `main`.
+- The iso-bmff session has not measured the size of the default configurations with the four new functions.
 
 ## Gaps of step A2
 
