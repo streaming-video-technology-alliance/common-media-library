@@ -23,8 +23,8 @@ States: `todo`, `in progress`, `in review`, `merged`, `done`, `blocked`. A step 
 | F1 | done | | | | The survey is in "Fixture sources". Ruling 8 has the decision. |
 | A1 | in review | `worktree/iso-bmff-codec-config-boxes-d4b75b` | | | Head ec94456e5, pushed. The commit has the changes of rulings 9 to 12. The lead read its two source files and found no defect. No pull request yet. |
 | A2 | in review | `worktree/iso-bmff-segment-writers` | | | Head 79c601cef, pushed. The branch starts at the A1 head. The head has the changes of rulings 21 to 26 and the test changes of the review. The lead read the source change and found no defect. No pull request yet. The contract is RFC 827 at 919ca034a, with the `pssh` input of `writeInitSegment`. |
-| B1 | in review | `worktree/transmux-package-types-526fdb` | | | Head c6bdf9e37, pushed. The branch has the 13 defect codes, the 7 error codes, and the fields `hSpacing` and `vSpacing`. No pull request yet. |
-| B2 | in review | `worktree/transmux-internal-readers` | | | Head e6faad77e, pushed. The branch has a merge of step B1 at c6bdf9e37 and the three throws of ruling 19. No pull request yet. |
+| B1 | in review | `worktree/transmux-package-types-526fdb` | | | Head 6b4921d81, pushed. The branch has the 13 defect codes, the 7 error codes, and the fields `hSpacing` and `vSpacing`. Each of the two fields has a TSDoc comment. No pull request yet. |
+| B2 | in review | `worktree/transmux-internal-readers` | | | Head 8b684b899, pushed. The branch has a merge of step B1 at 6b4921d81 and the three throws of ruling 19. The TSDoc of the audio readers states the throws. No pull request yet. |
 | B3 | todo | | | | Needs A1 and B2. Rulings 15 to 20 and the table in "Points of step B2" apply. |
 | B4 | todo | | | | Needs A2 |
 | B5 | todo | | | | |
@@ -155,10 +155,12 @@ Two points of rule 23 of RFC 826 have no ruling:
 
 The questions of both RFCs are part of step R3.
 
-Step B1 and step B2 at c6bdf9e37 and e6faad77e have two points with no decision:
+Casey approved two TSDoc fixes for step B1 and step B2. Both fixes are done:
 
-- `vSpacing` of `DemuxedTrack` has no TSDoc of its own. The RFC has one comment above `hSpacing` for both fields.
-- `AdtsHeader.rawDataBlocks` is now always 0, and the TSDoc of `channelConfiguration` still describes the value 0.
+- Step B1 at 6b4921d81: `vSpacing` of `DemuxedTrack` has a TSDoc comment. RFC 826 still shows one comment above `hSpacing`. The two texts differ in the comments only.
+- Step B2 at 8b684b899: the TSDoc of `AdtsHeader.rawDataBlocks` and `AdtsHeader.channelConfiguration` states the values after ruling 19. The `@throws` lines of `readAdtsFrames` and `readMpegAudioFrames` name `UNSUPPORTED_AUDIO_FORMAT`.
+
+The lead read both diffs. The diffs change TSDoc only. The session reports that the root `npm test` passed on both branches.
 
 ## Gaps of step A2
 
