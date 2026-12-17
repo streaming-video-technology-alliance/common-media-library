@@ -9,7 +9,7 @@ status: draft
 | **Author** | Casey Occhialini |
 | **Date** | 2026-12-11 |
 | **Package** | `@svta/cml-iso-bmff` |
-| **Breaking change** | No at run time. One compiler error is possible. See [Compatibility](#compatibility). |
+| **Breaking change** | Yes, in release 3.0.0. The default configurations read `avcC` and `esds` as box objects. One compiler error is possible. See [Compatibility](#compatibility). |
 | **Issue** | None yet |
 
 ## Summary
@@ -192,6 +192,8 @@ const esds = findIsoBox(boxes, box => isIsoBoxType('esds', box))
 const audioSpecificConfig = esds?.decoderSpecificInfo
 ```
 
+`createDefaultReaderConfig` has all three readers.
+
 moq-playa reads these bytes for the `description` of a WebCodecs decoder.
 
 ## Reference-level explanation
@@ -209,7 +211,7 @@ moq-playa reads these bytes for the `description` of a WebCodecs decoder.
 | `readEsds`, `writeEsds` | function | Read and write an `esds` box |
 | `EsdBox` | type | The fields of an `esds` box |
 
-`IsoBuiltInBoxMap` gets the keys `avcC` and `esds`. `createDefaultReaderConfig` and `createDefaultWriterConfig` do not change. See [Compatibility](#compatibility).
+`IsoBuiltInBoxMap` gets the keys `avcC` and `esds`. `createDefaultReaderConfig` gets `readAvcC` and `readEsds`. `createDefaultWriterConfig` gets `writeAvcC` and `writeEsds`. See [Compatibility](#compatibility).
 
 ### Segment types
 
@@ -367,15 +369,15 @@ Rules:
 1. `readAvcC` returns `undefined` if `configurationVersion` is not 1. The functions that read a list of boxes then keep the box as a raw box. The [unknown box version RFC](iso-bmff-unknown-box-version.md) has the same rule for a full box.
 2. Each parameter set of the result is a view of the input.
 3. `readAvcC` reads the last four fields only if the box has bytes after the picture parameter sets. If the box has no such bytes, the four fields are `undefined`. That rule applies to every profile. Both hls.js and Shaka Player write a High profile box with no such fields.
-4. `writeAvcC` writes the last four fields only if `chromaFormat` is not `undefined`. The two bit depth fields are then required. The default of `sequenceParameterSetExts` is an empty list.
-5. `writeAvcC` throws a `RangeError` if `avcProfileIndication` is 100, 110, 122, or 144 and `chromaFormat` is `undefined`. The reference software of MPEG writes the four fields for these profiles. A caller that copies such a box from a file keeps it as a raw box.
+4. `writeAvcC` writes the last four fields only if `chromaFormat` is not `undefined`, for every profile. The two bit depth fields are then required. The default of `sequenceParameterSetExts` is an empty list.
+5. `writeAvcC` does not test `avcProfileIndication`. The reference software of MPEG writes the four fields for the profiles 100, 110, 122, and 144. Three test files of the package have a High profile box with no last four fields. A read and then a write of such a box gives the same bytes.
 6. `writeAvcC` throws a `RangeError` for a value that does not fit its field, and for a list that is too long for its count field.
 7. Neither function reads the content of a parameter set. The caller supplies the profile fields and the level field.
 8. `readAvcC` returns `undefined` if the box has bytes after its last field. The functions that read a list of boxes then keep the box as a raw box, with every byte.
 9. `writeAvcC` writes 1 in each reserved bit, as the reference software of MPEG does. `readAvcC` accepts both values of a reserved bit and does not return it.
 10. `readAvcC` throws a `RangeError` if a field passes the end of the box. Every field function of the package has that rule.
 
-A read and then a write can change the reserved bits. No other byte changes. The write throws for a box of rule 5.
+A read and then a write can change the reserved bits. No other byte changes.
 
 ### The `esds` box
 
@@ -395,6 +397,8 @@ type EsdBox = FullBox & {
 	avgBitrate: number
 	/** The payload of the DecoderSpecificInfo descriptor. For AAC, the bytes are the AudioSpecificConfig. */
 	decoderSpecificInfo?: Uint8Array
+	/** 1 to 4. The number of bytes of each descriptor length field. With no field, the writer writes the fewest bytes. */
+	descriptorLengthSize?: number
 }
 
 function readEsds(cursor: IsoBoxReadCursor<IsoInt64>): EsdBox | undefined
@@ -414,15 +418,17 @@ Rules:
    - Descriptors in an order other than the order that `writeEsds` writes
    - A byte after the last descriptor
    - A descriptor length that does not match the content of the descriptor, or a length field of more than 4 bytes
-4. `readEsds` accepts a descriptor length of 1 to 4 bytes. `writeEsds` writes the shortest length.
+   - A length field with more bytes than its value needs, in a box with length fields of different sizes
+4. `readEsds` accepts a length field of 1 to 4 bytes. `readEsds` sets `descriptorLengthSize` only if a length field has more bytes than its value needs. Every length field then has that size, by rule 3. `writeEsds` writes each length field with `descriptorLengthSize` bytes. With no `descriptorLengthSize`, `writeEsds` writes the fewest bytes.
 5. `decoderSpecificInfo` of the result is a view of the input.
 6. `writeEsds` writes an SLConfigDescriptor with the value 2. The reference software of MPEG names that value `SLConfigPredefinedMP4`.
 7. `writeEsds` throws a `RangeError` for a value that does not fit its field. The largest `decoderSpecificInfo` has 2^28 - 30 bytes. A longer one needs a length field of more than 4 bytes.
 8. Neither function reads the content of `decoderSpecificInfo`.
 9. `writeEsds` writes 1 for the reserved bit of the DecoderConfigDescriptor. `readEsds` accepts both values of that bit and does not return it.
 10. `readEsds` throws a `RangeError` if a fixed field passes the end of the box. Every field function of the package has that rule. A box with no ES_Descriptor is not such a case, and neither is an ES_Descriptor length that passes the end of the box. `readEsds` returns `undefined` for both, by rule 2.
+11. `writeEsds` throws a `RangeError` if `descriptorLengthSize` is not an integer from 1 to 4. `writeEsds` also throws if the length of the ES_Descriptor does not fit a length field of that size.
 
-A read and then a write can change the length fields of the descriptors and the reserved bit. No other byte changes.
+A read and then a write can change the reserved bit. No other byte changes.
 
 ### Specification sources
 
@@ -455,9 +461,11 @@ The maintainer ruled on 2026-12-14 that the reference software is the source for
 
 ### Compatibility
 
-- Every function is new. No existing function changes its signature or its result.
+- Every function is new. No existing function changes its signature.
 - One existing type changes. `IsoBuiltInBoxMap` gets the keys `avcC` and `esds`, and the types that use that map change with it.
-- `readIsoBoxes` with `createDefaultReaderConfig` still returns `avcC` and `esds` as raw boxes.
+- `readIsoBoxes` with `createDefaultReaderConfig` returns `avcC` and `esds` as box objects with fields. Every earlier release returns each of the two boxes as a raw box. Code that reads `bytes` of such a box must change. The migration guide of release 3.0.0 has a section for the change.
+- A box that `readAvcC` or `readEsds` cannot hold stays a raw box.
+- `writeIsoBoxes` with `createDefaultWriterConfig` writes a box object of the type `avcC` or `esds`. A raw box of these types is still a copy of its bytes.
 - `isIsoBoxType('avcC', box)` and `isIsoBoxType('esds', box)` now compile.
 - An adopter can have `avcC` or `esds` in `IsoCustomBoxMap` today. That adopter gets the compiler error TS2322 on the reader of that key. A box object of that type gets the same error. A test with the compiler showed the error. The adopter then removes the key.
 - The author found no such key in moq-playa or in the other CML packages.
@@ -481,7 +489,14 @@ This RFC has no implementation. The table shows the size of the existing exports
 - Row F: `createIsoBoxWriteCursor`, `beginIsoBox`, `beginIsoFullBox`, `endIsoBox`, `writeBytes`, `writeUint32`, `writeInt32`, and `writeWideUint`.
 - Rows E and F are two implementations of `writeMediaSegment`. The implementation of row E builds box objects and calls the box writers. The implementation of row F writes each field at the write cursor.
 - The `pssh` input adds no export to row A. The caller passes a raw box, or adds `writePssh` to `config.writers`.
-- A bundle that imports none of the new exports does not change.
+- A bundle that imports none of the new exports and no default configuration does not change.
+
+The trial build gives the size of each default configuration, before and after the four new functions. The method is not recorded in this RFC.
+
+| Export | Minified before | Minified after | gzip before | gzip after |
+|---|---|---|---|---|
+| `createDefaultReaderConfig` | 14,974 | 16,522 | 5,029 | 5,598 |
+| `createDefaultWriterConfig` | 15,931 | 17,466 | 5,275 | 5,850 |
 
 A prototype of `writeMediaSegment` gives the next two tables. The prototype is not part of this RFC. Each size includes the existing exports of row F.
 
@@ -516,8 +531,9 @@ The Final Decision needs these measurements.
 - **Three documents are not read.** The reference software can differ from the documents. A wrong fact in [Specification sources](#specification-sources) can change a type after the first release.
 - **hls.js and Shaka Player may not adopt the exports.** Each has a generator that works.
 - **A caller cannot write the brands of hls.js or Shaka Player.** Both write `isom` and `avc1`, and `writeInitSegment` throws for these brands. dash.js writes `isom` as a compatible brand.
-- **`writeAvcC` rejects a box that players write.** hls.js, Shaka Player, and dash.js write a High profile box with no last four fields. A caller of `writeAvcC` must read three values from the SPS.
-- **Two built-in readers are outside the default configuration.** Every other built-in reader of a box with no child box is in `createDefaultReaderConfig`.
+- **`writeAvcC` writes a High profile box with no last four fields.** The reference software of MPEG has no such box.
+- **The default configurations grow.** Every caller of a default configuration gets the four new functions. [Costs](#costs) has the sizes.
+- **Release 3.0.0 gets one more breaking change.** [Compatibility](#compatibility) has the change of the default configurations.
 - **The sample entry of a video track is long.** The caller writes six fields that have the same value in most files.
 - **`readEsds` returns no fields for some valid boxes.** A caller that needs `decoderSpecificInfo` of such a box must read the raw box. moq-playa keeps its own reader for that case.
 - **The API grows.** The API report gets 11 exports. [Exports](#exports) lists them.
@@ -607,9 +623,11 @@ The package reads no content of a parameter set and no content of an AudioSpecif
 | All 1s for the three duration fields | Clause 7.5.4 of CMAF requires 0 in the `tkhd` box. |
 | An `sdtp` box in the `traf` box | The sample flags hold the same four values. |
 | An option for the `default-base-is-moof` flag | A second layout, and no check that the two calls agree. |
-| `writeAvcC` writes a High profile box with no last four fields | The reference software of MPEG has no such box. |
+| `writeAvcC` throws for a High profile box with no last four fields | Three test files of the package have such a box. A read and then a write of such a file then throws with the default configurations. |
+| `writeEsds` always writes the fewest bytes for a length field | Three test files of the package have longer length fields. The box then gets shorter. In a file with the `moov` box before the `mdat` box, the chunk offsets are then wrong. |
 | A list of any other boxes for the `moov` box | The tree is then not fixed. `writeIsoBoxes` writes such a tree today. |
-| The new readers and writers in the default configurations | Code for 3.0.0 that reads `bytes` of an `avcC` box then breaks in a minor release. |
+| The new readers and writers outside the default configurations | Every other built-in reader of a box with no child box is in `createDefaultReaderConfig`. A later change of the default configurations needs release 4.0.0. |
+| The exports in release 3.1.0 | The default configurations then cannot change before release 4.0.0. |
 
 ## Prior art
 
@@ -644,21 +662,21 @@ Differences:
 
 ## Unresolved questions
 
-The maintainer decided questions 3 and 4 on 2026-12-11, and questions 1, 2, and 5 to 12 on 2026-12-14. The maintainer decided question 14 on 2026-12-16. The trial build raised questions 15 to 18, and the maintainer decided them on 2026-12-16. Question 13 is open.
+The maintainer decided questions 3 and 4 on 2026-12-11, and questions 1, 2, and 5 to 12 on 2026-12-14. The maintainer decided question 14 on 2026-12-16. The trial build raised questions 15 to 25, and the maintainer decided them on 2026-12-16. On that date the maintainer also decided question 13 and changed the decisions of questions 2, 5, and 6.
 
 1. **Who reads the three documents?** No one has a copy of ISO/IEC 14496-15, 14496-14, or 14496-1. **Decision:** the reference software of MPEG is the source. The RFC keeps the statement that no one read the documents. The acceptance does not wait for a reader.
-2. **Does `writeAvcC` throw for a High profile with no last four fields?** Neither hls.js nor Shaka Player writes such fields for any profile. **Decision:** `writeAvcC` throws for the profiles 100, 110, 122, and 144. `readAvcC` accepts such a box.
+2. **Does `writeAvcC` throw for a High profile with no last four fields?** Neither hls.js nor Shaka Player writes such fields for any profile. **Decision:** no. `writeAvcC` writes the last four fields only if `chromaFormat` is not `undefined`, for every profile. `readAvcC` accepts such a box. The first decision was a throw for the profiles 100, 110, 122, and 144. Three test files of the package have such a box, and the default configurations must write them.
 3. **Which brands does the `ftyp` box have?** Both hls.js and Shaka Player write `isom` and `avc1`. **Decision:** the brands are a caller option, and the default is `iso6`. `writeInitSegment` throws for a brand earlier than `iso5`, and the flag of the `tfhd` box has no option.
 4. **Is the sample entry a box, or does the track have flat fields?** **Decision:** a box.
-5. **Do the default configurations get the new readers and writers?** **Decision:** no.
-6. **Which release has the exports?** **Decision:** 3.1.0. The first release of `@svta/cml-transmux` waits for it.
+5. **Do the default configurations get the new readers and writers?** **Decision:** yes, in release 3.0.0. The first decision was no. Question 13 has the reason.
+6. **Which release has the exports?** **Decision:** 3.0.0. The first decision was 3.1.0. The first release of `@svta/cml-transmux` waits for release 3.0.0.
 7. **Are the names correct?** `writeInitializationSegment` is the alternative with no abbreviation. **Decision:** `writeInitSegment`, `writeMediaSegment`, `nalUnitLengthSize`, and `EsdBox` stay. `@svta/cml-c2pa` already exports `InitSegmentValidation`.
 8. **Does `readEsds` read a box with other descriptors?** **Decision:** no. Such a box stays a raw box.
 9. **Does the `trun` box always have four fields for each sample?** **Decision:** no. The `tfhd` box has a default value for each field that is equal in every sample. The `trun` box always has version 1.
 10. **Does a target need the `sdtp` box?** **Decision:** the writer writes no `sdtp` box. The trial build tests such a segment on Chrome 53 and on the TV.
 11. **Is an unknown duration 0 or all 1s?** **Decision:** 0, with no input for a duration.
 12. **Which value has the reserved bit of the DecoderConfigDescriptor?** The reference software of MPEG, hls.js, and FFmpeg write 1. **Decision:** `writeEsds` writes 1, and `readEsds` accepts both values.
-13. **Does the next major release add the new readers and writers to the default configurations?** That change removes the exception of question 5. Code that reads `bytes` of an `avcC` box then breaks. No recommendation yet.
+13. **Does the next major release add the new readers and writers to the default configurations?** That change removes the exception of question 5. Code that reads `bytes` of an `avcC` box then breaks. **Decision:** yes. Release 3.0.0 is that release, because it is not published yet.
 14. **Does `writeInitSegment` write `pssh` boxes?** Shaka Player and dash.js write `pssh` boxes in the `moov` box. **Decision:** yes, from an optional list on the track.
 15. **What does `readEsds` do with descriptors in another order, a byte after the last descriptor, or a length that does not match?** A scan of 267 local files found 16 different `esds` boxes, and none has such a case. **Decision:** `readEsds` returns `undefined`, so the box stays a raw box.
 16. **What does `readAvcC` do with bytes after the last field?** The same scan found 27 different `avcC` boxes, and none has such bytes. **Decision:** `readAvcC` returns `undefined`.
@@ -670,6 +688,7 @@ The maintainer decided questions 3 and 4 on 2026-12-11, and questions 1, 2, and 
 22. **Which range has `trackId` of a media segment?** A caller can write a media segment for an initialization segment of another writer. **Decision:** 1 to 2^32 - 1. The standard forbids 0, and the upper limit is the limit of the field.
 23. **Which fields does an error message name?** The box writers of the package name no field. A check of each sample field costs three checks for each sample. **Decision:** the message names a field of the segment. A sample field keeps the message of its field function.
 24. **What does `writeInitSegment` do with a `compatibleBrands` list that has no major brand?** The standard says "should be repeated" and has no "shall". **Decision:** the function writes the list as it is.
+25. **Does a read and then a write of an `esds` box keep the size of its length fields?** Three test files of the package have length fields of 3 or 4 bytes for a small value. **Decision:** yes. `EsdBox` gets the optional field `descriptorLengthSize`.
 
 ## Future possibilities
 
