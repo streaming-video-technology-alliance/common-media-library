@@ -177,12 +177,12 @@ Rulings 27 and 28 have consequences with no ruling:
 - Step B3 needs step A1. If step A1 goes to `main`, `feat/transmux` gets step A1 by a merge of `main`.
 - The iso-bmff session has not measured the size of the default configurations with the four new functions.
 
-The iso-bmff session reports the cause of rulings 29 and 30. With ruling 28, three of the four `avcC` fixtures and three of the four `esds` fixtures did not read and write back to the same bytes:
+The iso-bmff session reports the cause of rulings 29 and 30. With ruling 28, three of the four `avcC` fixtures did not read and write back to the same bytes. Three of the four `esds` fixtures had the same result. The causes:
 
 - Three files have a High profile `avcC` box with no last four fields: `240fps_go_pro_hero_4.mp4`, `test_frag.mp4`, and `time_to_sample.mp4`.
 - One file has `esds` length fields of 3 bytes, and two files have length fields of 4 bytes.
 
-The code of rulings 28 to 30 is on the branch `worktree/iso-bmff-segment-writers-v3`, which starts at `origin/main`. The branch is not on the remote yet. The lead has not read the code. RFC 827 needs an edit for rulings 29 and 30: the rules of `writeAvcC` and `readEsds`, the type `EsdBox`, question 2, and one row of the alternatives.
+The code of rulings 28 to 30 is on the branch `worktree/iso-bmff-segment-writers-v3`, which starts at `origin/main`. The branch is not on the remote yet. The lead has not read the code. RFC 827 needs an edit for rulings 29 and 30. The edit changes the rules of `writeAvcC` and `readEsds`, the type `EsdBox`, question 2, and one row of the alternatives.
 
 ## Gaps of step A2
 
