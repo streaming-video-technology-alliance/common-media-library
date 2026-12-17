@@ -87,6 +87,9 @@ The maintainer ruled on each row. The words in quotation marks are the selected 
 | 30 | 2026-12-16 | `EsdBox` gets the optional field `descriptorLengthSize`, from 1 to 4. `readEsds` sets the field only if a length field has more bytes than its value needs and every length field has the same size. `readEsds` returns `undefined` if such length fields have different sizes. `writeEsds` writes every length field with that size. With no field, `writeEsds` writes the fewest bytes. `writeEsds` throws a `RangeError` for another value, and for an `ES_Descriptor` length that does not fit. | "Record the length size" | RFC 827, A1 |
 | 31 | 2026-12-16 | Pull request 827 and the code of steps A1 and A2 go to `main` before release 3.0.0, not to `feat/transmux`. The work for `@svta/cml-transmux` and RFC 826 stays on `feat/transmux`. | "Yes, to main" | Plan, RFC 827, A1, A2 |
 | 32 | 2026-12-17 | The three `% 1` integer checks of `libs/iso-bmff/src/cursor` stay as they are. No pull request replaces them with the `Math.floor` form. | "Leave the checks" | iso-bmff, A2 |
+| 33 | 2026-12-17 | A result of `createTsDemuxer` can hold views over an input buffer of `push`. Rule 23 of RFC 826 gets a second sentence: the caller of the demuxer must not change a `push` buffer while it uses a result with data of that buffer. | "Views, state the rule" | RFC 826, B3 |
+| 34 | 2026-12-17 | `flush` copies the partial audio frame of rule 6 into a buffer that the state owns. Rule 23 of RFC 826 keeps its end. The same rule applies to every other byte that the state keeps after `flush` returns. | "Copy at flush" | RFC 826, B3 |
+| 35 | 2026-12-17 | Step B3 starts now, on top of step B2 and the iso-bmff code branch. Step B3 does not wait for step A7. | "Start B3" | B3 |
 
 Additions of the lead that have no ruling:
 
@@ -160,10 +163,7 @@ No file has MPEG audio layer 1. The B2 session wrote the TS and PES readers from
 
 Ruling 29 removes the throw of `avcC` rule 5, so the point of the A1 review about its error message is closed.
 
-Two points of rule 23 of RFC 826 have no ruling:
-
-- `MediaSample.units` and `TimedMetadataSample.data` are views over "the PES buffer". The RFC does not say if that buffer can be an input buffer. If it can, the caller must also not change the buffer while it reads a result of the demuxer.
-- Rule 6 keeps a partial audio frame after `flush`. Step B3 must copy that frame, or rule 23 needs another end.
+Rulings 33 and 34 close the two points of rule 23 of RFC 826. RFC 826 needs an edit of rules 6 and 23 for them.
 
 The questions of both RFCs are part of step R3.
 
@@ -179,7 +179,7 @@ The maintainer gave rulings 27 and 28 in the iso-bmff session, and that session 
 Ruling 31 settles the route. `steps.md` has the new steps A3 to A8 in "Route of RFC 827 since ruling 31". Two points stay open:
 
 - The lead changed the base of pull request 827 to `main` on 2026-12-16. The RFC edit for rulings 27 to 30 is commit dc76369ca, pushed on 2026-12-16 after the word of the maintainer. Step A3 is done.
-- Step B3 needs step A1, and step A1 reaches `feat/transmux` in step A7. Step A7 waits for the trial build and the Final Decision of RFC 827. No ruling says if step B3 waits for step A7.
+- Step B3 needs step A1, and step A1 reaches `feat/transmux` in step A7. Step A7 waits for the trial build and the Final Decision of RFC 827. Ruling 35 closes this point: step B3 does not wait for step A7.
 
 The iso-bmff session measured the default configurations with the four new functions, as minified and gzip bytes:
 
