@@ -459,7 +459,7 @@ The session also reported results that follow from the rules:
 
 ### More gaps of step B3
 
-The session added 13 rows after two code reviews. The rows have the numbers 14 to 26 here. The note of the session uses the numbers 13 to 25 for the same rows. No ruling decides these rows yet.
+The session added 13 rows after two code reviews. The rows have the numbers 14 to 26 here. Row 27 is from a later report. The note of the session uses the numbers 13 to 25 for the same rows. No ruling decides these rows yet.
 
 The lead read three sources for each row on 2026-12-17:
 
@@ -484,6 +484,7 @@ The lead also counted each case with a script of the lead, which is not committe
 | 24 | A PES packet with no optional header on a video PID, such as a `padding_stream` | The payload continues the previous NAL unit | No check of the `stream_id`. The bytes are read as an optional header. | The same behaviour as hls.js | 0 video PES packets with a `stream_id` outside 0xE0 to 0xEF |
 | 25 | `transport_error_indicator` 1, and `transport_scrambling_control` other than 0 | Read as any other packet | Neither field is read by default. An option removes a video PES packet with the error indicator. | Neither field is read | 0 packets of each |
 | 26 | A PMT with an `ES_info_length` that exceeds the section | The streams before that stream are the PMT | The list ends with that stream | The list ends with that stream | None |
+| 27 | Rule 27 for a sample with several slices of different types, with an SPS in the same PES packet | One slice of type I or SI is enough | The last slice decides | The last slice decides | None |
 
 Form 1 of row 22 is the first PES packet after `reset` with an SPS, a PPS, a delimiter, and a slice. Form 2 is the first PES packet after `flush` with a slice and a later delimiter. In 925 video PES packets of 2 files, the delimiter is not the first NAL unit.
 
@@ -500,6 +501,24 @@ More results of the lead:
 - Eight reader files of steps B2 and B3 name Wikipedia as the source of the TS layout. Each file states that ISO/IEC 13818-1 was not read.
 - The Mac has no copy of ISO/IEC 13818-1. ITU-T H.222.0 has the same text. The ITU page offers the edition of 08/23 as a free PDF of 6,823,252 bytes. The edition in force, 04/25, needs payment. A download needs the word of the maintainer.
 - Rows 14, 23, 24, 25, and 26 need the text of the standard before a recommendation.
+
+### Step B3 after rulings 36 to 48
+
+The session pushed commit 2ce4aaa8d to `worktree/transmux-ts-demuxer-a99f37` on 2026-12-17. The commit has rulings 36 to 48. No pull request is open.
+
+The lead checked the commit on 2026-12-17:
+
+- The lead ran the root `npm test` at 2ce4aaa8d. The run passed with 459 test files and 7,471 tests.
+- Each of the 21 test names in the report of the session is in the test files.
+- The code change for rulings 37, 38, 44, 45, and 48 has the behaviour of each ruling.
+
+Open points of the commit:
+
+- The two review agents did not run on this commit.
+- No run on a device and no run in Chrome 53 exists for step B3.
+- Row 27 is new. It comes from the report of the session about ruling 48.
+- The slice length check differs between the players by the NAL unit header byte. The code has the form of hls.js.
+- A `flush` with no byte after `reset` returns the `PARTIAL_FRAME_DROPPED` defect of `reset`, by rule 6. The local RFC commit 8dc072e40 states that in rule 5. The commit is on top of b69de1b5f and is not pushed.
 
 ## Points of step B2
 
