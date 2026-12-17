@@ -35,14 +35,14 @@ States: `todo`, `in progress`, `in review`, `merged`, `done`, `blocked`. A step 
 | B4 | todo | | | | Needs A2 |
 | B5 | todo | | | | |
 | B6 | todo | | | | |
-| M1 | todo | | | | |
-| M2 | todo | | | | |
+| M1 | in progress | | | | The part for RFC 827 runs in the session `writers-trial` since 2026-12-16. The part for RFC 826 waits for step B4. |
+| M2 | in progress | | | | The part for RFC 827 runs in the session `writers-trial`, on Node, on Chrome 53, and on the TV. The part for RFC 826 waits for step B4. |
 | M3 | todo | | | | |
 | M4 | todo | | | | Human step: TV |
-| M5 | todo | | | | Human step: Firefox, Safari |
+| M5 | in progress | | | | Human step: Firefox, Safari. The part for RFC 827 runs in the session `writers-trial`. Step A4 has the result for Chrome. |
 | M6 | todo | | | | Human step: TV, Firefox, Safari |
 | M7 | todo | | | | |
-| M8 | todo | | | | |
+| M8 | in progress | | | | The session `writers-trial` runs this step. |
 | M9 | todo | | | | |
 | R3 | todo | | | | |
 | R4 | todo | | | | |
