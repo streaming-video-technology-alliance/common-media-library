@@ -325,6 +325,24 @@ The bytes column and the hls.js column are from one series. The other three colu
 - The nomod build did not run on Node or on the TV.
 - `main` has the same three `% 1` checks in `libs/iso-bmff/src/cursor`: `checkInteger.ts`, `take.ts`, and `writeBytes.ts`. The nomod build changes two of them. `take.ts` is on the read path, and no build changes it.
 
+The lead then measured the `% 1` test alone on 2026-12-17. The test machine has an Apple M1 Pro processor. Electron 1.4.16 is an x86-64 program, so macOS runs it through Rosetta 2.
+
+| Measurement | Result |
+|---|---|
+| One call with `length % 1`, Chrome 53 | 221 ns |
+| One call with `Math.floor(length) !== length`, Chrome 53 | 21 ns |
+| One call with no integer check, Chrome 53 | 17 ns |
+| Each of the three calls, Node 24 | 2 to 3 ns |
+| The `fprem` loop of V8 5.3 in a C program, x86-64 under Rosetta 2 | 200 ns |
+| `readUint32` with `take(cursor, 4)`, with and without `% 1`, Chrome 53 | 38 to 40 ns |
+
+- V8 5.3 computes the remainder in the routine `ModulusStub`. The routine converts two small integers to float64. On x86-64, the remainder is the x87 instruction `fprem`. On ARM, the remainder is a call of a C function. The source is V8 5.3.332.47.
+- The emulated `fprem` loop takes 200 ns. One `% 1` test takes 204 ns more than no test. The Chrome 53 gap of the trial is therefore the cost of one emulated instruction on this machine.
+- 281 calls of 204 ns are 57 microseconds. The audio segment of the trial went from 144 to 87 microseconds.
+- No measurement exists for a real x86-64 processor or for an ARM device with Chrome 53.
+- A read with a literal size shows no cost of `% 1` in Chrome 53.
+- The scripts are in the scratchpad of the lead session, folder `modbench`. The page `plans/modulus-integer-check/modulus-integer-check-explainer.html` shows the evidence. That file is not committed.
+
 Size of `writeMediaSegment` alone:
 
 | Build | Minified | gzip |
