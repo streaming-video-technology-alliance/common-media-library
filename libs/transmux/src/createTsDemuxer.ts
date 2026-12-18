@@ -150,9 +150,12 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 	let pmtPid = -1
 	// The program_number of the program that the demuxer reads.
 	let pmtProgram = -1
-	// The version_number of the last PAT section, and the first program of each PAT section of that version by its section_number. -1 for a section with no program.
+	// The version_number of the PAT version that the demuxer collects, and the first program of each section of that version by its section_number.
+	// -1 for a section with no program. A section_number above the last_section_number is kept and not read.
 	let patVersion = -1
 	let patSections: (number | undefined)[] = []
+	// The version_number of the PAT version that applies, or -1.
+	let patApplied = -1
 	// The last PMT section, to find a change.
 	let pmt: Uint8Array | undefined
 	// The index in the queue of the PMT packet that `readQueuedPmt` reads, or -1.
@@ -432,8 +435,8 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 		return true
 	}
 
-	// RFC 826 contract rule 1. The program is the first program of the PAT section with the lowest section_number that has a program.
-	// A version of the PAT applies when the demuxer has each of its sections (ITU-T H.222.0, clause 2.4.4.1).
+	// RFC 826 contract rule 1 and ITU-T H.222.0, clause 2.4.4.1. A version of the PAT applies when the demuxer has each of its sections.
+	// The program is the first program of the section with the lowest section_number that has a program.
 	function onPat(section: Uint8Array): void {
 		const pat = readPat(section)
 
@@ -442,6 +445,11 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 		}
 
 		if (pat.version !== patVersion) {
+			// A section of the version that applies does not end the next version, which is not complete.
+			if (pat.version === patApplied) {
+				return
+			}
+
 			patVersion = pat.version
 			patSections = []
 		}
@@ -462,6 +470,8 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 				program = entry
 			}
 		}
+
+		patApplied = patVersion
 
 		if (program < 0) {
 			return
@@ -485,7 +495,7 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 			}
 		}
 
-		// Another program_number for the first program. The streams of the earlier program end.
+		// Another program_number for the first program. The streams of the earlier program end, as for a PMT with no stream entry.
 		if (changed && pmt) {
 			waitForPmt()
 		}
@@ -493,7 +503,8 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 		readQueuedPmt()
 	}
 
-	// RFC 826 contract rule 37. Ends the PES packets in progress. The demuxer then waits for the next PMT, as before the first PMT.
+	// Ends the PES packets in progress. The demuxer then waits for the next PMT, as before the first PMT.
+	// The callers are a PMT with no stream entry (RFC 826 contract rule 37) and a PAT with another first program.
 	function waitForPmt(): void {
 		const previous = pids
 
@@ -684,6 +695,7 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 		pmtProgram = -1
 		patVersion = -1
 		patSections = []
+		patApplied = -1
 		pmt = undefined
 		queuedPmtIndex = -1
 		queuedBuffers = []

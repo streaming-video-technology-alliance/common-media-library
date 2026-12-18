@@ -231,7 +231,8 @@ function describe(sps: AvcSps, spsList: ParameterSet[], ppsList: ParameterSet[])
  * The reader keeps the fact that the stream has an access unit delimiter until `flush`.
  *
  * A NAL unit can continue in the next PES packet. A payload that does not start with a start code continues
- * the last NAL unit of the PES packet before it. A NAL unit ends at a PES packet that is absent, with the bytes before that PES packet.
+ * the last NAL unit of the PES packet before it.
+ * If a PES packet is absent, the NAL unit in progress ends with the bytes that it has.
  *
  * @internal
  */

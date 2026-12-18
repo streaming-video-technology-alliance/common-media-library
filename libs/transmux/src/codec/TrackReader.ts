@@ -23,8 +23,8 @@ export type TrackReader = {
 	/** Ends the input. Writes each remaining sample to `output` and copies each byte that stays in the state. */
 	flush(output: TrackOutput): void
 	/**
-	 * Ends the bytes that the next PES payload continues. The demuxer calls it when a PES packet is absent.
-	 * A video reader keeps the bytes of the NAL unit in progress, as at `flush`. An audio reader removes its partial frame.
+	 * Ends the NAL unit or the frame in progress. The demuxer calls it when a PES packet is absent.
+	 * A video reader keeps the bytes that the NAL unit has, as at `flush`. An audio reader removes its partial frame.
 	 */
 	drop(output: TrackOutput): void
 	/** Returns `true` if the state holds a partial audio frame. */

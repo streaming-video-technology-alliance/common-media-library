@@ -193,13 +193,106 @@ describe('createTsDemuxer contract', () => {
 		})
 
 		it('rule 1: the earlier version of the PAT applies until the demuxer has every section of the new version', () => {
+			const isTableMissing = (error: unknown): boolean =>
+				error instanceof TransmuxError && error.code === 'PROGRAM_TABLE_MISSING'
+			const build = (): Stream =>
+				createStream()
+					.tables()
+					.video(T, T, keyFrame(0))
+					.pat([[2, 0x1001]], { version: 1, sectionNumber: 0, lastSectionNumber: 1 })
+					// A section of the version that applies does not end the version 1.
+					.pat()
+					.video(T + FRAME, T + FRAME, deltaFrame(1))
+			// The section 1 of the version 1 does not arrive.
+			const result = demux(build())
+
+			deepEqual(result.defects, [])
+			deepEqual(
+				samplesOf(result, 'video').map(sample => sample.dts),
+				[T, T + FRAME],
+			)
+
+			// With the section 1, the version 1 applies, and its first program is the program 2.
+			const complete = (): Stream =>
+				build().pat([[3, 0x1002]], { version: 1, sectionNumber: 1, lastSectionNumber: 1 })
+
+			throws(() => demux(complete()), isTableMissing)
+			deepEqual(
+				samplesOf(
+					demux(
+						complete()
+							.pmt([{ streamType: H264, pid: 0x200 }], 0x1001, { id: 2 })
+							.video(T + 2 * FRAME, T + 2 * FRAME, deltaFrame(2), 0x200),
+					),
+					'video',
+				).map(sample => sample.dts),
+				[T, T + FRAME, T + 2 * FRAME],
+			)
+		})
+
+		it('rule 1: a PAT section can arrive more than once', () => {
 			const stream = createStream()
-				.tables()
-				.video(T, T, keyFrame(0))
-				// The section 1 of the version 1 does not arrive.
-				.pat([[2, 0x1001]], { version: 1, sectionNumber: 0, lastSectionNumber: 1 })
-				.video(T + FRAME, T + FRAME, deltaFrame(1))
+				.pat([[2, 0x1001]], { sectionNumber: 1, lastSectionNumber: 1 })
+				.pat([[2, 0x1001]], { sectionNumber: 1, lastSectionNumber: 1 })
+				.pat([[1, PMT_PID]], { sectionNumber: 0, lastSectionNumber: 1 })
+				.pat([[1, PMT_PID]], { sectionNumber: 0, lastSectionNumber: 1 })
+				.pmt()
+				.video(T, T, keyFrame())
 			const result = demux(stream)
+
+			deepEqual(result.defects, [])
+			deepEqual(
+				result.tracks.map(track => [track.pid, track.samples.length]),
+				[[VIDEO_PID, 1]],
+			)
+		})
+
+		it('rule 1: flush and reset remove the PAT sections of the input', () => {
+			for (const end of ['flush', 'reset']) {
+				const demuxer = create()
+				// The section 0 of a version with two sections.
+				const first = createStream()
+					.tables()
+					.video(T, T, keyFrame(0))
+					.pat([[2, 0x1001]], { version: 1, sectionNumber: 0, lastSectionNumber: 1 })
+
+				if (end === 'flush') {
+					demuxer.flush(first.bytes())
+				} else {
+					demuxer.push(first.bytes())
+					demuxer.reset()
+				}
+
+				// The section 1 alone is not a complete PAT.
+				const second = createStream()
+					.pat([[3, 0x1002]], { version: 1, sectionNumber: 1, lastSectionNumber: 1 })
+					.pmt([{ streamType: H264, pid: VIDEO_PID }], 0x1001, { id: 2 })
+					.video(T + FRAME, T + FRAME, keyFrame(1))
+
+				throws(
+					() => demuxer.flush(second.bytes()),
+					(error: unknown) =>
+						error instanceof TransmuxError && error.code === 'PROGRAM_TABLE_MISSING',
+				)
+			}
+		})
+
+		it('rule 1: a PAT can give the first program another program_number and another PMT PID in one section', () => {
+			const build = (): Stream =>
+				createStream()
+					.tables()
+					.video(T, T, keyFrame(0))
+					.pat([[2, 0x1001]], { version: 1 })
+					.video(T + FRAME, T + FRAME, deltaFrame(1))
+
+			// A PMT of the program 2 on the earlier PMT PID is not read.
+			throws(
+				() => demux(build().pmt(DEFAULT_STREAMS, PMT_PID, { id: 2 })),
+				(error: unknown) =>
+					error instanceof TransmuxError && error.code === 'PROGRAM_TABLE_MISSING',
+			)
+
+			const result = demux(build().pmt(DEFAULT_STREAMS, 0x1001, { id: 2 }))
 
 			deepEqual(result.defects, [])
 			deepEqual(
@@ -1304,35 +1397,66 @@ describe('createTsDemuxer contract', () => {
 
 		it('rule 21: the bytes before a PES packet that is absent stay in the NAL unit in progress, as at flush', () => {
 			const slice = idr(600, 3)
-			const code = new Uint8Array([0, 0, 0, 1])
-			const build = (): Stream => {
+			const startCode = new Uint8Array([0, 0, 0, 1])
+			// The slice starts in the first PES packet. With 2 parts, a PES packet with no start code continues it.
+			const build = (parts: number): Stream => {
 				const stream = createStream().tables()
 				stream.pes(
 					VIDEO_PID,
-					buildPes(0xe0, concat([code, AUD, code, SPS, code, PPS, code, slice.subarray(0, 200)]), {
-						pts: T,
-						bounded: false,
-					}),
+					buildPes(
+						0xe0,
+						concat([
+							startCode,
+							AUD,
+							startCode,
+							SPS,
+							startCode,
+							PPS,
+							startCode,
+							slice.subarray(0, 200),
+						]),
+						{ pts: T, bounded: false },
+					),
 				)
-				return stream.pes(VIDEO_PID, buildPes(0xe0, slice.subarray(200, 400), { bounded: false }))
+				if (parts > 1) {
+					stream.pes(VIDEO_PID, buildPes(0xe0, slice.subarray(200, 400), { bounded: false }))
+				}
+				return stream
 			}
-			// The third PES packet has the PTS_DTS_flags 01, so it is absent.
-			const absent = buildPes(0xe0, slice.subarray(400), { pts: T + 500, bounded: false })
-			absent[7] = 0x40
-			const result = demux(
-				build()
-					.pes(VIDEO_PID, absent)
-					.video(T + FRAME, T + FRAME, deltaFrame(1)),
-			)
-			const expected = Array.from(slice.subarray(0, 400))
+			// The PTS_DTS_flags 01.
+			const invalid = buildPes(0xe0, slice.subarray(400), { pts: T + 500, bounded: false })
+			invalid[7] = 0x40
+			// A PES_packet_length that states more bytes than the one packet has.
+			const cut = buildPes(0xe0, slice.subarray(400), { pts: T + 500 }).subarray(0, 184)
+			const cases: [Uint8Array, string][] = [
+				[invalid, 'INVALID_PES_PACKET'],
+				[cut, 'PARTIAL_PES_PACKET'],
+			]
 
-			deepEqual(Array.from(samplesOf(result, 'video')[0].units[3]), expected)
-			deepEqual(Array.from(samplesOf(demux(build()), 'video')[0].units[3]), expected)
-			deepEqual(result.defects, [{ code: 'INVALID_PES_PACKET', pid: VIDEO_PID }])
-			deepEqual(times(result, 'video'), [
-				[T, T, FRAME],
-				[T + FRAME, T + FRAME, FRAME],
-			])
+			for (const [absent, code] of cases) {
+				for (const parts of [1, 2]) {
+					const result = demux(
+						build(parts)
+							.pes(VIDEO_PID, absent)
+							.video(T + FRAME, T + FRAME, deltaFrame(1)),
+					)
+
+					deepEqual(
+						Array.from(samplesOf(result, 'video')[0].units[3]),
+						Array.from(slice.subarray(0, parts * 200)),
+					)
+					deepEqual(result.defects, [{ code, pid: VIDEO_PID }])
+					deepEqual(times(result, 'video'), [
+						[T, T, FRAME],
+						[T + FRAME, T + FRAME, FRAME],
+					])
+				}
+			}
+
+			deepEqual(
+				Array.from(samplesOf(demux(build(2)), 'video')[0].units[3]),
+				Array.from(slice.subarray(0, 400)),
+			)
 		})
 
 		it('rule 21: a NAL unit after a start code at the end of the previous PES packet has the timestamps of its own PES packet', () => {
@@ -1877,6 +2001,19 @@ describe('createTsDemuxer contract', () => {
 				deepEqual(result.defects, [])
 				equal(samplesOf(result, 'video').length, 2)
 			}
+		})
+
+		it('rule 26: a PAT section with a wrong CRC_32 after a PAT changes no stream', () => {
+			const stream = createStream().tables().video(T, T, keyFrame(0))
+			const index = stream.packets.length
+
+			// Without the error, the section gives the first program another program_number.
+			stream.pat([[2, 0x1001]], { version: 1 }).video(T + FRAME, T + FRAME, deltaFrame(1))
+			stream.packets[index][187] ^= 0x01
+			const result = demux(stream)
+
+			deepEqual(result.defects, [])
+			equal(samplesOf(result, 'video').length, 2)
 		})
 
 		it('rule 26: a section with bytes of two sections is not a PMT', () => {
