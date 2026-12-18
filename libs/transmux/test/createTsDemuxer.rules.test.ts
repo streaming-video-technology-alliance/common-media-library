@@ -422,6 +422,57 @@ describe('createTsDemuxer contract', () => {
 			equal(result.tracks.length, 2)
 		})
 
+		it('rule 1: a complete PAT with no program ends the PES packets in progress, and the demuxer waits for a PAT with a program', () => {
+			const build = (): Stream => {
+				const stream = createStream()
+					.tables()
+					.video(T, T, keyFrame(0))
+					.audio(T, [adts(13, 1)])
+					// An audio PES packet that is not complete at the PAT.
+					.audio(T + AAC_FRAME, [adts(400, 2)])
+				stream.packets.pop()
+				// The PAT has the network PID only.
+				return stream.pat([[0, 0x10]], { version: 1 }).video(T + FRAME, T + FRAME, deltaFrame(1))
+			}
+			const isTableMissing = (error: unknown): boolean =>
+				error instanceof TransmuxError && error.code === 'PROGRAM_TABLE_MISSING'
+
+			throws(() => demux(build()), isTableMissing)
+			// A PMT is not read while the PAT has no program.
+			throws(() => demux(build().pmt([{ streamType: H264, pid: VIDEO_PID }])), isTableMissing)
+			// A PAT with a program and no PMT after it.
+			throws(() => demux(build().pat([[2, 0x1001]], { version: 2 })), isTableMissing)
+
+			const result = demux(
+				build()
+					.pat([[1, PMT_PID]], { version: 2 })
+					.pmt()
+					.video(T + 2 * FRAME, T + 2 * FRAME, deltaFrame(2)),
+			)
+
+			// The video PES packet with a length of 0 is complete at the PAT. The audio PES packet is not.
+			deepEqual(result.defects, [{ code: 'PARTIAL_PES_PACKET', pid: AUDIO_PID }])
+			// The demuxer keeps the packets after the PAT with no program (rule 3).
+			deepEqual(
+				samplesOf(result, 'video').map(sample => sample.dts),
+				[T, T + FRAME, T + 2 * FRAME],
+			)
+			equal(samplesOf(result, 'audio').length, 1)
+
+			// The PMT can arrive before the PAT with a program. The demuxer keeps its packet too.
+			const queued = demux(
+				build()
+					.pmt([{ streamType: H264, pid: VIDEO_PID }])
+					.pat([[1, PMT_PID]], { version: 2 }),
+			)
+
+			deepEqual(
+				samplesOf(queued, 'video').map(sample => sample.dts),
+				[T, T + FRAME],
+			)
+			equal(queued.tracks.length, 2)
+		})
+
 		it('rule 1: another PMT PID for the same program_number changes no stream until a PMT arrives on that PID', () => {
 			const build = (): Stream =>
 				createStream()

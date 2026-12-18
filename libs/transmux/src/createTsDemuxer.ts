@@ -111,6 +111,7 @@ function findCodec(
  * Each input between two `flush` calls needs a PAT and a PMT. The demuxer keeps the packets before the PMT.
  * A PMT with no stream entry ends the PES packets in progress. The demuxer then waits for the next PMT, as before the first PMT.
  * A PAT that gives the first program another `program_number` does the same, and the demuxer waits for a PMT of that program.
+ * A PAT with no program does the same, and the demuxer waits for a PAT with a program.
  * A PAT that gives the same program another PMT PID changes no stream until a PMT arrives on that PID.
  * A `flush` with no byte of input since the last `flush` or `reset` returns an empty result.
  * A partial TS packet stays between two `push` calls. `flush` removes it and reports `PARTIAL_PACKET`.
@@ -476,7 +477,14 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 			patApplied = version
 		}
 
+		// A PAT with no program. The streams end, and the demuxer waits for a PAT with a program, as before the first PAT.
 		if (program < 0) {
+			if (pmtPid >= 0) {
+				pmtPid = -1
+				pmtProgram = -1
+				waitForPmt()
+			}
+
 			return
 		}
 
@@ -507,7 +515,7 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 	}
 
 	// Ends the PES packets in progress. The demuxer then waits for the next PMT, as before the first PMT.
-	// The callers are a PMT with no stream entry (RFC 826 contract rule 37) and a PAT with another first program.
+	// The callers are a PMT with no stream entry (RFC 826 contract rule 37), a PAT with another first program, and a PAT with no program.
 	function waitForPmt(): void {
 		const previous = pids
 
