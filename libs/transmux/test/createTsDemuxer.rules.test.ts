@@ -1211,6 +1211,39 @@ describe('createTsDemuxer contract', () => {
 			deepEqual(result.defects, [])
 		})
 
+		it('rule 21: the bytes before a PES packet that is absent stay in the NAL unit in progress, as at flush', () => {
+			const slice = idr(600, 3)
+			const code = new Uint8Array([0, 0, 0, 1])
+			const build = (): Stream => {
+				const stream = createStream().tables()
+				stream.pes(
+					VIDEO_PID,
+					buildPes(0xe0, concat([code, AUD, code, SPS, code, PPS, code, slice.subarray(0, 200)]), {
+						pts: T,
+						bounded: false,
+					}),
+				)
+				return stream.pes(VIDEO_PID, buildPes(0xe0, slice.subarray(200, 400), { bounded: false }))
+			}
+			// The third PES packet has the PTS_DTS_flags 01, so it is absent.
+			const absent = buildPes(0xe0, slice.subarray(400), { pts: T + 500, bounded: false })
+			absent[7] = 0x40
+			const result = demux(
+				build()
+					.pes(VIDEO_PID, absent)
+					.video(T + FRAME, T + FRAME, deltaFrame(1)),
+			)
+			const expected = Array.from(slice.subarray(0, 400))
+
+			deepEqual(Array.from(samplesOf(result, 'video')[0].units[3]), expected)
+			deepEqual(Array.from(samplesOf(demux(build()), 'video')[0].units[3]), expected)
+			deepEqual(result.defects, [{ code: 'INVALID_PES_PACKET', pid: VIDEO_PID }])
+			deepEqual(times(result, 'video'), [
+				[T, T, FRAME],
+				[T + FRAME, T + FRAME, FRAME],
+			])
+		})
+
 		it('rule 21: a NAL unit after a start code at the end of the previous PES packet has the timestamps of its own PES packet', () => {
 			const code = new Uint8Array([0, 0, 0, 1])
 			const stream = createStream().tables()

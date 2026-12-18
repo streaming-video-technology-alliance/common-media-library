@@ -192,7 +192,7 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 				pid,
 			)
 			if (track) {
-				track.reader.drop()
+				track.reader.drop(track)
 			}
 			return
 		}

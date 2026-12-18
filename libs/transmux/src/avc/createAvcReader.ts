@@ -231,7 +231,7 @@ function describe(sps: AvcSps, spsList: ParameterSet[], ppsList: ParameterSet[])
  * The reader keeps the fact that the stream has an access unit delimiter until `flush`.
  *
  * A NAL unit can continue in the next PES packet. A payload that does not start with a start code continues
- * the last NAL unit of the PES packet before it.
+ * the last NAL unit of the PES packet before it. A NAL unit ends at a PES packet that is absent, with the bytes before that PES packet.
  *
  * @internal
  */
@@ -614,7 +614,9 @@ export function createAvcReader(): TrackReader {
 			skipping = false
 		},
 
-		drop(): void {
+		// RFC 826 contract rule 21. The bytes before the absent PES packet stay in the NAL unit in progress.
+		drop(output): void {
+			settle(output)
 			open = []
 			lastUnit = undefined
 		},
