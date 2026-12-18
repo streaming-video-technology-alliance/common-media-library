@@ -233,7 +233,7 @@ function describe(sps: AvcSps, spsList: ParameterSet[], ppsList: ParameterSet[])
  * A NAL unit can continue in the next PES packet. A payload that does not start with a start code continues
  * the last NAL unit of the PES packet before it.
  * If a PES packet is absent, the NAL unit in progress ends with the bytes that it has.
- * A start code at the end of a payload starts a NAL unit, also after bytes that belong to no NAL unit.
+ * A start code at the end of a payload, with only zero bytes after it, starts a NAL unit. This applies also after bytes that belong to no NAL unit.
  *
  * @internal
  */
