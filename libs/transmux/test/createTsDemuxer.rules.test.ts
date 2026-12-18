@@ -1698,6 +1698,8 @@ describe('createTsDemuxer contract', () => {
 					[[0xaa, 0, 0], [], tail],
 					[[0xaa, 0, 0, 0], tail],
 					[[0], [0], [0], tail],
+					// The NAL unit continues in one more payload.
+					[[0xaa, 0, 0], tail.subarray(0, 9), tail.subarray(9)],
 				]
 
 				for (const payloads of cases) {

@@ -260,9 +260,10 @@ export function createAvcReader(): TrackReader {
 	let pending: MediaSample | undefined
 	// The bytes that the next payload can continue. The first piece starts with a start code, or it has only zero bytes.
 	// After a start code with no NAL unit, the only piece is a start code and its zero bytes, at most 2.
-	// After a payload with no start code and no NAL unit in progress, the only piece is the zero bytes at the end of that payload, at most 2.
+	// A payload can have no start code, with no NAL unit in progress.
+	// After that payload, the only piece is the zero bytes at its end, at most 2.
 	let open: Uint8Array[] = []
-	// The NAL unit in `open`. `undefined` if `open` has a start code and no NAL unit.
+	// The NAL unit in `open`. `undefined` if `open` has no NAL unit.
 	let lastUnit: Uint8Array | undefined
 	// The count of zero bytes at the end of `open`, at most 2.
 	let zeros = 0
