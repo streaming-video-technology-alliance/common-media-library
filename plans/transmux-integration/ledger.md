@@ -805,6 +805,27 @@ The lead sent ruling 86 and row 60 to the session `transmux-core` on 2026-12-18,
 
 The RFC edit for ruling 86 and row 59 is the local commit f3ef00796, on top of 238f01cb6. The lead has not pushed it. The edit adds three sentences to rule 38 and changes the row of `PROGRAM_TABLE_MISSING`.
 
+### Step B3 after ruling 86
+
+The session pushed commit e02d6d725 to `worktree/transmux-ts-demuxer-a99f37` on 2026-12-18. Three commits follow f9f309646. Commit 8e1979a96 corrects row 60, and commit 1d8b4a745 has ruling 86. Commit e02d6d725 changes comments only. No pull request is open.
+
+The lead checked the commit on 2026-12-18:
+
+- The lead ran the root `npm test` at e02d6d725. The run passed with 460 test files and 7,610 tests.
+- The lead read the code change of `createTsDemuxer.ts` and of `createAvcReader.ts`. The code has the behaviour of ruling 86 and of the correction of row 60.
+- The lead found both test names of the session in the test files.
+- By the report of the session, both review agents found no defect in e02d6d725.
+
+### Gap row 61
+
+The session reported one row with the commit. The lead read the code at e02d6d725, the clause, and both players.
+
+| Number | Case | Text of the standard | Behaviour of the code now | Both players | Count |
+|---|---|---|---|---|---|
+| 61 | No NAL unit is in progress. A start code is in two PES payloads, such as the bytes 00 00 at the end of one payload and the byte 01 at the start of the next. | H.222.0, 2.4.3.7: the data bytes of the PES packets are contiguous bytes of the elementary stream. H.264, Annex B: a NAL unit follows each start code. | The NAL unit after the start code is absent, with no report. With a NAL unit in progress, the demuxer reads the same bytes as a start code. | Both keep the count of zero bytes for the next payload and read the unit | No count. 0 `INVALID_PES_PACKET` in 113 files. |
+
+Row 61 is the same defect as row 60, against rule 21. The correction keeps the zero bytes at the end of a payload with no NAL unit, at most 2, for the next payload.
+
 ## Points of step B2
 
 Step B2 reported nine points for step B3. Each point now has a result.
