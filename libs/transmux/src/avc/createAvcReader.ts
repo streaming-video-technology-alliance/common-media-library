@@ -233,6 +233,7 @@ function describe(sps: AvcSps, spsList: ParameterSet[], ppsList: ParameterSet[])
  * A NAL unit can continue in the next PES packet. A payload that does not start with a start code continues
  * the last NAL unit of the PES packet before it.
  * If a PES packet is absent, the NAL unit in progress ends with the bytes that it has.
+ * A start code at the end of a payload starts a NAL unit, also after bytes that belong to no NAL unit.
  *
  * @internal
  */
@@ -503,7 +504,8 @@ export function createAvcReader(): TrackReader {
 		zeros = countEndZeros(0, data)
 
 		const length = data.length
-		let ended = joined || startsWithStartCode(data)
+		// With no NAL unit in the data, a start code in the data starts a NAL unit that the next payload continues.
+		let ended = count === 0 && endsStartCode(0, data)
 
 		lastUnit = undefined
 

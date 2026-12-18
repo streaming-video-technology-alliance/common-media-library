@@ -1545,6 +1545,63 @@ describe('createTsDemuxer contract', () => {
 			)
 		})
 
+		it('rule 21: a start code at the end of a PES payload starts a NAL unit, also after bytes of no NAL unit', () => {
+			const startCode = new Uint8Array([0, 0, 0, 1])
+			const slice = nonIdr(16, 5)
+			// No NAL unit is in progress after a PES packet that is absent.
+			const absent = buildPes(0xe0, new Uint8Array(8).fill(0x33), { pts: T + 100, bounded: false })
+			absent[7] = 0x40
+			const after = createStream()
+				.tables()
+				.video(T, T, keyFrame(0))
+				.pes(VIDEO_PID, absent)
+				.pes(
+					VIDEO_PID,
+					buildPes(0xe0, new Uint8Array([0xaa, 0xbb, 0, 0, 1]), { pts: T + 200, bounded: false }),
+				)
+				.pes(VIDEO_PID, buildPes(0xe0, slice, { pts: T + 300, bounded: false }))
+				.video(T + FRAME, T + FRAME, deltaFrame(1))
+			const result = demux(after)
+
+			// The stream has delimiters, so the slice joins the open sample.
+			deepEqual(
+				samplesOf(result, 'video').map(sample => sample.units.map(unit => unit.length)),
+				[
+					[2, SPS.length, PPS.length, 24, 16],
+					[2, 16],
+				],
+			)
+			deepEqual(Array.from(samplesOf(result, 'video')[0].units[4]), Array.from(slice))
+			deepEqual(result.defects, [{ code: 'INVALID_PES_PACKET', pid: VIDEO_PID }])
+
+			// No NAL unit is in progress at the start of the input. The delimiter has the timestamps of its own PES packet.
+			const first = createStream()
+				.tables()
+				.pes(
+					VIDEO_PID,
+					buildPes(0xe0, new Uint8Array([0xaa, 0, 0, 1]), { pts: T - 100, bounded: false }),
+				)
+				.pes(
+					VIDEO_PID,
+					buildPes(0xe0, concat([AUD, startCode, SPS, startCode, PPS, startCode, idr(24, 1)]), {
+						pts: T,
+						bounded: false,
+					}),
+				)
+				.video(T + FRAME, T + FRAME, deltaFrame(1))
+			const start = demux(first)
+
+			deepEqual(start.defects, [])
+			deepEqual(times(start, 'video'), [
+				[T, T, FRAME],
+				[T + FRAME, T + FRAME, FRAME],
+			])
+			deepEqual(
+				samplesOf(start, 'video')[0].units.map(unit => unit.length),
+				[2, SPS.length, PPS.length, 24],
+			)
+		})
+
 		it('rule 21: a NAL unit after a start code at the end of the previous PES packet has the timestamps of its own PES packet', () => {
 			const code = new Uint8Array([0, 0, 0, 1])
 			const stream = createStream().tables()
