@@ -1,3 +1,5 @@
+import { isCrc32Valid } from './isCrc32Valid.ts'
+
 // The largest section_length of a PAT section and a PMT section.
 const MAX_SECTION_LENGTH = 1021
 
@@ -10,8 +12,9 @@ const MAX_SECTION_LENGTH = 1021
  * - the section_syntax_indicator is 0
  * - the first two bits of the section_length are not '00', or the section_length is above 1021
  * - the current_next_indicator is 0
+ * - the CRC decoder does not give zero for the section with its CRC_32
  *
- * Source: ITU-T H.222.0 (08/2023), which is also ISO/IEC 13818-1:2023, clauses 2.4.4.6 and 2.4.4.10.
+ * Source: ITU-T H.222.0 (08/2023), which is also ISO/IEC 13818-1:2023, clauses 2.4.4.6 and 2.4.4.10, and Annex A.
  *
  * @param section - One complete section, from its table_id to the end of its CRC_32.
  * @param tableId - The table_id of the table.
@@ -33,5 +36,7 @@ export function readPsiSectionEnd(section: Uint8Array, tableId: number, minLengt
 		return -1
 	}
 
-	return Math.min(section.length, 3 + sectionLength) - 4
+	const end = Math.min(section.length, 3 + sectionLength)
+
+	return isCrc32Valid(section, end) ? end - 4 : -1
 }

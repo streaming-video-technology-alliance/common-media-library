@@ -107,6 +107,7 @@ function findCodec(
  * Each is the first stream of its type that has a codec in `config.codecs`.
  * The ID3 stream is the first stream of the PMT with the `stream_type` 0x15. The demuxer reads no descriptor.
  * `metadata` has the payload of each PES packet of the ID3 stream.
+ * The demuxer checks the `CRC_32` of each PAT section and each PMT section. A section with an error is not a PAT or a PMT, with no report.
  * Each input between two `flush` calls needs a PAT and a PMT. The demuxer keeps the packets before the PMT.
  * A PMT with no stream entry ends the PES packets in progress. The demuxer then waits for the next PMT, as before the first PMT.
  * A PAT that gives the first program another `program_number` does the same, and the demuxer waits for a PMT of that program.
@@ -504,9 +505,13 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 	}
 
 	function onPmt(section: Uint8Array): void {
+		if (pmt && equalBytes(pmt, section)) {
+			return
+		}
+
 		const streams = readPmt(section, pmtProgram)
 
-		if (!streams || (pmt && equalBytes(pmt, section))) {
+		if (!streams) {
 			return
 		}
 

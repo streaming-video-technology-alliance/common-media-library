@@ -50,7 +50,7 @@ function append(
  * The pointer_field bytes complete the section in progress. The function then reads each section that starts in the packet.
  * The read ends at the end of the payload or at a stuffing byte 0xFF.
  * Bytes before the first payload_unit_start_indicator of the PID are not read.
- * The CRC_32 is not checked. The function reads all 12 bits of the section_length. `readPsiSectionEnd` checks the length.
+ * The function reads all 12 bits of the section_length. `readPsiSectionEnd` checks the length and the CRC_32.
  *
  * Source: ITU-T H.222.0 (08/2023), which is also ISO/IEC 13818-1:2023, clause 2.4.3.3 for the
  * payload_unit_start_indicator and clauses 2.4.4.1 to 2.4.4.3 for the sections and the pointer_field.

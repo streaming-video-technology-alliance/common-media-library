@@ -63,7 +63,40 @@ export type SectionFields = {
 	lastSectionNumber?: number
 }
 
-/** A PSI section with a long header, `body` after the last_section_number, and a CRC_32 of zeros. */
+// The delay elements z(i) of Figure A.1 whose output goes through an adder to z(i + 1).
+const CRC_ADDERS = [0, 1, 3, 4, 6, 7, 9, 10, 11, 15, 21, 22, 25]
+
+/**
+ * The CRC decoder model of Annex A of ITU-T H.222.0, with one array entry for each delay element.
+ * Returns the outputs of the 32 delay elements after the last bit of `bytes`, with z(31) as the most significant bit.
+ */
+export function crc32(bytes: Uint8Array): number {
+	let z = new Array<number>(32).fill(1)
+	for (const byte of bytes) {
+		for (let bit = 7; bit >= 0; bit--) {
+			const input = ((byte >> bit) & 1) ^ z[31]
+			const next = [input]
+			for (let i = 0; i < 31; i++) {
+				next.push(CRC_ADDERS.includes(i) ? z[i] ^ input : z[i])
+			}
+			z = next
+		}
+	}
+	return z.reduceRight((value, output) => value * 2 + output, 0)
+}
+
+/**
+ * Writes the CRC_32 of a section whose other bytes a test changed. Returns the section.
+ * The section ends at its section_length, or at the end of `section` if the length states more bytes.
+ */
+export function writeCrc32(section: Uint8Array): Uint8Array {
+	const end = Math.min(section.length, 3 + (((section[1] & 0x03) << 8) | section[2]))
+	const value = crc32(section.subarray(0, end - 4))
+	section.set([value / 0x1000000, (value >> 16) & 0xff, (value >> 8) & 0xff, value & 0xff], end - 4)
+	return section
+}
+
+/** A PSI section with a long header, `body` after the last_section_number, and its CRC_32. */
 export function buildSection(
 	tableId: number,
 	body: number[],
@@ -72,7 +105,7 @@ export function buildSection(
 ): Uint8Array {
 	const { id = 1, version = 0, sectionNumber = 0, lastSectionNumber = 0 } = fields
 	const sectionLength = 5 + body.length + 4
-	return new Uint8Array([
+	const section = new Uint8Array([
 		tableId,
 		0xb0 | ((sectionLength >> 8) & 0x0f),
 		sectionLength & 0xff,
@@ -87,6 +120,12 @@ export function buildSection(
 		0,
 		0,
 	])
+	const value = crc32(section.subarray(0, section.length - 4))
+	section.set(
+		[value / 0x1000000, (value >> 16) & 0xff, (value >> 8) & 0xff, value & 0xff],
+		section.length - 4,
+	)
+	return section
 }
 
 /** A pointer_field of 0 followed by `section`. */

@@ -5,7 +5,16 @@ import { readPat } from '../../src/ts/readPat.ts'
 import { readPmt } from '../../src/ts/readPmt.ts'
 import { readPsiSectionEnd } from '../../src/ts/readPsiSectionEnd.ts'
 import { readPsiSections } from '../../src/ts/readPsiSections.ts'
-import { buildPat, buildPmt, buildSection, concat, withPointer } from './tsBytes.ts'
+import { isCrc32Valid } from '../../src/ts/isCrc32Valid.ts'
+import {
+	buildPat,
+	buildPmt,
+	buildSection,
+	concat,
+	crc32,
+	withPointer,
+	writeCrc32,
+} from './tsBytes.ts'
 
 function toArray(bytes: Uint8Array): number[] {
 	return Array.from(bytes)
@@ -124,7 +133,18 @@ describe('readPsiSectionEnd', () => {
 	it('returns -1 for a section_syntax_indicator of 0', () => {
 		const section = buildPat([[1, 0x1000]])
 		section[1] &= 0x7f
-		equal(readPsiSectionEnd(section, 0x00, 12), -1)
+		equal(readPsiSectionEnd(writeCrc32(section), 0x00, 12), -1)
+	})
+
+	it('returns -1 for a section with a wrong CRC_32', () => {
+		const section = buildPat([[1, 0x1000]])
+		// Each bit of the section, with the bits of the CRC_32.
+		for (let bit = 0; bit < section.length * 8; bit++) {
+			const changed = section.slice()
+			changed[bit >> 3] ^= 0x80 >> (bit & 7)
+			equal(readPsiSectionEnd(changed, changed[0], 12), -1)
+		}
+		equal(readPsiSectionEnd(section.fill(0, section.length - 4), 0x00, 12), -1)
 	})
 
 	it('returns -1 for a section_length above 1021', () => {
@@ -138,7 +158,35 @@ describe('readPsiSectionEnd', () => {
 		for (const bit of [0x08, 0x04]) {
 			const section = buildPat([[1, 0x1000]])
 			section[1] |= bit
-			equal(readPsiSectionEnd(section, 0x00, 12), -1)
+			equal(readPsiSectionEnd(writeCrc32(section), 0x00, 12), -1)
+		}
+	})
+})
+
+describe('isCrc32Valid', () => {
+	const text = (value: string): number[] => Array.from(value, character => character.charCodeAt(0))
+
+	it('returns true for the bytes 123456789 and their CRC_32 0x0376e6e7', () => {
+		const bytes = new Uint8Array([...text('123456789'), 0x03, 0x76, 0xe6, 0xe7])
+		equal(isCrc32Valid(bytes, bytes.length), true)
+		equal(crc32(bytes.subarray(0, 9)), 0x0376e6e7)
+		equal(crc32(bytes), 0)
+	})
+
+	it('reads the bytes before `end` only', () => {
+		const section = buildPat([[1, 0x1000]])
+		const bytes = concat([section, new Uint8Array([1, 2, 3])])
+		equal(isCrc32Valid(bytes, section.length), true)
+		equal(isCrc32Valid(bytes, bytes.length), false)
+	})
+
+	it('returns false for a section with one other bit', () => {
+		const section = buildPmt([{ streamType: 0x1b, pid: 0x100 }])
+		equal(isCrc32Valid(section, section.length), true)
+		for (let bit = 0; bit < section.length * 8; bit++) {
+			const changed = section.slice()
+			changed[bit >> 3] ^= 0x80 >> (bit & 7)
+			equal(isCrc32Valid(changed, changed.length), false)
 		}
 	})
 })
@@ -182,7 +230,7 @@ describe('readPat', () => {
 	it('returns undefined for a section_syntax_indicator of 0', () => {
 		const section = buildPat([[1, 0x1000]])
 		section[1] &= 0x7f
-		equal(readPat(section), undefined)
+		equal(readPat(writeCrc32(section)), undefined)
 	})
 })
 
@@ -230,9 +278,9 @@ describe('readPmt', () => {
 		const section = buildPmt([{ streamType: 0x1b, pid: 0x100 }])
 		// The stream entry has 5 bytes before the CRC_32. With a length of 5, those bytes are program descriptors.
 		section[11] = 5
-		deepEqual(readPmt(section, 1), [])
+		deepEqual(readPmt(writeCrc32(section), 1), [])
 		section[11] = 6
-		equal(readPmt(section, 1), undefined)
+		equal(readPmt(writeCrc32(section), 1), undefined)
 	})
 
 	it('returns undefined for a length field whose first two bits are not 00', () => {
@@ -242,7 +290,7 @@ describe('readPmt', () => {
 			for (const bit of [0x08, 0x04]) {
 				const changed = section.slice()
 				changed[offset] |= bit
-				equal(readPmt(changed, 1), undefined)
+				equal(readPmt(writeCrc32(changed), 1), undefined)
 			}
 		}
 		equal(readPmt(section, 1)?.length, 1)
@@ -254,7 +302,7 @@ describe('readPmt', () => {
 			{ streamType: 0x0f, pid: 0x101 },
 		])
 		section[12 + 5 + 4] = 0x40
-		equal(readPmt(section, 1), undefined)
+		equal(readPmt(writeCrc32(section), 1), undefined)
 
 		// The descriptors can end at the CRC_32.
 		const exact = buildPmt([
@@ -263,7 +311,7 @@ describe('readPmt', () => {
 		])
 		equal(readPmt(exact, 1)?.length, 2)
 		exact[12 + 5 + 4] = 7
-		equal(readPmt(exact, 1), undefined)
+		equal(readPmt(writeCrc32(exact), 1), undefined)
 	})
 
 	it('returns undefined for a stream entry with fewer than 5 bytes before the CRC_32', () => {
@@ -273,7 +321,7 @@ describe('readPmt', () => {
 		])
 		// The section_length loses 2 bytes, so the second entry has 3 bytes.
 		section[2] -= 2
-		equal(readPmt(section, 1), undefined)
+		equal(readPmt(writeCrc32(section), 1), undefined)
 	})
 
 	it('returns an empty list for a section with no stream entry', () => {

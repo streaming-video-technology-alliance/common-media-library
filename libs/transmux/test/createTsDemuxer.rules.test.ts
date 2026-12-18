@@ -10,7 +10,15 @@ import {
 import { deepEqual, equal, ok, throws } from 'node:assert'
 import { describe, it } from 'vite-plus/test'
 import { buildSps } from './avc/buildSps.ts'
-import { buildPes, buildPmt, buildSection, concat, withPointer } from './ts/tsBytes.ts'
+import {
+	buildPes,
+	buildPmt,
+	buildSection,
+	concat,
+	packetize,
+	withPointer,
+	writeCrc32,
+} from './ts/tsBytes.ts'
 import {
 	AAC,
 	AAC_FRAME,
@@ -1847,14 +1855,57 @@ describe('createTsDemuxer contract', () => {
 	})
 
 	describe('rule 26: the CRC_32 of a PAT and a PMT', () => {
-		it('rule 26: reads a PAT and a PMT with a wrong CRC_32', () => {
-			const stream = videoStream(2)
-			// The builders write a CRC_32 of 0. Another wrong value has the same result.
-			const pat = stream.packets[0]
-			pat.set([0xde, 0xad, 0xbe, 0xef], pat.length - 4)
+		it('rule 26: a PAT section or a PMT section with a wrong CRC_32 is not a PAT or a PMT, with no report', () => {
+			const isTableMissing = (error: unknown): boolean =>
+				error instanceof TransmuxError && error.code === 'PROGRAM_TABLE_MISSING'
 
-			equal(samplesOf(demux(stream), 'video').length, 2)
-			deepEqual(demux(stream).defects, [])
+			// The last byte of the CRC_32, and one byte of a PID. Both packets end with their section.
+			for (const [index, offset] of [
+				[0, 1],
+				[0, 5],
+				[1, 1],
+				[1, 6],
+			]) {
+				const stream = videoStream(2)
+				const packet = stream.packets[index]
+
+				packet[packet.length - offset] ^= 0x01
+				throws(() => demux(stream), isTableMissing)
+
+				// The demuxer waits for the next section and keeps the packets (rule 3).
+				const result = demux(stream.tables())
+				deepEqual(result.defects, [])
+				equal(samplesOf(result, 'video').length, 2)
+			}
+		})
+
+		it('rule 26: a section with bytes of two sections is not a PMT', () => {
+			// Each PMT section has two packets. The first packet has the stream entry, and the second packet has descriptor bytes.
+			const section = (pid: number): Uint8Array =>
+				withPointer(
+					buildPmt([{ streamType: H264, pid, descriptors: new Array<number>(200).fill(0x55) }]),
+				)
+			const first = packetize(PMT_PID, section(0x200))
+			const second = packetize(PMT_PID, section(VIDEO_PID), 2)
+			const third = packetize(PMT_PID, section(VIDEO_PID), 4)
+
+			equal(first.length, 2)
+			// The demuxer does not read a scrambled packet, so the first packet of the second section follows the first packet of the first section.
+			first[1][3] |= 0x80
+			second[0][3] |= 0x80
+
+			const stream = createStream().pat()
+			stream.packets.push(...first, ...second)
+			stream.video(T, T, keyFrame(0))
+			stream.packets.push(...third)
+			stream.video(T + FRAME, T + FRAME, deltaFrame(1))
+			const result = demux(stream)
+
+			deepEqual(codesOf(result), ['SCRAMBLED_PACKET', 'SCRAMBLED_PACKET'])
+			deepEqual(
+				result.tracks.map(track => [track.pid, track.samples.length]),
+				[[VIDEO_PID, 2]],
+			)
 		})
 
 		it('rule 26: a PMT section with a stream entry that passes the end of the section is not a PMT, and the demuxer waits for the next PMT', () => {
@@ -1870,6 +1921,7 @@ describe('createTsDemuxer contract', () => {
 			const esInfoLength = first.length - 4 - 1
 			equal(first[esInfoLength - 4], AAC)
 			first[esInfoLength] = 0x40
+			writeCrc32(first.subarray(first.length - buildPmt(DEFAULT_STREAMS).length))
 			const result = demux(stream)
 
 			// The demuxer keeps the video packets before the second PMT (rule 3).
@@ -1879,6 +1931,9 @@ describe('createTsDemuxer contract', () => {
 			// With no later PMT, the input has no PMT.
 			const alone = createStream().pat().pmt().video(T, T, keyFrame(0))
 			alone.packets[1][alone.packets[1].length - 4 - 1] = 0x40
+			writeCrc32(
+				alone.packets[1].subarray(alone.packets[1].length - buildPmt(DEFAULT_STREAMS).length),
+			)
 			throws(
 				() => demux(alone),
 				(error: unknown) =>
@@ -1898,7 +1953,10 @@ describe('createTsDemuxer contract', () => {
 			const packet = stream.packets[1]
 
 			// The payload is a pointer_field of 0 and the section, at the end of the packet.
-			change(packet.subarray(packet.length - buildPmt(DEFAULT_STREAMS).length))
+			const section = packet.subarray(packet.length - buildPmt(DEFAULT_STREAMS).length)
+
+			change(section)
+			writeCrc32(section)
 			return stream
 		}
 
@@ -1912,6 +1970,21 @@ describe('createTsDemuxer contract', () => {
 			throws(() => demux(stream), isTableMissing)
 			// The demuxer waits for the next PMT and keeps the packets (rule 3).
 			deepEqual(demux(stream.pmt()).defects, [])
+
+			// After a PMT, the section changes no stream. A PMT with no stream entry ends the streams (rule 37).
+			const later = createStream()
+				.tables()
+				.video(T, T, keyFrame(0))
+				.pmt([{ streamType: H264, pid: VIDEO_PID }])
+				.video(T + FRAME, T + FRAME, deltaFrame(1))
+			const packet = later.packets[later.packets.length - 2]
+			const section = packet.subarray(packet.length - 21)
+
+			equal(section[0], 0x02)
+			// The one stream entry has 5 bytes before the CRC_32.
+			section[11] = 6
+			writeCrc32(section)
+			equal(samplesOf(demux(later), 'video').length, 2)
 		})
 
 		it('rule 26: a section with a section_syntax_indicator of 0 is not a PAT or a PMT, with no report', () => {
@@ -1922,6 +1995,7 @@ describe('createTsDemuxer contract', () => {
 
 				equal(section[0], index === 0 ? 0x00 : 0x02)
 				section[1] &= 0x7f
+				writeCrc32(section)
 				throws(() => demux(stream), isTableMissing)
 				deepEqual(demux(stream.tables()).defects, [])
 			}
