@@ -173,7 +173,7 @@ describe('createTsDemuxer contract', () => {
 			)
 		})
 
-		it('rule 1: a PAT section with another version_number removes the sections of the earlier version', () => {
+		it('rule 1: a section of one PAT version does not complete another version', () => {
 			const stream = createStream()
 				.pat([[1, PMT_PID]])
 				// The version 1 has no program in its section 0, and the program 2 in its section 1.
@@ -200,7 +200,7 @@ describe('createTsDemuxer contract', () => {
 					.tables()
 					.video(T, T, keyFrame(0))
 					.pat([[2, 0x1001]], { version: 1, sectionNumber: 0, lastSectionNumber: 1 })
-					// A section of the version that applies does not end the version 1.
+					// A section of the version that applies does not remove the section of the version 1.
 					.pat()
 					.video(T + FRAME, T + FRAME, deltaFrame(1))
 			// The section 1 of the version 1 does not arrive.
@@ -247,14 +247,80 @@ describe('createTsDemuxer contract', () => {
 			)
 		})
 
-		it('rule 1: flush and reset remove the PAT sections of the input', () => {
-			for (const end of ['flush', 'reset']) {
+		it('rule 1: a section of another version does not remove the sections of a version that is not complete', () => {
+			const two = { sectionNumber: 0, lastSectionNumber: 1 }
+			const last = { sectionNumber: 1, lastSectionNumber: 1 }
+			// The PMT of the program 1 has the video PID 0x100. The PMT of the program 2 has the video PID 0x200.
+			const end = (stream: Stream): DemuxResult =>
+				demux(
+					stream
+						.pmt()
+						.pmt([{ streamType: H264, pid: 0x200 }], 0x1001, { id: 2 })
+						.video(T, T, keyFrame(0))
+						.video(T, T, keyFrame(0), 0x200),
+				)
+			const cases = [
+				// The version 0 arrives between the two sections of the version 1, and applies first.
+				createStream()
+					.pat([[2, 0x1001]], { version: 1, ...two })
+					.pat()
+					.pat([[3, 0x1002]], { version: 1, ...last }),
+				// The version 0 applies. A section of the version 1 arrives between the two sections of the version 2.
+				createStream()
+					.pat()
+					.pat([[2, 0x1001]], { version: 2, ...two })
+					.pat([[4, 0x1003]], { version: 1, ...two })
+					.pat([[3, 0x1002]], { version: 2, ...last }),
+			]
+
+			for (const stream of cases) {
+				const result = end(stream)
+
+				deepEqual(result.defects, [])
+				deepEqual(
+					result.tracks.map(track => [track.pid, track.samples.length]),
+					[[0x200, 1]],
+				)
+			}
+		})
+
+		it('rule 1: a version of the PAT that applied before applies again only with every section', () => {
+			const build = (): Stream =>
+				createStream()
+					.pat([[1, PMT_PID]], { sectionNumber: 0, lastSectionNumber: 1 })
+					.pat([[3, 0x1002]], { sectionNumber: 1, lastSectionNumber: 1 })
+					.pat([[2, 0x1001]], { version: 1 })
+					// The version 0 arrives again, with the section 1 only.
+					.pat([[3, 0x1002]], { sectionNumber: 1, lastSectionNumber: 1 })
+			const end = (stream: Stream): DemuxResult =>
+				demux(
+					stream
+						.pmt()
+						.pmt([{ streamType: H264, pid: 0x200 }], 0x1001, { id: 2 })
+						.video(T, T, keyFrame(0))
+						.video(T, T, keyFrame(0), 0x200),
+				)
+
+			deepEqual(
+				end(build()).tracks.map(track => track.pid),
+				[0x200],
+			)
+			deepEqual(
+				end(build().pat([[1, PMT_PID]], { sectionNumber: 0, lastSectionNumber: 1 })).tracks.map(
+					track => track.pid,
+				),
+				[VIDEO_PID],
+			)
+		})
+
+		it('rule 1: flush and reset remove the PAT sections and the PAT version of the input', () => {
+			// The version 1 applies, with one section.
+			const start = (end: string): TsDemuxer => {
 				const demuxer = create()
-				// The section 0 of a version with two sections.
 				const first = createStream()
-					.tables()
+					.pat([[1, PMT_PID]], { version: 1 })
+					.pmt()
 					.video(T, T, keyFrame(0))
-					.pat([[2, 0x1001]], { version: 1, sectionNumber: 0, lastSectionNumber: 1 })
 
 				if (end === 'flush') {
 					demuxer.flush(first.bytes())
@@ -263,16 +329,36 @@ describe('createTsDemuxer contract', () => {
 					demuxer.reset()
 				}
 
-				// The section 1 alone is not a complete PAT.
-				const second = createStream()
+				return demuxer
+			}
+
+			for (const end of ['flush', 'reset']) {
+				// The section 1 of the version 1 alone is not a complete PAT.
+				const partial = createStream()
 					.pat([[3, 0x1002]], { version: 1, sectionNumber: 1, lastSectionNumber: 1 })
-					.pmt([{ streamType: H264, pid: VIDEO_PID }], 0x1001, { id: 2 })
+					.pmt()
 					.video(T + FRAME, T + FRAME, keyFrame(1))
 
 				throws(
-					() => demuxer.flush(second.bytes()),
+					() => start(end).flush(partial.bytes()),
 					(error: unknown) =>
 						error instanceof TransmuxError && error.code === 'PROGRAM_TABLE_MISSING',
+				)
+
+				// The version 0 applies first in the next input. The section 0 of the version 1 stays.
+				const next = createStream()
+					.pat([[2, 0x1001]], { version: 1, sectionNumber: 0, lastSectionNumber: 1 })
+					.pat()
+					.pat([[3, 0x1002]], { version: 1, sectionNumber: 1, lastSectionNumber: 1 })
+					.pmt()
+					.pmt([{ streamType: H264, pid: 0x200 }], 0x1001, { id: 2 })
+					.video(T + FRAME, T + FRAME, keyFrame(1))
+					.video(T + FRAME, T + FRAME, keyFrame(1), 0x200)
+				const result = start(end).flush(next.bytes())
+
+				deepEqual(
+					result.tracks.map(track => [track.pid, track.samples.length]),
+					[[0x200, 1]],
 				)
 			}
 		})

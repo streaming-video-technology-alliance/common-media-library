@@ -150,10 +150,9 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 	let pmtPid = -1
 	// The program_number of the program that the demuxer reads.
 	let pmtProgram = -1
-	// The version_number of the PAT version that the demuxer collects, and the first program of each section of that version by its section_number.
-	// -1 for a section with no program. A section_number above the last_section_number is kept and not read.
-	let patVersion = -1
-	let patSections: (number | undefined)[] = []
+	// The first program of each PAT section, by its version_number and then by its section_number. -1 for a section with no program.
+	// A section_number above the last_section_number is kept and not read.
+	let patSections: ((number | undefined)[] | undefined)[] = []
 	// The version_number of the PAT version that applies, or -1.
 	let patApplied = -1
 	// The last PMT section, to find a change.
@@ -444,22 +443,19 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 			return
 		}
 
-		if (pat.version !== patVersion) {
-			// A section of the version that applies does not end the next version, which is not complete.
-			if (pat.version === patApplied) {
-				return
-			}
+		const { version } = pat
+		let sections = patSections[version]
 
-			patVersion = pat.version
-			patSections = []
+		if (!sections) {
+			sections = patSections[version] = []
 		}
 
-		patSections[pat.sectionNumber] = pat.pid < 0 ? -1 : pat.programNumber * PID_COUNT + pat.pid
+		sections[pat.sectionNumber] = pat.pid < 0 ? -1 : pat.programNumber * PID_COUNT + pat.pid
 
 		let program = -1
 
 		for (let index = pat.lastSectionNumber; index >= 0; index--) {
-			const entry = patSections[index]
+			const entry = sections[index]
 
 			// The demuxer waits for a section of the version. The earlier version applies.
 			if (entry === undefined) {
@@ -471,7 +467,14 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 			}
 		}
 
-		patApplied = patVersion
+		// The version applies. The sections of the version that applied before are removed.
+		if (version !== patApplied) {
+			if (patApplied >= 0) {
+				patSections[patApplied] = undefined
+			}
+
+			patApplied = version
+		}
 
 		if (program < 0) {
 			return
@@ -693,7 +696,6 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 		createPid(PAT_PID)
 		pmtPid = -1
 		pmtProgram = -1
-		patVersion = -1
 		patSections = []
 		patApplied = -1
 		pmt = undefined
@@ -728,7 +730,7 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 					TRANSMUX_ERROR_CODE_PROGRAM_TABLE_MISSING,
 					pmtPid >= 0
 						? `TS input: expected a PMT with a stream entry on PID ${pmtPid} before the end of the input, received none`
-						: patVersion < 0
+						: patSections.length === 0
 							? 'TS input: expected a PAT before the end of the input, received none'
 							: 'TS input: expected the first program of the PAT before the end of the input, received a PAT with no program or with a missing section',
 				)
