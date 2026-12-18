@@ -858,6 +858,23 @@ The lead sent ruling 87 to the session `transmux-core` on the same day, and the 
 
 The RFC edit for ruling 87 is the local commit b4e851889, on top of f3ef00796. The lead has not pushed either commit. The edit adds one sentence to rule 33.
 
+### Step B3 after ruling 87
+
+The session pushed commit 7b4717a67 to `worktree/transmux-ts-demuxer-a99f37` on 2026-12-18. Two commits follow f27b2a348. Commit 16a5f057b has ruling 87 and three tests. Commit 7b4717a67 adds two tests and changes no code. No pull request is open.
+
+The lead checked the commit on 2026-12-18:
+
+- The lead ran the root `npm test` at 7b4717a67. The run passed with 460 test files and 7,618 tests.
+- The lead read the code change of `createTsDemuxer.ts`. A scrambled packet with the `payload_unit_start_indicator` ends the PES packet in progress and then calls `drop` of the track reader. The code has the behaviour of ruling 87.
+- The lead found the five test names of the session in the test file.
+- The lead ran the two probes of the session. The slice of row 62 keeps 24 bytes.
+- By the report of the session, both review agents found no defect in 7b4717a67.
+
+The session reported no new gap row. Two results follow from ruling 87 and from existing rulings:
+
+- A scrambled packet with the indicator and a wrong `continuity_counter` gets both reports and the `drop` call.
+- After a scrambled audio PES packet, a payload that starts inside a frame throws `INVALID_AUDIO_HEADER`. An invalid PES packet in the same place gives the same error, by ruling 19.
+
 ## Points of step B2
 
 Step B2 reported nine points for step B3. Each point now has a result.
