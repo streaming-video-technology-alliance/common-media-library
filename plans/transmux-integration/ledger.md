@@ -828,6 +828,27 @@ Row 61 is the same defect as row 60, against rule 21. The correction keeps the z
 
 Casey answered "Send the fix" on 2026-12-18. The lead sent the correction to the session of step B3 on the same day. Row 61 gets no ruling and no RFC change, because rule 21 has the case.
 
+### Step B3 after the correction of row 61
+
+The session pushed commit f27b2a348 to `worktree/transmux-ts-demuxer-a99f37` on 2026-12-18. Two commits follow e02d6d725. Commit 127ddab4a corrects row 61 and adds three tests. Commit f27b2a348 changes two comments and adds one test case. No pull request is open.
+
+The lead checked the commit on 2026-12-18:
+
+- The lead ran the root `npm test` at f27b2a348. The run passed with 460 test files and 7,613 tests.
+- The lead read the code change of `createAvcReader.ts`. One line of `read` changes, and the code has the behaviour of the correction of row 61.
+- The lead found the three test names of the session in the test file.
+- By the report of the session, both review agents found no defect in f27b2a348.
+
+### Gap row 62
+
+The session reported one row with the commit. The lead read the code at f27b2a348, the clause, and both players. The lead also ran the probe of the session.
+
+| Number | Case | Text of the standard | Behaviour of the code now | Both players | Count |
+|---|---|---|---|---|---|
+| 62 | The video reader has bytes that wait for the next payload. Every packet of the next PES packet is scrambled, and the first of them has the `payload_unit_start_indicator`. A PES packet with no scrambling follows. | H.222.0, 2.4.3.3: the field states the scrambling mode of the packet payload. No text for a decoder that cannot read a payload. | The payload of the PES packet with no scrambling continues the bytes that wait. A slice of 24 bytes then has 26 bytes, and the one report is `SCRAMBLED_PACKET`. With `INVALID_PES_PACKET` in place of the scrambled PES packet, the slice has 24 bytes. | Neither reads the `transport_scrambling_control`. Both read a scrambled payload as bytes of the stream. | 0 scrambled packets in 109 files |
+
+The demuxer calls `drop` of the video reader for a PES packet with `INVALID_PES_PACKET` or `PARTIAL_PES_PACKET`. The demuxer calls no `drop` at a scrambled packet, and none at a packet with `CONTINUITY_ERROR`. Row 62 waits for Casey.
+
 ## Points of step B2
 
 Step B2 reported nine points for step B3. Each point now has a result.
