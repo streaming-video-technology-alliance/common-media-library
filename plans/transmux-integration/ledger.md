@@ -826,6 +826,8 @@ The session reported one row with the commit. The lead read the code at e02d6d72
 
 Row 61 is the same defect as row 60, against rule 21. The correction keeps the zero bytes at the end of a payload with no NAL unit, at most 2, for the next payload.
 
+Casey answered "Send the fix" on 2026-12-18. The lead sent the correction to the session of step B3 on the same day. Row 61 gets no ruling and no RFC change, because rule 21 has the case.
+
 ## Points of step B2
 
 Step B2 reported nine points for step B3. Each point now has a result.
