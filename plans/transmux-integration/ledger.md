@@ -678,6 +678,44 @@ The lead sent rulings 65 to 80 to the session `transmux-core` on 2026-12-17, and
 
 The RFC edit for rulings 65 to 80 is the local commit 65c8e71e0, on top of 7062da943. The lead pushed it on 2026-12-17 after the word of the maintainer ("Push it"). The edit changes rules 1, 20, and 25 to 28, and four rows of the defect table. Rule 32 gets the two limits that the demuxer does not check. Rules 33 to 37 are new. Rules 34 to 37 are the group "Program tables". The rows of `PROGRAM_TABLE_MISSING` and `NO_SUPPORTED_STREAM` have the PMT with no stream entry.
 
+### Step B3 after rulings 65 to 80
+
+The session pushed commit 04c187a54 to `worktree/transmux-ts-demuxer-a99f37` on 2026-12-17. Four commits follow ea88b146b. Commit 773a07759 has rulings 65 to 80. Commits 7bf38410c and 7d85011e2 correct four defects that the two review agents of the session found. Commit 04c187a54 adds tests. No pull request is open.
+
+The lead checked the commit on 2026-12-17:
+
+- The lead ran the root `npm test` at 04c187a54. The run passed with 460 test files and 7,593 tests.
+- The lead read the code change of `createTsDemuxer.ts`, of the readers in `ts/`, and of `createAvcReader.ts`. The code has the behaviour of rulings 65 to 80.
+- The session named one test for each ruling that changes the code. The lead found each of the 15 test names in the test files.
+- The lead ran the build over the 113 `.ts` files of Shaka Player with one `flush` call for each file. The run gave a result for 96 files. It threw `NO_SUPPORTED_STREAM` for 13 files and `SYNC_BYTE_MISSING` for 4 files. The defect counts equal the counts of the session.
+- By the report of the session, both review agents found no defect in the last two commits.
+
+| Defect code | Count | Files |
+|---|---|---|
+| `PTS_BEFORE_DTS` | 1,428 | 6 |
+| `INVALID_ADAPTATION_FIELD` | 148 | 8 |
+| `SAMPLE_WITHOUT_PARAMETER_SET` | 28 | 4 |
+| `UNSUPPORTED_STREAM` | 16 | 16 |
+| `PARTIAL_PES_PACKET` | 1 | 1 |
+| `PARTIAL_PACKET` | 1 | 1 |
+
+The session designed ruling 70 as follows. The demuxer keeps the first program of each PAT section by its `section_number`. A section with another `version_number` removes those entries. The demuxer does not read the `last_section_number`.
+
+### Gap rows 47 to 54
+
+The session reported these rows with the commit. No ruling decides these rows yet. The lead read the code at 04c187a54, the clause of each row, and both players.
+
+| Number | Case | Text of the standard | Behaviour of the code now | Both players | Count |
+|---|---|---|---|---|---|
+| 47 | Ruling 65: a sample has no slice, and the demuxer keeps no PPS | H.264, 7.4.1.2.1: a slice names its PPS | The sample is absent, with `SAMPLE_WITHOUT_PARAMETER_SET`. The code had that behaviour before ruling 65. | No id is read | 28 defects of that code in 4 files |
+| 48 | Ruling 65: a sample after the first sample is absent, with `SAMPLE_WITHOUT_PARAMETER_SET` | No text. Rule 10 states "the DTS of the next sample". | The sample before it ends at the DTS of the absent sample. The track has no sample for the time of the absent sample. | No sample is absent for an id | 0 files. No file has more than one SPS id or PPS id. |
+| 49 | Rulings 65 and 80: a set is only in an absent sample, and a later sample of the same result names it | H.264, 7.4.1.2.1: a set is available before its activation | The later sample is present. The `config` of the result is from its first sample and does not have the set. | As row 45 | 0 `PES_WITHOUT_PTS` and 0 `INVALID_PES_PACKET` in 113 files |
+| 50 | Ruling 69: packets with no scrambling and no start indicator follow a scrambled packet with the start indicator | 2.4.3.3: the field states the scrambling of one payload | The payloads are absent, with one `PARTIAL_PES_PACKET` | Not read | 0 scrambled packets |
+| 51 | A scrambled packet on the PID of the PAT or of the PMT | 2.4.4.1: PSI is not scrambled. Annex A: the CRC decoder gives zero for a section with no error. | `SCRAMBLED_PACKET`, and the payload is absent. The section in progress continues with the next packet, so a section can have bytes of two sections. Rule 26 has no CRC_32 check. | Neither reads the field. Neither checks the CRC_32. | 0 scrambled packets. All 3,314 sections have a correct CRC_32, and none is in more than one packet. |
+| 52 | The first program of the PAT changes inside one input | 2.4.4.6: the `version_number` changes with the table | The streams of the earlier PMT stay until a PMT of the new program arrives. `flush` does not throw if no such PMT arrives. | Both take the PID of the first entry of each PAT packet | 0 of 1,657 PAT sections |
+| 53 | A NAL unit ends at the end of a PES packet with no start code after it, and the next PES packet is absent | No text | The unit stays as it is. A set with a part of its bytes can replace a kept set. | Both pass only a PES packet with a header to the video parser | 0 `INVALID_PES_PACKET` and 1 `PARTIAL_PES_PACKET` in 113 files |
+| 54 | A slice is in PES packets A, B, and C. B has no start code, and C is absent. | No text. Rule 21: bytes before the first start code continue the NAL unit in progress. | The demuxer removes the bytes of B, with no report for them. At `flush`, the same bytes stay. | As row 53 | As row 53 |
+
 ## Points of step B2
 
 Step B2 reported nine points for step B3. Each point now has a result.
