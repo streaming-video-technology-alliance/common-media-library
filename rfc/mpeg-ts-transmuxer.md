@@ -490,7 +490,7 @@ Timestamps:
 7. The demuxer extends each 33-bit PTS and DTS. It adds or subtracts 2^33 while the difference from the previous timestamp of the same stream is more than 2^32. After `reset(expectedTime)`, the first timestamp uses `expectedTime` in place of the previous timestamp. After `reset()` with no argument, the first timestamp stays as it is.
 8. The `tfdt` box has version 1 and holds the first DTS of the fragment in `timescale` units.
 9. The duration of an audio sample is the frame size of the codec, such as 1024 for AAC-LC. The time of an audio sample is the `tfdt` time plus the durations of the earlier samples. The PTS of a later PES packet does not change that time.
-10. The duration of a video sample is the DTS of the next sample minus its own DTS. `push` therefore keeps the last video sample until the next sample arrives.
+10. The duration of a video sample is the DTS of the next sample minus its own DTS. `push` therefore keeps the last video sample until the next sample arrives. A sample that is absent with `SAMPLE_WITHOUT_PARAMETER_SET` counts as the next sample. The track then has no sample for the time of that absent sample.
 11. At `flush`, the last video sample takes the duration of the sample before it. This value is the one estimate in the output. A single video sample with no sample before it has the duration 0.
 12. The `trun` box has version 1. A sample with a PTS before its DTS has a negative composition time offset.
 
@@ -521,7 +521,7 @@ Packets:
 
 24. The expected continuity counter of a packet with a payload is the previous counter of the same PID plus 1, modulo 16. For a packet with no payload, the expected counter is the previous counter. The first packet of a PID has no expected counter. Neither has a packet with the discontinuity indicator. The demuxer checks the PIDs that it reads: the PAT, the PMT, the selected streams, and the ID3 stream. A packet with `INVALID_ADAPTATION_FIELD` sets the previous counter and has no expected counter.
 25. A packet with a payload is a duplicate packet under three conditions. It repeats the counter of the previous packet of the same PID. That previous packet also has a payload. Each byte equals the byte of that previous packet, except the PCR fields. The demuxer removes one duplicate packet after each original packet, with no report. A packet with the discontinuity indicator needs the first two conditions only. See [Duplicate packets](#duplicate-packets).
-26. The demuxer does not check the `CRC_32` field of a PAT or a PMT. A section is not a PAT or a PMT in three cases. The `section_syntax_indicator` is 0. The `section_length` is above 1021, or the first two bits of a length field are not '00'. The `program_info_length` or a stream entry of a PMT passes the end of the section. The demuxer then waits for the next section, with no report.
+26. The demuxer checks the `CRC_32` field of a PAT section and of a PMT section. The check is the CRC decoder model of Annex A of ISO/IEC 13818-1. A section is not a PAT or a PMT in four cases. The CRC decoder gives a result other than zero. The `section_syntax_indicator` is 0. The `section_length` is above 1021, or the first two bits of a length field are not '00'. The `program_info_length` or a stream entry of a PMT passes the end of the section. The demuxer then waits for the next section, with no report.
 
 Sync samples:
 
@@ -529,7 +529,7 @@ Sync samples:
 
 Track configuration:
 
-28. The `config` of a video track has every SPS and every PPS that the demuxer keeps. The demuxer keeps one set for each id, and a new set replaces the set with the same id. The demuxer also keeps a set of a sample that is absent. The first slice of each sample names a PPS, and that PPS names an SPS. If the demuxer keeps no set with one of those ids, the sample is absent, and the result reports `SAMPLE_WITHOUT_PARAMETER_SET`. The SPS of the first sample of the result gives `width`, `height`, and `codec`. If that sample has no slice, the last SPS gives those fields.
+28. The `config` of a video track has every SPS and every PPS that the demuxer keeps. The demuxer keeps one set for each id, and a new set replaces the set with the same id. The demuxer also keeps a set of a sample that is absent. The first slice of each sample names a PPS, and that PPS names an SPS. If the demuxer keeps no set with one of those ids, the sample is absent, and the result reports `SAMPLE_WITHOUT_PARAMETER_SET`. The SPS of the first sample of the result gives `width`, `height`, and `codec`. If that sample has no slice, the last SPS gives those fields. A set can be only in an absent sample after the first sample of the result. The `config` of that result then does not have the set, and the `config` of the next result has it.
 
 Changes inside one result:
 
@@ -544,10 +544,11 @@ Fields of a packet:
 
 Program tables:
 
-34. A PAT can have more than one section. The demuxer reads the `section_number` of each section. The first program of the PAT is the first program of the section with the lowest `section_number` that has a program.
+34. A PAT can have more than one section. The demuxer reads the `section_number` of each section. The first program of the PAT is the first program of the section with the lowest `section_number` that has a program. A version of the PAT applies when the demuxer has every section of that version, from 0 to the `last_section_number`. Until then, the earlier version applies.
 35. A section on the PMT PID is the PMT only if its `program_number` equals the `program_number` of that PAT entry.
 36. A packet can have more than one section. The demuxer reads each section that starts in a packet. The read ends at the end of the payload or at a stuffing byte 0xFF.
 37. A PMT section with no stream entry gives no error. At a discontinuity of the PSI version number, clause 2.4.3.5 of ISO/IEC 13818-1 requires such a section and then a complete PMT. The PES packets in progress end as in rule 29. The demuxer then waits for the next PMT, as in rule 3. If no PMT with a stream entry follows, `flush` throws `PROGRAM_TABLE_MISSING`.
+38. If the first program of the PAT gets another `program_number`, the PES packets in progress end as in rule 29. The demuxer then waits for a PMT of that program, as in rule 37. A new PMT PID for the same `program_number` changes no stream until a PMT arrives on that PID.
 
 The package writes no log output.
 
@@ -787,6 +788,7 @@ Designs that this RFC takes from the two players:
 3. **Which output does MP3 need?** The tested TV reports no support for MP3 in MP4. It reports support for `audio/mpeg`. A player on that TV can pass the frames of `createTsDemuxer` to an `audio/mpeg` buffer. The alternative is an output option of the transmuxer. **Decision of 2026-12-16:** the first release writes no MP3 track in MP4. `mpegAudioCodec` is a codec for the demuxer only. A Chromium 156 build of a desktop application also reports no support for MP3 in MP4. That build reports support for `audio/mpeg`. hls.js appends the frames to an `audio/mpeg` buffer when the browser accepts that type.
 4. **Does each target read a changed parameter set from a sample of an `avc1` track?** hls.js and Shaka Player depend on that behaviour. The trial build must test a stream with such a change on each target. A second point is open. A caller that uses only `push` can get many results that do not start with a sync sample. The next `init` is then late.
 5. **What does the transmuxer write for two tracks of one type in one result?** A PMT change or an audio format change inside one input gives the demuxer result two tracks of one type (rules 29 and 30). Rule 14 permits one `moof` for each track. The implementation must define the output before the Final Decision. None of the 109 TS test files of Shaka Player has such a change.
+6. **What does the transmuxer write for a video track with a time that has no sample?** A sample that is absent with `SAMPLE_WITHOUT_PARAMETER_SET` leaves such a time in the track (rule 10). With the durations of rule 10, the later samples of that fragment start earlier than their DTS. The implementation must define the output before the Final Decision. No TS test file of Shaka Player has the case.
 
 ## Future possibilities
 
