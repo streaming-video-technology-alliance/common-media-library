@@ -141,6 +141,7 @@ The maintainer ruled on each row. The words in quotation marks are the selected 
 | 84 | 2026-12-17 | The demuxer checks the `CRC_32` field of a PAT section and of a PMT section. A section with an error is not a PAT or a PMT. This ruling replaces the first sentence of rule 26. | "If there is a spec compliant option, use that one" | RFC 826, B3 |
 | 85 | 2026-12-17 | A version of the PAT applies when the demuxer has every section of that version, from 0 to the `last_section_number`. Until then, the earlier version applies. | "If there is a spec compliant option, use that one" | RFC 826, B3 |
 | 86 | 2026-12-18 | A complete version of the PAT with no program ends the PES packets in progress, as in ruling 83. The demuxer then waits for a PAT with a program. If none arrives, `flush` throws `PROGRAM_TABLE_MISSING`. | "Send both" | RFC 826, B3 |
+| 87 | 2026-12-18 | A scrambled packet with a payload and the `payload_unit_start_indicator` starts a PES packet that is absent, as a PES packet with `INVALID_PES_PACKET` is. The demuxer calls `drop` of the track reader. The report stays `SCRAMBLED_PACKET`. | "End them" | RFC 826, B3 |
 
 Additions of the lead that have no ruling:
 
@@ -847,7 +848,15 @@ The session reported one row with the commit. The lead read the code at f27b2a34
 |---|---|---|---|---|---|
 | 62 | The video reader has bytes that wait for the next payload. Every packet of the next PES packet is scrambled, and the first of them has the `payload_unit_start_indicator`. A PES packet with no scrambling follows. | H.222.0, 2.4.3.3: the field states the scrambling mode of the packet payload. No text for a decoder that cannot read a payload. | The payload of the PES packet with no scrambling continues the bytes that wait. A slice of 24 bytes then has 26 bytes, and the one report is `SCRAMBLED_PACKET`. With `INVALID_PES_PACKET` in place of the scrambled PES packet, the slice has 24 bytes. | Neither reads the `transport_scrambling_control`. Both read a scrambled payload as bytes of the stream. | 0 scrambled packets in 109 files |
 
-The demuxer calls `drop` of the video reader for a PES packet with `INVALID_PES_PACKET` or `PARTIAL_PES_PACKET`. The demuxer calls no `drop` at a scrambled packet, and none at a packet with `CONTINUITY_ERROR`. Row 62 waits for Casey.
+The demuxer calls `drop` of the video reader for a PES packet with `INVALID_PES_PACKET` or `PARTIAL_PES_PACKET`. The demuxer calls no `drop` at a scrambled packet, and none at a packet with `CONTINUITY_ERROR`.
+
+### Ruling 87 for gap row 62
+
+The lead asked one question for row 62 on 2026-12-18, and Casey answered "End them". The standard has no rule for a decoder that cannot read a payload. Ruling 87 gives one behaviour to every PES packet that the demuxer cannot read. A scrambled packet with no `payload_unit_start_indicator` calls no `drop`. A packet with `CONTINUITY_ERROR` calls no `drop`, by rule 24.
+
+The lead sent ruling 87 to the session `transmux-core` on the same day, and the session started.
+
+The RFC edit for ruling 87 is the local commit b4e851889, on top of f3ef00796. The lead has not pushed either commit. The edit adds one sentence to rule 33.
 
 ## Points of step B2
 
