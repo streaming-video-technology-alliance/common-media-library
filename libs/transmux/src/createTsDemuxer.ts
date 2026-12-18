@@ -109,6 +109,8 @@ function findCodec(
  * `metadata` has the payload of each PES packet of the ID3 stream.
  * Each input between two `flush` calls needs a PAT and a PMT. The demuxer keeps the packets before the PMT.
  * A PMT with no stream entry ends the PES packets in progress. The demuxer then waits for the next PMT, as before the first PMT.
+ * A PAT that gives the first program another `program_number` does the same, and the demuxer waits for a PMT of that program.
+ * A PAT that gives the same program another PMT PID changes no stream until a PMT arrives on that PID.
  * A `flush` with no byte of input since the last `flush` or `reset` returns an empty result.
  * A partial TS packet stays between two `push` calls. `flush` removes it and reports `PARTIAL_PACKET`.
  *
@@ -465,24 +467,40 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 		}
 
 		const pid = program % PID_COUNT
+		const programNumber = (program - pid) / PID_COUNT
+		const changed = programNumber !== pmtProgram
 
-		pmtProgram = (program - pid) / PID_COUNT
+		pmtProgram = programNumber
 
-		if (pid === pmtPid) {
-			return
+		if (pid !== pmtPid) {
+			const replaced = pids.get(pid)
+
+			pids.delete(pmtPid)
+			pmtPid = pid
+			createPid(pid)
+
+			if (replaced) {
+				flushPes(replaced.pes, replaced.onPes)
+			}
 		}
 
-		const replaced = pids.get(pid)
-
-		pids.delete(pmtPid)
-		pmtPid = pid
-		createPid(pid)
-
-		if (replaced) {
-			flushPes(replaced.pes, replaced.onPes)
+		// Another program_number for the first program. The streams of the earlier program end.
+		if (changed && pmt) {
+			waitForPmt()
 		}
 
 		readQueuedPmt()
+	}
+
+	// RFC 826 contract rule 37. Ends the PES packets in progress. The demuxer then waits for the next PMT, as before the first PMT.
+	function waitForPmt(): void {
+		const previous = pids
+
+		pmt = undefined
+		pids = new Map()
+		keepPid(previous, PAT_PID)
+		keepPid(previous, pmtPid)
+		endRemovedPids(previous)
 	}
 
 	function onPmt(section: Uint8Array): void {
@@ -492,16 +510,10 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 			return
 		}
 
-		// A PMT with no stream entry (ITU-T H.222.0, clause 2.4.3.5). The demuxer waits for the next PMT, as before the first PMT.
+		// A PMT with no stream entry (ITU-T H.222.0, clause 2.4.3.5).
 		if (streams.length === 0) {
 			if (pmt) {
-				const previous = pids
-
-				pmt = undefined
-				pids = new Map()
-				keepPid(previous, PAT_PID)
-				keepPid(previous, pmtPid)
-				endRemovedPids(previous)
+				waitForPmt()
 			}
 
 			return

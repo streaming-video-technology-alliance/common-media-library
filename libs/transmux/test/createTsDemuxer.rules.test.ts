@@ -184,6 +184,88 @@ describe('createTsDemuxer contract', () => {
 			equal(result.tracks[0].pid, 0x200)
 		})
 
+		it('rule 1: the earlier version of the PAT applies until the demuxer has every section of the new version', () => {
+			const stream = createStream()
+				.tables()
+				.video(T, T, keyFrame(0))
+				// The section 1 of the version 1 does not arrive.
+				.pat([[2, 0x1001]], { version: 1, sectionNumber: 0, lastSectionNumber: 1 })
+				.video(T + FRAME, T + FRAME, deltaFrame(1))
+			const result = demux(stream)
+
+			deepEqual(result.defects, [])
+			deepEqual(
+				samplesOf(result, 'video').map(sample => sample.dts),
+				[T, T + FRAME],
+			)
+		})
+
+		it('rule 1: another program_number for the first program of the PAT ends the PES packets in progress, and the demuxer waits for a PMT of that program', () => {
+			const build = (): Stream => {
+				const stream = createStream()
+					.tables()
+					.video(T, T, keyFrame(0))
+					.audio(T, [adts(13, 1)])
+					// An audio PES packet that is not complete at the PAT.
+					.audio(T + AAC_FRAME, [adts(400, 2)])
+				stream.packets.pop()
+				return stream.pat([[2, PMT_PID]], { version: 1 }).video(T + FRAME, T + FRAME, deltaFrame(1))
+			}
+			const isTableMissing = (error: unknown): boolean =>
+				error instanceof TransmuxError && error.code === 'PROGRAM_TABLE_MISSING'
+
+			throws(() => demux(build()), isTableMissing)
+			// A PMT of the program 1 is not a PMT of the program 2.
+			throws(() => demux(build().pmt()), isTableMissing)
+
+			const result = demux(
+				build()
+					.pmt(DEFAULT_STREAMS, PMT_PID, { id: 2 })
+					.video(T + 2 * FRAME, T + 2 * FRAME, deltaFrame(2)),
+			)
+
+			// The video PES packet with a length of 0 is complete at the PAT. The audio PES packet is not.
+			deepEqual(result.defects, [{ code: 'PARTIAL_PES_PACKET', pid: AUDIO_PID }])
+			// The demuxer keeps the packets between the PAT and the PMT of the program 2 (rule 3).
+			deepEqual(
+				samplesOf(result, 'video').map(sample => sample.dts),
+				[T, T + FRAME, T + 2 * FRAME],
+			)
+			equal(samplesOf(result, 'audio').length, 1)
+			equal(result.tracks.length, 2)
+		})
+
+		it('rule 1: another PMT PID for the same program_number changes no stream until a PMT arrives on that PID', () => {
+			const build = (): Stream =>
+				createStream()
+					.tables()
+					.video(T, T, keyFrame(0))
+					.pat([[1, 0x1001]], { version: 1 })
+					// The earlier PMT PID has no PMT of the program now.
+					.pmt([{ streamType: H264, pid: 0x200 }])
+					.video(T + FRAME, T + FRAME, deltaFrame(1))
+					.video(T + FRAME, T + FRAME, keyFrame(1), 0x200)
+			const before = demux(build())
+
+			deepEqual(before.defects, [])
+			deepEqual(
+				before.tracks.map(track => [track.pid, track.samples.length]),
+				[[VIDEO_PID, 2]],
+			)
+
+			const after = demux(
+				build()
+					.pmt([{ streamType: H264, pid: 0x200 }], 0x1001)
+					.video(T + 2 * FRAME, T + 2 * FRAME, deltaFrame(2), 0x200),
+			)
+
+			deepEqual(after.defects, [])
+			deepEqual(
+				after.tracks.map(track => [track.pid, track.samples.length]),
+				[[0x200, 3]],
+			)
+		})
+
 		it('rule 1: a section on the PMT PID with another program_number is not the PMT', () => {
 			// Both programs have their PMT on the same PID.
 			const build = (): Stream =>
