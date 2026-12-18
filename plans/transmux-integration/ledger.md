@@ -140,6 +140,7 @@ The maintainer ruled on each row. The words in quotation marks are the selected 
 | 83 | 2026-12-17 | If the first program of the PAT gets another `program_number`, the demuxer ends the PES packets in progress and waits for a PMT of that program, as in rule 37. A new PMT PID for the same `program_number` changes no stream until a PMT arrives on that PID. | "End the streams" | RFC 826, B3 |
 | 84 | 2026-12-17 | The demuxer checks the `CRC_32` field of a PAT section and of a PMT section. A section with an error is not a PAT or a PMT. This ruling replaces the first sentence of rule 26. | "If there is a spec compliant option, use that one" | RFC 826, B3 |
 | 85 | 2026-12-17 | A version of the PAT applies when the demuxer has every section of that version, from 0 to the `last_section_number`. Until then, the earlier version applies. | "If there is a spec compliant option, use that one" | RFC 826, B3 |
+| 86 | 2026-12-18 | A complete version of the PAT with no program ends the PES packets in progress, as in ruling 83. The demuxer then waits for a PAT with a program. If none arrives, `flush` throws `PROGRAM_TABLE_MISSING`. | "Send both" | RFC 826, B3 |
 
 Additions of the lead that have no ruling:
 
@@ -784,6 +785,21 @@ The session reported these rows with the commit. No ruling decides these rows ye
 | 58 | A section has the `version_number` of the version that applies, and other content | 2.4.4.6: a change of the table increments the number | The section replaces the kept section, and the table applies again at once | As row 57 | 0 of 1,657 PAT sections |
 | 59 | Ruling 83: the new PMT PID of the same program is the PID of a stream | 2.4.4.1, as row 55 | The PID is the PMT PID. The PES packet in progress of the stream ends, and later packets are read as sections. | hls.js reads the packets as video. Shaka Player reads them as a PMT. | 0 of 1,657 PAT sections |
 | 60 | No NAL unit is in progress. A PES payload has bytes of no NAL unit and then a start code at its end. | H.264, Annex B: a NAL unit follows each start code. Rule 21. | The NAL unit at the start of the next payload is absent, with no report | Both keep a state for that start code and read the unit | No count. 0 `INVALID_PES_PACKET` in 113 files. |
+
+### Ruling 86 for gap rows 55 to 60
+
+The lead presented a plan for the six rows on 2026-12-18, and the maintainer approved it ("Send both"). Ruling 86 decides row 55. It follows clause 2.4.4.1 of ITU-T H.222.0, as ruling 83 does.
+
+| Row | Result |
+|---|---|
+| 55 | Ruling 86 |
+| 56 | No change. The standard has a rule for the stream and no rule for a decoder, as in ruling 79. |
+| 57 | No change, for the same reason |
+| 58 | No change, for the same reason |
+| 59 | No change. The code follows the PAT. Rule 38 of the RFC gets one sentence for the case. |
+| 60 | A defect of the code against rule 21. The session corrects it: the start code at the end of the payload starts a NAL unit, and the next payload continues that unit. |
+
+Ruling 86 and row 60 change the code of step B3.
 
 ## Points of step B2
 
