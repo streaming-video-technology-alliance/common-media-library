@@ -1653,6 +1653,160 @@ describe('createTsDemuxer contract', () => {
 			)
 		})
 
+		describe('rule 21: a start code in two PES payloads, with no NAL unit in progress', () => {
+			const slice = nonIdr(16, 5)
+			const tail = concat([new Uint8Array([1]), slice])
+			const withSlice = [
+				[2, SPS.length, PPS.length, 24, 16],
+				[2, 16],
+			]
+			const withoutSlice = [
+				[2, SPS.length, PPS.length, 24],
+				[2, 16],
+			]
+			const invalid = { code: 'INVALID_PES_PACKET', pid: VIDEO_PID }
+
+			function absentPes(): Uint8Array {
+				const pes = buildPes(0xe0, new Uint8Array(8).fill(0x33), { pts: T + 100, bounded: false })
+				pes[7] = 0x40
+				return pes
+			}
+
+			function payloadPes(payload: Uint8Array | number[], pts = T + 200): Uint8Array {
+				return buildPes(0xe0, new Uint8Array(payload), { pts, bounded: false })
+			}
+
+			// A key frame, a PES packet that is absent, the payloads, and a delta frame.
+			// No NAL unit is in progress after the PES packet that is absent. `undefined` is one more PES packet that is absent.
+			function run(payloads: (Uint8Array | number[] | undefined)[]): DemuxResult {
+				const stream = createStream().tables().video(T, T, keyFrame(0)).pes(VIDEO_PID, absentPes())
+				for (const payload of payloads) {
+					stream.pes(VIDEO_PID, payload ? payloadPes(payload) : absentPes())
+				}
+				return demux(stream.video(T + FRAME, T + FRAME, deltaFrame(1)))
+			}
+
+			function lengths(result: DemuxResult): number[][] {
+				return samplesOf(result, 'video').map(sample => sample.units.map(unit => unit.length))
+			}
+
+			it('rule 21: a start code in two PES payloads starts a NAL unit, also with no NAL unit in progress', () => {
+				const cases = [
+					[[0xaa, 0, 0], tail],
+					[[0xaa, 0], concat([new Uint8Array([0]), tail])],
+					[[0xaa, 0], [0], tail],
+					[[0xaa, 0, 0], [], tail],
+					[[0xaa, 0, 0, 0], tail],
+					[[0], [0], [0], tail],
+				]
+
+				for (const payloads of cases) {
+					const result = run(payloads)
+
+					// The stream has delimiters, so the slice joins the open sample.
+					deepEqual(lengths(result), withSlice)
+					deepEqual(Array.from(samplesOf(result, 'video')[0].units[4]), Array.from(slice))
+					deepEqual(result.defects, [invalid])
+				}
+
+				// No NAL unit is in progress at the start of the input. The delimiter has the timestamps of its own PES packet.
+				const code = new Uint8Array([0, 0, 0, 1])
+				const first = createStream()
+					.tables()
+					.pes(VIDEO_PID, payloadPes([0xaa, 0, 0], T - 100))
+					.pes(
+						VIDEO_PID,
+						payloadPes(
+							concat([new Uint8Array([1]), AUD, code, SPS, code, PPS, code, idr(24, 1)]),
+							T,
+						),
+					)
+					.video(T + FRAME, T + FRAME, deltaFrame(1))
+				const start = demux(first)
+
+				deepEqual(start.defects, [])
+				deepEqual(times(start, 'video'), [
+					[T, T, FRAME],
+					[T + FRAME, T + FRAME, FRAME],
+				])
+				deepEqual(lengths(start), [
+					[2, SPS.length, PPS.length, 24],
+					[2, 16],
+				])
+			})
+
+			it('rule 21: the zero bytes at the end of a PES payload with no NAL unit change no stream with no start code in two payloads', () => {
+				const whole = concat([new Uint8Array([0, 0]), tail])
+				const later = concat([new Uint8Array([0xbb]), whole])
+				const cases = [
+					// The next payload has its own start code.
+					{ zeros: [[0xaa, 0, 0], whole], none: [[0xaa], whole], units: withSlice },
+					{ zeros: [[0xaa, 0, 0], later], none: [[0xaa], later], units: withSlice },
+					{ zeros: [[0xaa, 0], later], none: [[0xaa], later], units: withSlice },
+					// The bytes of the two payloads are no start code.
+					{
+						zeros: [
+							[0xaa, 0, 0],
+							[2, 3],
+						],
+						none: [[0xaa], [2, 3]],
+						units: withoutSlice,
+					},
+					{ zeros: [[0xaa, 0], tail], none: [[0xaa], tail], units: withoutSlice },
+					{
+						zeros: [[0xaa, 0, 0], concat([new Uint8Array([3]), tail])],
+						none: [[0xaa], concat([new Uint8Array([3]), tail])],
+						units: withoutSlice,
+					},
+					{ zeros: [[0xaa, 0, 0]], none: [[0xaa]], units: withoutSlice },
+				]
+
+				for (const { zeros, none, units } of cases) {
+					const result = run(zeros)
+
+					deepEqual(lengths(result), units)
+					deepEqual(result, run(none))
+				}
+			})
+
+			it('rule 21: a PES packet that is absent, flush, and reset remove the zero bytes at the end of a PES payload with no NAL unit', () => {
+				const absent = run([[0xaa, 0, 0], undefined, tail])
+
+				deepEqual(lengths(absent), withoutSlice)
+				deepEqual(absent.defects, [invalid, invalid])
+
+				// The second segment has no delimiter before the slice, so a slice that is a NAL unit starts a sample.
+				const second = createStream()
+					.tables()
+					.pes(VIDEO_PID, payloadPes(tail, T + FRAME))
+					.video(T + 2 * FRAME, T + 2 * FRAME, keyFrame(2))
+					.bytes()
+				const flushed = create()
+
+				flushed.flush(
+					createStream()
+						.tables()
+						.video(T, T, keyFrame(0))
+						.pes(VIDEO_PID, absentPes())
+						.pes(VIDEO_PID, payloadPes([0xaa, 0, 0]))
+						.bytes(),
+				)
+				deepEqual(times(flushed.flush(second), 'video'), [[T + 2 * FRAME, T + 2 * FRAME, 0]])
+
+				// A PES packet with a PES_packet_length is complete before `reset`.
+				const cleared = create()
+
+				cleared.push(
+					createStream()
+						.tables()
+						.pes(VIDEO_PID, buildPes(0xe0, new Uint8Array([0xaa, 0, 0]), { pts: T }))
+						.bytes(),
+				)
+				cleared.reset()
+				deepEqual(times(cleared.flush(second), 'video'), [[T + 2 * FRAME, T + 2 * FRAME, 0]])
+			})
+		})
+
 		it('rule 21: a NAL unit after a start code at the end of the previous PES packet has the timestamps of its own PES packet', () => {
 			const code = new Uint8Array([0, 0, 0, 1])
 			const stream = createStream().tables()

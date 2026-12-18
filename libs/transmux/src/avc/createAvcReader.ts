@@ -234,6 +234,7 @@ function describe(sps: AvcSps, spsList: ParameterSet[], ppsList: ParameterSet[])
  * the last NAL unit of the PES packet before it.
  * If a PES packet is absent, the NAL unit in progress ends with the bytes that it has.
  * A start code at the end of a payload, with only zero bytes after it, starts a NAL unit. This applies also after bytes that belong to no NAL unit.
+ * A start code can have bytes in two payloads. With no NAL unit in progress, the reader keeps the zero bytes at the end of a payload, at most 2, for the next payload.
  *
  * @internal
  */
@@ -257,8 +258,9 @@ export function createAvcReader(): TrackReader {
 	let loose: Uint8Array[] = []
 	// The sample in progress. It waits for the DTS of the next sample.
 	let pending: MediaSample | undefined
-	// The bytes that the next payload can continue. The first piece starts with a start code.
+	// The bytes that the next payload can continue. The first piece starts with a start code, or it has only zero bytes.
 	// After a start code with no NAL unit, the only piece is a start code and its zero bytes, at most 2.
+	// After a payload with no start code and no NAL unit in progress, the only piece is the zero bytes at the end of that payload, at most 2.
 	let open: Uint8Array[] = []
 	// The NAL unit in `open`. `undefined` if `open` has a start code and no NAL unit.
 	let lastUnit: Uint8Array | undefined
@@ -530,7 +532,8 @@ export function createAvcReader(): TrackReader {
 		if (ended) {
 			open = [createStartCode(zeros)]
 		} else if (count === 0) {
-			open = []
+			// The payloads are contiguous bytes of the stream (ITU-T H.222.0, clause 2.4.3.7).
+			open = zeros > 0 ? [new Uint8Array(zeros)] : []
 		}
 
 		// With a delimiter in the PES packet, each sample of the PES packet starts at a delimiter.
