@@ -750,6 +750,41 @@ The lead sent rulings 81 to 85 and row 54 to the session `transmux-core` on 2026
 
 The RFC edit for rulings 81 to 85 is the local commit 238f01cb6, on top of 65c8e71e0. The lead pushed it on 2026-12-17 after the word of the maintainer ("Push it"). The edit changes rules 10, 26, 28, and 34. Rule 38 and unresolved question 6 are new.
 
+### Step B3 after rulings 81 to 85
+
+The session pushed commit f9f309646 to `worktree/transmux-ts-demuxer-a99f37` on 2026-12-18. Six commits follow 04c187a54. They have the correction of row 54 and rulings 83 to 85. No pull request is open.
+
+The lead checked the commit on 2026-12-18:
+
+- The lead ran the root `npm test` at f9f309646. The run passed with 460 test files and 7,608 tests.
+- The lead read the code change of `createTsDemuxer.ts`, of the readers in `ts/`, and of `createAvcReader.ts`. The code has the behaviour of rulings 83 to 85 and of the correction of row 54.
+- The lead found each of the five test names of the session in the test files.
+- The lead ran the build over the 113 `.ts` files of Shaka Player. The count of results, of samples, and of each defect equals the count at 04c187a54.
+- By the report of the session, both review agents found no defect in f9f309646.
+
+The session measured the CRC_32 check. The lead did not repeat these measures.
+
+| Measure of the session | Value |
+|---|---|
+| Minified bundle, added bytes | 153 |
+| Minified bundle with gzip, added bytes | 63 |
+| One check of a PAT section of 16 bytes, Node 24 on an Apple M1 Pro | 103 ns |
+
+The check reads one bit at a time and has no table. A PMT that repeats the last PMT has no check.
+
+### Gap rows 55 to 60
+
+The session reported these rows with the commit. No ruling decides these rows yet. The lead read the code at f9f309646, the clause of each row, and both players.
+
+| Number | Case | Text of the standard | Behaviour of the code now | Both players | Count |
+|---|---|---|---|---|---|
+| 55 | Ruling 85: a complete version of the PAT has no program | 2.4.4.1: the most recently transmitted version of the PAT applies | The earlier first program and its streams stay | Both take bytes 10 and 11 of each PAT packet as the PMT PID | 0 of 1,657 PAT sections |
+| 56 | Ruling 85: the sections of one version state different `last_section_number` values, or a `section_number` is above that value | 2.4.4.6: the field is the number of the last section of the table | The demuxer uses the value of the section that it reads. A section above that value is kept and not read. | Neither reads either field | 0 of 1,657 PAT sections have a value other than 0 |
+| 57 | Ruling 85: a section of a version that never became complete stays until `flush` | 2.4.4.6: the `version_number` increments by 1 modulo 32 | The section can complete a later version with the same number | Neither reads the `version_number` | 0 of 1,657 PAT sections |
+| 58 | A section has the `version_number` of the version that applies, and other content | 2.4.4.6: a change of the table increments the number | The section replaces the kept section, and the table applies again at once | As row 57 | 0 of 1,657 PAT sections |
+| 59 | Ruling 83: the new PMT PID of the same program is the PID of a stream | 2.4.4.1, as row 55 | The PID is the PMT PID. The PES packet in progress of the stream ends, and later packets are read as sections. | hls.js reads the packets as video. Shaka Player reads them as a PMT. | 0 of 1,657 PAT sections |
+| 60 | No NAL unit is in progress. A PES payload has bytes of no NAL unit and then a start code at its end. | H.264, Annex B: a NAL unit follows each start code. Rule 21. | The NAL unit at the start of the next payload is absent, with no report | Both keep a state for that start code and read the unit | No count. 0 `INVALID_PES_PACKET` in 113 files. |
+
 ## Points of step B2
 
 Step B2 reported nine points for step B3. Each point now has a result.
