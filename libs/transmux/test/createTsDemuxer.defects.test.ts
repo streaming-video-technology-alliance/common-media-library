@@ -1205,6 +1205,62 @@ describe('createTsDemuxer defects', () => {
 			deepEqual(audioTimes(demux(buildSplitAudio(true))), [T, T + AAC_FRAME, T + 2 * AAC_FRAME])
 		})
 
+		it('SCRAMBLED_PACKET: a scrambled packet with the payload_unit_start_indicator ends the NAL unit in progress also with a CONTINUITY_ERROR, and also from the queue of rule 3', () => {
+			const expected = [
+				[2, SPS.length, PPS.length, 24],
+				[2, 16],
+			]
+			// A key frame in one TS packet, the scrambled packet, 2 bytes of no NAL unit, and a delta frame.
+			const build = (stream: Stream): Stream => {
+				stream.video(T, T, keyFrame(0))
+				addAbsentPes(stream, VIDEO_PID, 'scrambled')
+				return stream
+					.pes(VIDEO_PID, videoPayload([0xaa, 0xbb]))
+					.video(T + FRAME, T + FRAME, deltaFrame(1))
+			}
+
+			// The scrambled packet has the counter 9, and 1 is expected. The next packet has the counter 2, and 10 is expected.
+			const gap = build(createStream().tables())
+			const packet = gap.packets[3]
+
+			equal(packet[3] & 0xcf, 0x81)
+			packet[3] = (packet[3] & 0xf0) | 9
+
+			const gapResult = demux(gap)
+
+			deepEqual(codesOf(gapResult), ['CONTINUITY_ERROR', 'SCRAMBLED_PACKET', 'CONTINUITY_ERROR'])
+			deepEqual(unitLengths(gapResult), expected)
+
+			// The PMT arrives after the packets of the video PID.
+			const queued = demux(build(createStream().pat()).pmt())
+
+			deepEqual(queued.defects, [{ code: 'SCRAMBLED_PACKET', pid: VIDEO_PID }])
+			deepEqual(unitLengths(queued), expected)
+		})
+
+		it('SCRAMBLED_PACKET: a scrambled packet with the payload_unit_start_indicator on the PID of an ID3 stream changes no other PES packet', () => {
+			const stream = createStream()
+				.tables([
+					{ streamType: AAC, pid: AUDIO_PID },
+					{ streamType: ID3, pid: ID3_PID },
+				])
+				.audio(T, [adts()])
+				.id3(T, new Uint8Array([0x49, 0x44, 0x33, 4]))
+			addAbsentPes(stream, ID3_PID, 'scrambled')
+			stream.id3(T + AAC_FRAME, new Uint8Array([0x49, 0x44, 0x33, 5]))
+			const result = demux(stream)
+
+			deepEqual(result.defects, [{ code: 'SCRAMBLED_PACKET', pid: ID3_PID }])
+			deepEqual(
+				result.metadata.map(sample => Array.from(sample.data)),
+				[
+					[0x49, 0x44, 0x33, 4],
+					[0x49, 0x44, 0x33, 5],
+				],
+			)
+			deepEqual(audioTimes(result), [T])
+		})
+
 		it('SCRAMBLED_PACKET: a scrambled packet with no payload_unit_start_indicator ends no NAL unit and removes no partial audio frame', () => {
 			// A scrambled packet between two PES packets. The first PES packet is complete, so no PES packet is in progress.
 			const addScrambled = (stream: Stream, pid: number): void => {
