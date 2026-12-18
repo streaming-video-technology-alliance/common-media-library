@@ -135,6 +135,11 @@ The maintainer ruled on each row. The words in quotation marks are the selected 
 | 78 | 2026-12-17 | A duplicate packet has the bytes of the previous packet, except the PCR fields. A packet with the discontinuity indicator needs the counter only, by ruling 49. A packet that repeats the counter with other bytes stays, and rule 24 reports `CONTINUITY_ERROR`. | "If there is a spec compliant option, use that one" | RFC 826, B3 |
 | 79 | 2026-12-17 | The demuxer does not check the three limits of clause 2.4.3.5 for the discontinuity indicator. | "No check" | RFC 826 |
 | 80 | 2026-12-17 | The demuxer keeps each SPS and each PPS that it reads, also from a sample that is absent. | "If there is a spec compliant option, use that one" | RFC 826, B3 |
+| 81 | 2026-12-17 | The sample before a sample that is absent with `SAMPLE_WITHOUT_PARAMETER_SET` ends at the DTS of the absent sample. The track then has no sample for that time. The code stays. | "Leave it" | RFC 826, B4 |
+| 82 | 2026-12-17 | A set that is only in an absent sample is not in the `config` of the same result, if that sample comes after the first sample of the result. A later sample that names the set is present. The code stays. | "Leave it" | RFC 826 |
+| 83 | 2026-12-17 | If the first program of the PAT gets another `program_number`, the demuxer ends the PES packets in progress and waits for a PMT of that program, as in rule 37. A new PMT PID for the same `program_number` changes no stream until a PMT arrives on that PID. | "End the streams" | RFC 826, B3 |
+| 84 | 2026-12-17 | The demuxer checks the `CRC_32` field of a PAT section and of a PMT section. A section with an error is not a PAT or a PMT. This ruling replaces the first sentence of rule 26. | "If there is a spec compliant option, use that one" | RFC 826, B3 |
+| 85 | 2026-12-17 | A version of the PAT applies when the demuxer has every section of that version, from 0 to the `last_section_number`. Until then, the earlier version applies. | "If there is a spec compliant option, use that one" | RFC 826, B3 |
 
 Additions of the lead that have no ruling:
 
@@ -715,6 +720,31 @@ The session reported these rows with the commit. No ruling decides these rows ye
 | 52 | The first program of the PAT changes inside one input | 2.4.4.6: the `version_number` changes with the table | The streams of the earlier PMT stay until a PMT of the new program arrives. `flush` does not throw if no such PMT arrives. | Both take the PID of the first entry of each PAT packet | 0 of 1,657 PAT sections |
 | 53 | A NAL unit ends at the end of a PES packet with no start code after it, and the next PES packet is absent | No text | The unit stays as it is. A set with a part of its bytes can replace a kept set. | Both pass only a PES packet with a header to the video parser | 0 `INVALID_PES_PACKET` and 1 `PARTIAL_PES_PACKET` in 113 files |
 | 54 | A slice is in PES packets A, B, and C. B has no start code, and C is absent. | No text. Rule 21: bytes before the first start code continue the NAL unit in progress. | The demuxer removes the bytes of B, with no report for them. At `flush`, the same bytes stay. | As row 53 | As row 53 |
+
+### Rulings 81 to 85 for gap rows 47 to 54
+
+The maintainer ruled on rows 48, 49, and 52 on 2026-12-17. Those answers are rulings 81 to 83. The lead applied the instruction "If there is a spec compliant option, use that one" to row 51 and to the design of ruling 70. Those two results are rulings 84 and 85.
+
+| Clause of H.222.0 | Text of the standard | Ruling |
+|---|---|---|
+| 2.4.4.1 | The most recently transmitted version of the PAT applies to the current data | 83 |
+| Annex A | The CRC decoder gives zero for a section with no error | 84 |
+| 2.4.4.1 | A new version of the PAT becomes valid after all its sections, as the `last_section_number` states | 85 |
+
+The lead presented ruling 84 to the maintainer before the questions, with its cost. A stream with a wrong CRC_32 that both players read gives `PROGRAM_TABLE_MISSING`. The maintainer did not object. Ruling 84 also decides row 51: a section with bytes of two sections has an error. The maintainer has not confirmed ruling 85.
+
+The lead changed the pick for row 52 after a read of clause 2.4.4.1. The first pick was no change.
+
+Four rows have no ruling:
+
+| Row | Result |
+|---|---|
+| 47 | No change. The row of `SAMPLE_WITHOUT_PARAMETER_SET` in the RFC states "before any SPS and PPS". |
+| 50 | No change. The one `PARTIAL_PES_PACKET` follows from rulings 17 and 69. |
+| 53 | No change. The NAL unit stays, and the absent PES packet has its report. |
+| 54 | A defect of the code against rule 21. The session corrects it: the bytes of B stay in the NAL unit, as at `flush`. |
+
+Ruling 81 gives step B4 a new point: the transmuxer must define its output for a video track with a time that has no sample. Rulings 83 to 85 and row 54 change the code of step B3. Rulings 81 and 82 confirm the code.
 
 ## Points of step B2
 
