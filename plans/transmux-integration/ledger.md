@@ -9,7 +9,7 @@ The lead session is the only writer of this file. It updates a row after each me
 | Item | Commit | Date |
 |---|---|---|
 | `feat/transmux` base on `main` | 319447003 | 2026-12-16 |
-| RFC 826, `rfc/mpeg-ts-transmuxer` | 65c8e71e0 | 2026-12-17 |
+| RFC 826, `rfc/mpeg-ts-transmuxer` | 238f01cb6 | 2026-12-17 |
 | RFC 827, `rfc/iso-bmff-segment-writers` | 697b1bfba | 2026-12-17 |
 
 ## Steps
@@ -748,7 +748,7 @@ Ruling 81 gives step B4 a new point: the transmuxer must define its output for a
 
 The lead sent rulings 81 to 85 and row 54 to the session `transmux-core` on 2026-12-17, and the session started.
 
-The RFC edit for rulings 81 to 85 is the local commit 238f01cb6, on top of 65c8e71e0. The lead has not pushed it. The edit changes rules 10, 26, 28, and 34. Rule 38 and unresolved question 6 are new.
+The RFC edit for rulings 81 to 85 is the local commit 238f01cb6, on top of 65c8e71e0. The lead pushed it on 2026-12-17 after the word of the maintainer ("Push it"). The edit changes rules 10, 26, 28, and 34. Rule 38 and unresolved question 6 are new.
 
 ## Points of step B2
 
@@ -781,3 +781,4 @@ Step B2 reported nine points for step B3. Each point now has a result.
 | 2026-12-17 | 826 | 96c870e6e | c149d7b0e | None. The commit has rulings 33 and 34 in contract rules 6 and 23. The brief of step B3 has the same text. |
 | 2026-12-17 | 826 | c149d7b0e | 7062da943 | Step B3 is in progress with the same rulings, 36 to 64. Step B1 needs two more constants, for `PARTIAL_PACKET` and `SCRAMBLED_PACKET`. Step B4 has a new point for two tracks of one type. |
 | 2026-12-17 | 826 | 7062da943 | 65c8e71e0 | Step B3 is in progress with the same rulings, 65 to 80. The commit adds no defect code and no error code, so step B1 needs no new constant. |
+| 2026-12-17 | 826 | 65c8e71e0 | 238f01cb6 | Step B3 is in progress with the same rulings, 81 to 85. Step B4 has a new point for a video track with a time that has no sample. |
