@@ -746,6 +746,10 @@ Four rows have no ruling:
 
 Ruling 81 gives step B4 a new point: the transmuxer must define its output for a video track with a time that has no sample. Rulings 83 to 85 and row 54 change the code of step B3. Rulings 81 and 82 confirm the code.
 
+The lead sent rulings 81 to 85 and row 54 to the session `transmux-core` on 2026-12-17, and the session started.
+
+The RFC edit for rulings 81 to 85 is the local commit 238f01cb6, on top of 65c8e71e0. The lead has not pushed it. The edit changes rules 10, 26, 28, and 34. Rule 38 and unresolved question 6 are new.
+
 ## Points of step B2
 
 Step B2 reported nine points for step B3. Each point now has a result.
