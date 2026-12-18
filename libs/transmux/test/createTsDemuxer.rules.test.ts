@@ -418,36 +418,42 @@ describe('createTsDemuxer contract', () => {
 				withPointer(buildPmt([{ streamType: H264, pid: VIDEO_PID }])),
 				buildPmt([{ streamType: H264, pid: 0x200 }], true, { version: 1 }),
 			])
-			const build = (patFirst: boolean): Stream => {
+			// The PAT is before the PMT packet, directly after it, or after the last media packet.
+			const build = (patPlace: number): Stream => {
 				const stream = createStream()
 					.video(T, T, keyFrame(0))
 					.video(T + FRAME, T + FRAME, deltaFrame(1))
 
-				if (patFirst) {
+				if (patPlace === 0) {
 					stream.pat()
 				}
 				stream.packet({ pid: PMT_PID, payload: sections, unitStart: true })
-				if (!patFirst) {
+				if (patPlace === 1) {
+					stream.pat()
+				}
+				stream
+					.video(T + 2 * FRAME, T + 2 * FRAME, deltaFrame(2), 0x200)
+					.video(T + 3 * FRAME, T + 3 * FRAME, deltaFrame(3), 0x200)
+				if (patPlace === 2) {
 					stream.pat()
 				}
 				return stream
-					.video(T + 2 * FRAME, T + 2 * FRAME, deltaFrame(2), 0x200)
-					.video(T + 3 * FRAME, T + 3 * FRAME, deltaFrame(3), 0x200)
 			}
 
-			// The PMT packet arrives after the PAT, or it is in the queue before the PAT.
-			for (const patFirst of [true, false]) {
-				const result = demux(build(patFirst))
+			// With the PAT after the PMT packet, that packet is in the queue. With the PAT at the end, the queue also has the packets after it.
+			for (const patPlace of [0, 1, 2]) {
+				const result = demux(build(patPlace))
 
-				deepEqual(result.defects, [])
+				deepEqual(result.defects, [], `place ${patPlace}`)
 				deepEqual(
 					samplesOf(result, 'video').map(sample => sample.dts),
 					[T, T + FRAME, T + 2 * FRAME, T + 3 * FRAME],
+					`place ${patPlace}`,
 				)
 			}
 		})
 
-		it('rule 3: a PMT with no stream entry after the first PMT section of a packet leaves the later packets in the queue', () => {
+		it('rule 3: reads the queue at the first PMT section of a packet, and then waits after a PMT with no stream entry in that packet', () => {
 			const sections = concat([
 				withPointer(buildPmt([{ streamType: H264, pid: VIDEO_PID }])),
 				buildPmt([], true, { version: 1 }),
