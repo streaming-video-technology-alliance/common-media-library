@@ -102,6 +102,7 @@ function findCodec(
  * `reset` removes all state. Call `reset` before a segment that does not follow the previous segment.
  *
  * The demuxer reads the first program of the PAT. In a PAT with more than one section, that program is in the section with the lowest `section_number` that has a program.
+ * A version of the PAT applies when the demuxer has each section of that version, from 0 to the `last_section_number`. Until then, the earlier version applies.
  * It reads one video stream and one audio stream of the PMT.
  * Each is the first stream of its type that has a codec in `config.codecs`.
  * The ID3 stream is the first stream of the PMT with the `stream_type` 0x15. The demuxer reads no descriptor.
@@ -146,7 +147,7 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 	let pmtPid = -1
 	// The program_number of the program that the demuxer reads.
 	let pmtProgram = -1
-	// The version_number of the PAT, and the first program of each PAT section by its section_number. -1 for a section with no program.
+	// The version_number of the last PAT section, and the first program of each PAT section of that version by its section_number. -1 for a section with no program.
 	let patVersion = -1
 	let patSections: (number | undefined)[] = []
 	// The last PMT section, to find a change.
@@ -429,6 +430,7 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 	}
 
 	// RFC 826 contract rule 1. The program is the first program of the PAT section with the lowest section_number that has a program.
+	// A version of the PAT applies when the demuxer has each of its sections (ITU-T H.222.0, clause 2.4.4.1).
 	function onPat(section: Uint8Array): void {
 		const pat = readPat(section)
 
@@ -443,15 +445,22 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 
 		patSections[pat.sectionNumber] = pat.pid < 0 ? -1 : pat.programNumber * PID_COUNT + pat.pid
 
-		let index = 0
-		let program = patSections[0]
+		let program = -1
 
-		while (program === -1) {
-			program = patSections[++index]
+		for (let index = pat.lastSectionNumber; index >= 0; index--) {
+			const entry = patSections[index]
+
+			// The demuxer waits for a section of the version. The earlier version applies.
+			if (entry === undefined) {
+				return
+			}
+
+			if (entry >= 0) {
+				program = entry
+			}
 		}
 
-		// The demuxer waits for a section with a lower section_number.
-		if (program === undefined) {
+		if (program < 0) {
 			return
 		}
 

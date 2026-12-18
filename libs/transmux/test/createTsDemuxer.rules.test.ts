@@ -108,9 +108,9 @@ describe('createTsDemuxer contract', () => {
 		it('rule 1: the first program is the first program of the PAT section with the lowest section_number that has a program', () => {
 			// The section 0 has the network PID only. The sections arrive in the order 1, 2, 0.
 			const stream = createStream()
-				.pat([[2, 0x1001]], { sectionNumber: 1 })
-				.pat([[1, PMT_PID]], { sectionNumber: 2 })
-				.pat([[0, 0x10]], { sectionNumber: 0 })
+				.pat([[2, 0x1001]], { sectionNumber: 1, lastSectionNumber: 2 })
+				.pat([[1, PMT_PID]], { sectionNumber: 2, lastSectionNumber: 2 })
+				.pat([[0, 0x10]], { sectionNumber: 0, lastSectionNumber: 2 })
 				.pmt()
 				.pmt([{ streamType: H264, pid: 0x200 }], 0x1001, { id: 2 })
 				.video(T, T, keyFrame())
@@ -124,10 +124,11 @@ describe('createTsDemuxer contract', () => {
 			equal(result.tracks[0].samples.length, 2)
 		})
 
-		it('rule 1: the demuxer selects the program only after it has every PAT section with a lower section_number', () => {
+		it('rule 1: a version of the PAT applies when the demuxer has every section, from 0 to the last_section_number', () => {
+			// The section 0 has the first program. The PAT has two sections.
 			const build = (): Stream =>
 				createStream()
-					.pat([[1, PMT_PID]], { sectionNumber: 1 })
+					.pat([[1, PMT_PID]], { sectionNumber: 0, lastSectionNumber: 1 })
 					.pmt()
 					.video(T, T, keyFrame())
 
@@ -137,8 +138,8 @@ describe('createTsDemuxer contract', () => {
 					error instanceof TransmuxError && error.code === 'PROGRAM_TABLE_MISSING',
 			)
 
-			// The section 0 arrives after the media packets. The demuxer keeps those packets (rule 3).
-			const result = demux(build().pat([[0, 0x10]], { sectionNumber: 0 }))
+			// The section 1 arrives after the media packets. The demuxer keeps those packets (rule 3).
+			const result = demux(build().pat([[2, 0x1001]], { sectionNumber: 1, lastSectionNumber: 1 }))
 
 			deepEqual(result.defects, [])
 			equal(result.tracks[0].pid, VIDEO_PID)
@@ -147,11 +148,11 @@ describe('createTsDemuxer contract', () => {
 
 		it('rule 1: a PAT section with a lower section_number and a program replaces the first program', () => {
 			const stream = createStream()
-				.pat([[0, 0x10]], { sectionNumber: 0 })
-				.pat([[1, PMT_PID]], { sectionNumber: 2 })
+				.pat([[0, 0x10]], { sectionNumber: 0, lastSectionNumber: 2 })
+				.pat([[1, PMT_PID]], { sectionNumber: 2, lastSectionNumber: 2 })
 				.pmt()
 				.video(T, T, keyFrame())
-				.pat([[2, 0x1001]], { sectionNumber: 1 })
+				.pat([[2, 0x1001]], { sectionNumber: 1, lastSectionNumber: 2 })
 				.pmt([{ streamType: H264, pid: 0x200 }], 0x1001, { id: 2 })
 				.video(T + FRAME, T + FRAME, keyFrame(1), 0x200)
 			const result = demux(stream)
@@ -168,11 +169,11 @@ describe('createTsDemuxer contract', () => {
 			const stream = createStream()
 				.pat([[1, PMT_PID]])
 				// The version 1 has no program in its section 0, and the program 2 in its section 1.
-				.pat([[0, 0x10]], { version: 1, sectionNumber: 0 })
-				.pat([[2, 0x1001]], { version: 1, sectionNumber: 1 })
+				.pat([[0, 0x10]], { version: 1, sectionNumber: 0, lastSectionNumber: 1 })
+				.pat([[2, 0x1001]], { version: 1, sectionNumber: 1, lastSectionNumber: 1 })
 				// The section 1 of the version 2 arrives with no section 0 of that version.
-				// The section 0 of the version 1 does not count, so the demuxer waits and the program 2 stays.
-				.pat([[1, PMT_PID]], { version: 2, sectionNumber: 1 })
+				// The section 0 of the version 1 does not count, so the version 1 applies and the program 2 stays.
+				.pat([[1, PMT_PID]], { version: 2, sectionNumber: 1, lastSectionNumber: 1 })
 				.pmt()
 				.pmt([{ streamType: H264, pid: 0x200 }], 0x1001, { id: 2 })
 				.video(T, T, keyFrame())

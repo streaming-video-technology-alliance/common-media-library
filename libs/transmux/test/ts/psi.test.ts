@@ -153,21 +153,23 @@ describe('readPat', () => {
 					[2, 0x1001],
 				]),
 			),
-			{ version: 0, sectionNumber: 0, programNumber: 1, pid: 0x1000 },
+			{ version: 0, sectionNumber: 0, lastSectionNumber: 0, programNumber: 1, pid: 0x1000 },
 		)
 	})
 
-	it('returns the version_number and the section_number', () => {
-		deepEqual(readPat(buildPat([[7, 0x1234]], { version: 21, sectionNumber: 3 })), {
+	it('returns the version_number, the section_number, and the last_section_number', () => {
+		const fields = { version: 21, sectionNumber: 3, lastSectionNumber: 5 }
+		deepEqual(readPat(buildPat([[7, 0x1234]], fields)), {
 			version: 21,
 			sectionNumber: 3,
+			lastSectionNumber: 5,
 			programNumber: 7,
 			pid: 0x1234,
 		})
 	})
 
 	it('returns the PID -1 for a section with no program', () => {
-		const empty = { version: 0, sectionNumber: 0, programNumber: 0, pid: -1 }
+		const empty = { version: 0, sectionNumber: 0, lastSectionNumber: 0, programNumber: 0, pid: -1 }
 		deepEqual(readPat(buildPat([[0, 0x10]])), empty)
 		deepEqual(readPat(buildPat([])), empty)
 	})

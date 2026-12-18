@@ -56,7 +56,12 @@ export function packetize(pid: number, data: Uint8Array, firstCounter = 0): Uint
 }
 
 /** The fields of a long section header. `id` is the transport_stream_id of a PAT and the program_number of a PMT. */
-export type SectionFields = { id?: number; version?: number; sectionNumber?: number }
+export type SectionFields = {
+	id?: number
+	version?: number
+	sectionNumber?: number
+	lastSectionNumber?: number
+}
 
 /** A PSI section with a long header, `body` after the last_section_number, and a CRC_32 of zeros. */
 export function buildSection(
@@ -65,7 +70,7 @@ export function buildSection(
 	current = true,
 	fields: SectionFields = {},
 ): Uint8Array {
-	const { id = 1, version = 0, sectionNumber = 0 } = fields
+	const { id = 1, version = 0, sectionNumber = 0, lastSectionNumber = 0 } = fields
 	const sectionLength = 5 + body.length + 4
 	return new Uint8Array([
 		tableId,
@@ -75,7 +80,7 @@ export function buildSection(
 		id & 0xff,
 		0xc0 | (version << 1) | (current ? 1 : 0),
 		sectionNumber,
-		0x00,
+		lastSectionNumber,
 		...body,
 		0,
 		0,

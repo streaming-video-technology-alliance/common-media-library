@@ -8,7 +8,7 @@ const PAT_TABLE_ID = 0x00
  *
  * The program of the result is the first program of the section with a program_number other than 0.
  * Program number 0 is the network PID. `readPsiSectionEnd` states the checks of the section header.
- * The function does not read the last_section_number and the transport_stream_id.
+ * The function does not read the transport_stream_id.
  *
  * Source: ITU-T H.222.0 (08/2023), which is also ISO/IEC 13818-1:2023, clauses 2.4.4.4 and 2.4.4.6.
  *
@@ -34,5 +34,11 @@ export function readPat(section: Uint8Array): PatSection | undefined {
 		}
 	}
 
-	return { version: (section[5] >> 1) & 0x1f, sectionNumber: section[6], programNumber, pid }
+	return {
+		version: (section[5] >> 1) & 0x1f,
+		sectionNumber: section[6],
+		lastSectionNumber: section[7],
+		programNumber,
+		pid,
+	}
 }
