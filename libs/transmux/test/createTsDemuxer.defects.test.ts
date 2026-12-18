@@ -18,6 +18,7 @@ import {
 	AAC_FRAME,
 	AC3,
 	adts,
+	annexB,
 	AUD,
 	AUDIO_PID,
 	codesOf,
@@ -1093,6 +1094,141 @@ describe('createTsDemuxer defects', () => {
 			deepEqual(result.defects, [{ code: 'SCRAMBLED_PACKET', pid: VIDEO_PID }])
 			// The PES packet has the bytes of its first packet and of its third packet.
 			equal(samplesOf(result, 'video')[0].units[3].length, 400 - 184)
+		})
+
+		// A PES packet of one TS packet. `absent` selects a scrambled packet or a PES header that is not valid.
+		function addAbsentPes(stream: Stream, pid: number, absent: 'scrambled' | 'invalid'): void {
+			const pes = buildPes(pid === VIDEO_PID ? 0xe0 : 0xc0, new Uint8Array(20).fill(0x77), {
+				pts: T + 150,
+			})
+
+			if (absent === 'invalid') {
+				pes[7] = 0x40
+			}
+
+			stream.pes(pid, pes)
+
+			if (absent === 'scrambled') {
+				stream.packets[stream.packets.length - 1][3] |= 0x80
+			}
+		}
+
+		function videoPayload(payload: Uint8Array | number[]): Uint8Array {
+			return buildPes(0xe0, new Uint8Array(payload), { pts: T + 200, bounded: false })
+		}
+
+		function unitLengths(result: DemuxResult): number[][] {
+			return samplesOf(result, 'video').map(sample => sample.units.map(unit => unit.length))
+		}
+
+		it('SCRAMBLED_PACKET: a scrambled packet with the payload_unit_start_indicator ends the NAL unit in progress, as a PES packet that is absent does', () => {
+			const slice = nonIdr(16, 5)
+			// The bytes that wait for the next payload, and the payload after the PES packet that is absent.
+			const cases = [
+				// A NAL unit in progress.
+				{ before: undefined, after: [0xaa, 0xbb] },
+				// A start code at the end of a payload.
+				{ before: [0xaa, 0, 0, 1], after: slice },
+				// The zero bytes at the end of a payload with no NAL unit.
+				{ before: [0xaa, 0, 0], after: concat([new Uint8Array([1]), slice]) },
+			]
+
+			for (const { before, after } of cases) {
+				const run = (absent: 'scrambled' | 'invalid' | undefined): DemuxResult => {
+					const stream = createStream().tables().video(T, T, keyFrame(0))
+
+					if (before) {
+						// No NAL unit is in progress after this PES packet.
+						addAbsentPes(stream, VIDEO_PID, 'invalid')
+						stream.pes(VIDEO_PID, videoPayload(before))
+					}
+
+					if (absent) {
+						addAbsentPes(stream, VIDEO_PID, absent)
+					}
+
+					stream.pes(VIDEO_PID, videoPayload(after))
+					return demux(stream.video(T + FRAME, T + FRAME, deltaFrame(1)))
+				}
+				const result = run('scrambled')
+				const first = before ? [{ code: 'INVALID_PES_PACKET', pid: VIDEO_PID }] : []
+
+				deepEqual(unitLengths(result), [
+					[2, SPS.length, PPS.length, 24],
+					[2, 16],
+				])
+				deepEqual(result.defects, [...first, { code: 'SCRAMBLED_PACKET', pid: VIDEO_PID }])
+				deepEqual(result.tracks, run('invalid').tracks)
+				// With no PES packet that is absent, the payload continues the bytes that wait.
+				deepEqual(unitLengths(run(undefined))[0], [
+					2,
+					SPS.length,
+					PPS.length,
+					before ? 24 : 26,
+					...(before ? [16] : []),
+				])
+			}
+		})
+
+		// The first PES packet has a frame and the first 10 bytes of a second frame.
+		// With `rest`, the last PES packet starts with the other bytes of the second frame.
+		function buildSplitAudio(rest: boolean, between?: (stream: Stream) => void): Stream {
+			const second = adts(13, 2)
+			const stream = createStream()
+				.tables()
+				.audio(T, [adts(13, 1), second.subarray(0, 10)])
+
+			if (between) {
+				between(stream)
+			}
+
+			return stream.audio(T + 2 * AAC_FRAME, [...(rest ? [second.subarray(10)] : []), adts(13, 3)])
+		}
+
+		it('SCRAMBLED_PACKET: a scrambled packet with the payload_unit_start_indicator removes the partial audio frame, as a PES packet that is absent does', () => {
+			const result = demux(
+				buildSplitAudio(false, stream => addAbsentPes(stream, AUDIO_PID, 'scrambled')),
+			)
+			const invalid = demux(
+				buildSplitAudio(false, stream => addAbsentPes(stream, AUDIO_PID, 'invalid')),
+			)
+
+			deepEqual(codesOf(result), ['SCRAMBLED_PACKET', 'AUDIO_GAP'])
+			deepEqual(codesOf(invalid), ['INVALID_PES_PACKET', 'AUDIO_GAP'])
+			deepEqual(audioTimes(result), [T, T + AAC_FRAME])
+			deepEqual(
+				samplesOf(result, 'audio').map(sample => sample.units[0][0]),
+				[adts(13, 1)[7], adts(13, 3)[7]],
+			)
+			deepEqual(result.tracks, invalid.tracks)
+			// With no PES packet that is absent, the next payload continues the partial frame.
+			deepEqual(audioTimes(demux(buildSplitAudio(true))), [T, T + AAC_FRAME, T + 2 * AAC_FRAME])
+		})
+
+		it('SCRAMBLED_PACKET: a scrambled packet with no payload_unit_start_indicator ends no NAL unit and removes no partial audio frame', () => {
+			// A scrambled packet between two PES packets. The first PES packet is complete, so no PES packet is in progress.
+			const addScrambled = (stream: Stream, pid: number): void => {
+				stream.packet({ pid, payload: new Uint8Array(184).fill(0x55) })
+				stream.packets[stream.packets.length - 1][3] |= 0x80
+			}
+			const video = createStream()
+				.tables()
+				.pes(VIDEO_PID, buildPes(0xe0, annexB(keyFrame(0)), { pts: T }))
+			addScrambled(video, VIDEO_PID)
+			video.pes(VIDEO_PID, videoPayload([0xaa, 0xbb])).video(T + FRAME, T + FRAME, deltaFrame(1))
+			const videoResult = demux(video)
+
+			deepEqual(videoResult.defects, [{ code: 'SCRAMBLED_PACKET', pid: VIDEO_PID }])
+			// The slice of 24 bytes continues with the 2 bytes of the next PES packet.
+			deepEqual(unitLengths(videoResult), [
+				[2, SPS.length, PPS.length, 26],
+				[2, 16],
+			])
+
+			const audioResult = demux(buildSplitAudio(true, stream => addScrambled(stream, AUDIO_PID)))
+
+			deepEqual(audioResult.defects, [{ code: 'SCRAMBLED_PACKET', pid: AUDIO_PID }])
+			deepEqual(audioTimes(audioResult), [T, T + AAC_FRAME, T + 2 * AAC_FRAME])
 		})
 
 		it('INVALID_ADAPTATION_FIELD: a packet with the payload_unit_start_indicator and an invalid adaptation field ends no PES packet', () => {

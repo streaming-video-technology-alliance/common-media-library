@@ -635,9 +635,14 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 
 		if (header.scrambled) {
 			// The payload_unit_start_indicator ends the PES packet in progress, as the start of the next PES packet does.
+			// The packet starts a PES packet that is absent (RFC 826 contract rule 33).
 			if (unitStart) {
 				entry.orphan = false
 				flushPes(entry.pes, entry.onPes)
+
+				if (entry.track) {
+					entry.track.reader.drop(entry.track)
+				}
 			}
 
 			addDefect(defects, STREAM_DEFECT_CODE_SCRAMBLED_PACKET, pid)
