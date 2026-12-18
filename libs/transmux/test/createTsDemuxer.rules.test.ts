@@ -412,6 +412,62 @@ describe('createTsDemuxer contract', () => {
 			)
 		})
 
+		it('rule 3: reads the queue at the first PMT section of a packet with two PMT sections of the program', () => {
+			// The first section has the video stream on the PID 0x100. The second section moves it to the PID 0x200.
+			const sections = concat([
+				withPointer(buildPmt([{ streamType: H264, pid: VIDEO_PID }])),
+				buildPmt([{ streamType: H264, pid: 0x200 }], true, { version: 1 }),
+			])
+			const build = (patFirst: boolean): Stream => {
+				const stream = createStream()
+					.video(T, T, keyFrame(0))
+					.video(T + FRAME, T + FRAME, deltaFrame(1))
+
+				if (patFirst) {
+					stream.pat()
+				}
+				stream.packet({ pid: PMT_PID, payload: sections, unitStart: true })
+				if (!patFirst) {
+					stream.pat()
+				}
+				return stream
+					.video(T + 2 * FRAME, T + 2 * FRAME, deltaFrame(2), 0x200)
+					.video(T + 3 * FRAME, T + 3 * FRAME, deltaFrame(3), 0x200)
+			}
+
+			// The PMT packet arrives after the PAT, or it is in the queue before the PAT.
+			for (const patFirst of [true, false]) {
+				const result = demux(build(patFirst))
+
+				deepEqual(result.defects, [])
+				deepEqual(
+					samplesOf(result, 'video').map(sample => sample.dts),
+					[T, T + FRAME, T + 2 * FRAME, T + 3 * FRAME],
+				)
+			}
+		})
+
+		it('rule 3: a PMT with no stream entry after the first PMT section of a packet leaves the later packets in the queue', () => {
+			const sections = concat([
+				withPointer(buildPmt([{ streamType: H264, pid: VIDEO_PID }])),
+				buildPmt([], true, { version: 1 }),
+			])
+			const stream = createStream()
+				.video(T, T, keyFrame(0))
+				.video(T + FRAME, T + FRAME, deltaFrame(1))
+				.pat()
+				.packet({ pid: PMT_PID, payload: sections, unitStart: true })
+			const demuxer = create()
+
+			// The first PMT section reads the queue, so push returns the first sample.
+			equal(samplesOf(demuxer.push(stream.bytes()), 'video').length, 1)
+			throws(
+				() => demuxer.flush(),
+				(error: unknown) =>
+					error instanceof TransmuxError && error.code === 'PROGRAM_TABLE_MISSING',
+			)
+		})
+
 		it('rule 3: keeps the packets of an earlier push call', () => {
 			const stream = createStream()
 				.video(T, T, keyFrame())

@@ -151,8 +151,10 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 	let patSections: (number | undefined)[] = []
 	// The last PMT section, to find a change.
 	let pmt: Uint8Array | undefined
-	// `true` if a PMT of the packet in progress selected the streams. The queue is read after the last section of that packet.
-	let drain = false
+	// The index in the queue of the PMT packet that `readQueuedPmt` reads, or -1.
+	let queuedPmtIndex = -1
+	// `true` after a PMT of that packet selected the streams.
+	let queuedPmtFound = false
 	// The packets before the PMT, as a buffer and an offset for each packet. `undefined` for a packet that `readQueuedPmt` read.
 	let queuedBuffers: (Uint8Array | undefined)[] = []
 	let queuedOffsets: number[] = []
@@ -259,7 +261,22 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 		}
 	}
 
+	// Reads the queued packets before the PMT packet that `readQueuedPmt` reads. The packets after it stay in the queue.
+	function drainQueueBeforePmt(): void {
+		const buffers = queuedBuffers
+
+		for (let i = 0; i < queuedPmtIndex && buffers === queuedBuffers; i++) {
+			const buffer = buffers[i]
+
+			if (buffer) {
+				buffers[i] = undefined
+				onPacket(buffer, queuedOffsets[i])
+			}
+		}
+	}
+
 	// Reads the queued packets of the PMT PID, until one of them has a PMT.
+	// The queued packets after that packet are read after its last section, so each section is read in the order of the stream.
 	function readQueuedPmt(): void {
 		const indices = queuedIndices.get(pmtPid)
 		const buffers = queuedBuffers
@@ -279,7 +296,15 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 			}
 
 			buffers[index] = undefined
+			queuedPmtIndex = index
+			queuedPmtFound = false
 			onPacket(buffer, queuedOffsets[index])
+			queuedPmtIndex = -1
+
+			if (queuedPmtFound) {
+				drainQueue()
+				return
+			}
 		}
 	}
 
@@ -475,7 +500,14 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 
 		pmt = section.slice()
 		selectStreams(streams)
-		drain = true
+
+		// RFC 826 contract rule 3.
+		if (queuedPmtIndex < 0) {
+			drainQueue()
+		} else {
+			queuedPmtFound = true
+			drainQueueBeforePmt()
+		}
 	}
 
 	function onPacket(packet: Uint8Array, offset: number): void {
@@ -568,12 +600,6 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 			readPsiSections(entry.psi, packet, start, end, unitStart, onPat)
 		} else if (pid === pmtPid) {
 			readPsiSections(entry.psi, packet, start, end, unitStart, onPmt)
-
-			// RFC 826 contract rule 3.
-			if (drain) {
-				drain = false
-				drainQueue()
-			}
 		} else if (unitStart || entry.pes.length > 0) {
 			entry.orphan = pushPesPayload(entry.pes, packet.subarray(start, end), unitStart, entry.onPes)
 
@@ -633,7 +659,7 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 		patVersion = -1
 		patSections = []
 		pmt = undefined
-		drain = false
+		queuedPmtIndex = -1
 		queuedBuffers = []
 		queuedOffsets = []
 		queuedIndices = new Map()
