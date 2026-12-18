@@ -801,6 +801,10 @@ The lead presented a plan for the six rows on 2026-12-18, and the maintainer app
 
 Ruling 86 and row 60 change the code of step B3.
 
+The lead sent ruling 86 and row 60 to the session `transmux-core` on 2026-12-18, and the session started.
+
+The RFC edit for ruling 86 and row 59 is the local commit f3ef00796, on top of 238f01cb6. The lead has not pushed it. The edit adds three sentences to rule 38 and changes the row of `PROGRAM_TABLE_MISSING`.
+
 ## Points of step B2
 
 Step B2 reported nine points for step B3. Each point now has a result.
