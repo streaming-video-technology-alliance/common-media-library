@@ -107,6 +107,7 @@ function findCodec(
  * The ID3 stream is the first stream of the PMT with the `stream_type` 0x15. The demuxer reads no descriptor.
  * `metadata` has the payload of each PES packet of the ID3 stream.
  * Each input between two `flush` calls needs a PAT and a PMT. The demuxer keeps the packets before the PMT.
+ * A PMT with no stream entry ends the PES packets in progress. The demuxer then waits for the next PMT, as before the first PMT.
  * A `flush` with no byte of input since the last `flush` or `reset` returns an empty result.
  * A partial TS packet stays between two `push` calls. `flush` removes it and reports `PARTIAL_PACKET`.
  *
@@ -150,6 +151,8 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 	let patSections: (number | undefined)[] = []
 	// The last PMT section, to find a change.
 	let pmt: Uint8Array | undefined
+	// `true` if a PMT of the packet in progress selected the streams. The queue is read after the last section of that packet.
+	let drain = false
 	// The packets before the PMT, as a buffer and an offset for each packet. `undefined` for a packet that `readQueuedPmt` read.
 	let queuedBuffers: (Uint8Array | undefined)[] = []
 	let queuedOffsets: number[] = []
@@ -472,7 +475,7 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 
 		pmt = section.slice()
 		selectStreams(streams)
-		drainQueue()
+		drain = true
 	}
 
 	function onPacket(packet: Uint8Array, offset: number): void {
@@ -517,15 +520,17 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 
 		// RFC 826 contract rule 25. The original packet has a payload.
 		// A duplicate packet has the bytes of the original packet. With the discontinuity indicator, the counter is enough.
-		if (counter !== entry.counter) {
-			entry.duplicate = false
-		} else if (
+		const repeats =
+			counter === entry.counter &&
 			hasPayload &&
 			entry.payload &&
-			!entry.duplicate &&
-			entry.last &&
+			entry.last !== undefined &&
 			(header.discontinuity || isDuplicatePacket(entry.last, entry.lastOffset, packet, offset))
-		) {
+
+		// A packet that is not a duplicate packet is an original packet.
+		if (!repeats) {
+			entry.duplicate = false
+		} else if (!entry.duplicate) {
 			entry.duplicate = true
 			return
 		}
@@ -563,6 +568,12 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 			readPsiSections(entry.psi, packet, start, end, unitStart, onPat)
 		} else if (pid === pmtPid) {
 			readPsiSections(entry.psi, packet, start, end, unitStart, onPmt)
+
+			// RFC 826 contract rule 3.
+			if (drain) {
+				drain = false
+				drainQueue()
+			}
 		} else if (unitStart || entry.pes.length > 0) {
 			entry.orphan = pushPesPayload(entry.pes, packet.subarray(start, end), unitStart, entry.onPes)
 
@@ -622,6 +633,7 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 		patVersion = -1
 		patSections = []
 		pmt = undefined
+		drain = false
 		queuedBuffers = []
 		queuedOffsets = []
 		queuedIndices = new Map()
@@ -650,9 +662,11 @@ export function createTsDemuxer(config: TsDemuxerConfig): TsDemuxer {
 			if (!pmt) {
 				throw new TransmuxError(
 					TRANSMUX_ERROR_CODE_PROGRAM_TABLE_MISSING,
-					pmtPid < 0
-						? 'TS input: expected a PAT before the end of the input, received none'
-						: `TS input: expected a PMT with a stream entry on PID ${pmtPid} before the end of the input, received none`,
+					pmtPid >= 0
+						? `TS input: expected a PMT with a stream entry on PID ${pmtPid} before the end of the input, received none`
+						: patVersion < 0
+							? 'TS input: expected a PAT before the end of the input, received none'
+							: 'TS input: expected the first program of the PAT before the end of the input, received a PAT with no program or with a missing section',
 				)
 			}
 

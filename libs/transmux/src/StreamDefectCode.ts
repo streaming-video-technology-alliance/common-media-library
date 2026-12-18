@@ -79,7 +79,7 @@ export const STREAM_DEFECT_CODE_PTS_BEFORE_DTS = 'PTS_BEFORE_DTS' as const
 export const STREAM_DEFECT_CODE_INVALID_ADAPTATION_FIELD = 'INVALID_ADAPTATION_FIELD' as const
 
 /**
- * Stream defect `INVALID_PES_PACKET`: A PES packet does not start with the start code prefix, its header does not fit in the PES packet, or a field of its header has a value that ISO/IEC 13818-1 does not permit. The demuxer checks the bits '10', the `PTS_DTS_flags`, the PTS, the DTS, and a `PES_packet_length` of 0 outside a video stream. The PES packet is absent.
+ * Stream defect `INVALID_PES_PACKET`: The header of a PES packet is not valid, and the PES packet is absent. The packet has no start code prefix, or its header does not fit in the packet. Or a field has a value that ISO/IEC 13818-1 does not permit: the bits '10', the `PTS_DTS_flags`, the PTS, or the DTS. A `PES_packet_length` of 0 is valid only in a video stream.
  *
  * @public
  */
@@ -177,7 +177,7 @@ export const StreamDefectCode = {
 		STREAM_DEFECT_CODE_INVALID_ADAPTATION_FIELD as typeof STREAM_DEFECT_CODE_INVALID_ADAPTATION_FIELD,
 
 	/**
-	 * A PES packet does not start with the start code prefix, its header does not fit in the PES packet, or a field of its header has a value that ISO/IEC 13818-1 does not permit. The demuxer checks the bits '10', the `PTS_DTS_flags`, the PTS, the DTS, and a `PES_packet_length` of 0 outside a video stream. The PES packet is absent.
+	 * The header of a PES packet is not valid, and the PES packet is absent. The packet has no start code prefix, or its header does not fit in the packet. Or a field has a value that ISO/IEC 13818-1 does not permit: the bits '10', the `PTS_DTS_flags`, the PTS, or the DTS. A `PES_packet_length` of 0 is valid only in a video stream.
 	 */
 	INVALID_PES_PACKET:
 		STREAM_DEFECT_CODE_INVALID_PES_PACKET as typeof STREAM_DEFECT_CODE_INVALID_PES_PACKET,

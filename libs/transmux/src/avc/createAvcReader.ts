@@ -342,10 +342,12 @@ export function createAvcReader(): TrackReader {
 	}
 
 	function keepLoose(): void {
-		const units = loose
+		if (loose.length > 0) {
+			const units = loose
 
-		loose = []
-		units.forEach(keepUnit)
+			loose = []
+			units.forEach(keepUnit)
+		}
 	}
 
 	// RFC 826 contract rule 28. Returns the SPS that the first slice of `sample` names through its PPS,

@@ -10,7 +10,7 @@ import {
 import { deepEqual, equal, ok, throws } from 'node:assert'
 import { describe, it } from 'vite-plus/test'
 import { buildSps } from './avc/buildSps.ts'
-import { buildPes, buildPmt, concat, withPointer } from './ts/tsBytes.ts'
+import { buildPes, buildPmt, buildSection, concat, withPointer } from './ts/tsBytes.ts'
 import {
 	AAC,
 	AAC_FRAME,
@@ -377,6 +377,39 @@ describe('createTsDemuxer contract', () => {
 				.video(T + 2 * FRAME, T + 2 * FRAME, deltaFrame())
 
 			equal(samplesOf(demux(stream), 'video').length, 3)
+		})
+
+		it('rule 3: reads the queue after the last section of a queued PMT packet', () => {
+			// The first packet of the PMT PID has the PMT of the program 1 and a section of the program 7.
+			const first = concat([
+				withPointer(buildPmt([{ streamType: H264, pid: VIDEO_PID }])),
+				buildSection(0x02, [0xe1, 0x00, 0xf0, 0x00, AAC, 0xe1, 0x01, 0xf0, 0x00], true, { id: 7 }),
+			])
+			// A PMT with the version_number 1 moves the video stream. The section has two packets.
+			const next = withPointer(
+				buildPmt(
+					[
+						{ streamType: AAC, pid: AUDIO_PID, descriptors: new Array<number>(200).fill(0x55) },
+						{ streamType: H264, pid: 0x200 },
+					],
+					true,
+					{ version: 1 },
+				),
+			)
+			const stream = createStream()
+				.packet({ pid: PMT_PID, payload: first, unitStart: true })
+				.packet({ pid: PMT_PID, payload: next.subarray(0, 184), unitStart: true })
+				.pat()
+				.packet({ pid: PMT_PID, payload: next.subarray(184) })
+				.video(T, T, keyFrame(0), 0x200)
+				.video(T, T, keyFrame(1))
+			const result = demux(stream)
+
+			deepEqual(result.defects, [])
+			deepEqual(
+				result.tracks.map(track => track.pid),
+				[0x200],
+			)
 		})
 
 		it('rule 3: keeps the packets of an earlier push call', () => {
@@ -1473,6 +1506,56 @@ describe('createTsDemuxer contract', () => {
 			)
 		})
 
+		it('rule 25: a packet with other bytes is an original packet, and the demuxer removes its duplicate packet', () => {
+			// A slice over 3 packets. The packet in the middle is `first`, and `other` repeats its counter with other bytes.
+			const pes = buildPes(0xe0, annexB([AUD, nonIdr(3 * 184 - 30, 5)]), {
+				pts: T + FRAME,
+				bounded: false,
+			})
+			const first = pes.subarray(184, 368)
+			const other = first.map(value => value | 0x80)
+			const buildWith = (list: Uint8Array[]): Stream => {
+				const stream = createStream().tables().video(T, T, keyFrame(0))
+
+				stream.packet({
+					pid: VIDEO_PID,
+					payload: pes.subarray(0, 184),
+					unitStart: true,
+					counter: 1,
+				})
+				list.forEach(payload => stream.packet({ pid: VIDEO_PID, payload, counter: 2 }))
+				return stream.packet({ pid: VIDEO_PID, payload: pes.subarray(368), counter: 3 })
+			}
+			const lengths = [
+				[first, other, other],
+				[first, first, other, other],
+			].map(list => {
+				const result = demux(buildWith(list))
+
+				deepEqual(result.defects, [{ code: 'CONTINUITY_ERROR', pid: VIDEO_PID }])
+				return samplesOf(result, 'video')[1].units[1].length
+			})
+
+			// The slice has the bytes of `other` one time.
+			deepEqual(lengths, [3 * 184 - 30 + 184, 3 * 184 - 30 + 184])
+		})
+
+		it('rule 25: removes a duplicate packet whose original packet is in the buffer of an earlier push call', () => {
+			const stream = build()
+			const [, second] = videoPackets(stream)
+			stream.packets.splice(second, 0, stream.packets[second])
+			const bytes = stream.bytes()
+			const cut = (second + 1) * 188
+			const demuxer = create()
+			const result = collect([demuxer.push(bytes.slice(0, cut)), demuxer.flush(bytes.slice(cut))])
+
+			deepEqual(result.defects, [])
+			deepEqual(
+				samplesOf(result, 'video').map(plain),
+				samplesOf(demux(build()), 'video').map(plain),
+			)
+		})
+
 		it('rule 25: a duplicate packet can have other PCR fields', () => {
 			const build = (pcr: number[]): Uint8Array => {
 				const stream = createStream().packet({
@@ -1626,7 +1709,7 @@ describe('createTsDemuxer contract', () => {
 		})
 	})
 
-	describe('rule 29: a PMT section that is not a PMT, and a PMT with no stream entry', () => {
+	describe('rules 26 and 29: a section that is not a PAT or a PMT, and a PMT with no stream entry', () => {
 		function isTableMissing(error: unknown): boolean {
 			return error instanceof TransmuxError && error.code === 'PROGRAM_TABLE_MISSING'
 		}
@@ -1641,7 +1724,7 @@ describe('createTsDemuxer contract', () => {
 			return stream
 		}
 
-		it('rule 29: a PMT section with a program_info_length that passes the end of the section is not a PMT', () => {
+		it('rule 26: a PMT section with a program_info_length that passes the end of the section is not a PMT', () => {
 			const stream = build(section => {
 				equal(section[0], 0x02)
 				// The two stream entries have 10 bytes before the CRC_32.
@@ -1653,7 +1736,7 @@ describe('createTsDemuxer contract', () => {
 			deepEqual(demux(stream.pmt()).defects, [])
 		})
 
-		it('rule 29: a section with a section_syntax_indicator of 0 is not a PAT or a PMT, with no report', () => {
+		it('rule 26: a section with a section_syntax_indicator of 0 is not a PAT or a PMT, with no report', () => {
 			for (const index of [0, 1]) {
 				const stream = createStream().tables().video(T, T, keyFrame(0))
 				const packet = stream.packets[index]
@@ -1666,9 +1749,9 @@ describe('createTsDemuxer contract', () => {
 			}
 		})
 
-		it('rule 29: a section with a length field whose first two bits are not 00 is not a PMT, with no report', () => {
-			// The section_length, the program_info_length, and the ES_info_length of the first stream entry.
-			for (const offset of [1, 10, 15]) {
+		it('rule 26: a section with a program_info_length or an ES_info_length whose first two bits are not 00 is not a PMT, with no report', () => {
+			// The program_info_length and the ES_info_length of the first stream entry.
+			for (const offset of [10, 15]) {
 				const stream = build(section => {
 					section[offset] |= 0x04
 				})
@@ -1676,6 +1759,25 @@ describe('createTsDemuxer contract', () => {
 				throws(() => demux(stream), isTableMissing)
 				deepEqual(demux(stream.pmt()).defects, [])
 			}
+		})
+
+		// A PMT section over several packets. The descriptors of its one stream entry set the section_length.
+		function buildLong(sectionLength: number): Stream {
+			const descriptors = new Array<number>(sectionLength - 18).fill(0x55)
+			const section = buildPmt([{ streamType: H264, pid: VIDEO_PID, descriptors }])
+
+			equal(section.length, 3 + sectionLength)
+			return createStream().pat().pes(PMT_PID, withPointer(section)).video(T, T, keyFrame(0))
+		}
+
+		it('rule 26: a section with a section_length above 1021 is not a PMT, with no report', () => {
+			const result = demux(buildLong(1021))
+
+			deepEqual(result.defects, [])
+			equal(samplesOf(result, 'video').length, 1)
+			throws(() => demux(buildLong(1022)), isTableMissing)
+			// A length of 1024 or more has the first two bits 01 in the 12-bit field.
+			throws(() => demux(buildLong(1030)), isTableMissing)
 		})
 
 		it('rule 29: a first PMT with no stream entry gives no error, and the demuxer waits for the next PMT', () => {

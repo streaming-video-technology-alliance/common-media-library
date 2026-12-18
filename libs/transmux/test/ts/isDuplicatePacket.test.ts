@@ -49,6 +49,19 @@ describe('isDuplicatePacket', () => {
 		equal(isDuplicate(previous, build(0x10, [1, 2, 3, 4, 5, 6, 0])), false)
 	})
 
+	it('compares the bytes 6 to 11 of a packet with the PCR_flag and an adaptation_field_length below 7', () => {
+		// The adaptation field has 6 bytes, so the PCR fields do not fit. The bytes 11 and after are payload.
+		const payload = counting(177)
+		const previous = buildPacket({ pid: 0x100, payload, randomAccess: true })
+		previous[5] |= 0x10
+		const packet = previous.slice()
+		packet[11] ^= 1
+
+		equal(previous[4], 6)
+		equal(isDuplicate(previous, previous.slice()), true)
+		equal(isDuplicate(previous, packet), false)
+	})
+
 	it('compares the bytes of the OPCR fields', () => {
 		const previous = build(0x18, [1, 2, 3, 4, 5, 6, 1, 2, 3, 4, 5, 6])
 		equal(isDuplicate(previous, build(0x18, [9, 9, 9, 9, 9, 9, 1, 2, 3, 4, 5, 6])), true)
