@@ -292,7 +292,7 @@ The engine adds two query parameters for the protocol:
 - For DASH, the list of reported pathways is the result of `getReportedPathways`. Without that function, the list has every pathway that was selected at any time since the previous request, in order.
 - The engine omits the pathway parameter when the list is empty, or for HLS when `pathway` is undefined.
 - The engine percent-encodes each pathway ID in `_HLS_pathway` and `_DASH_pathway`, before it joins the IDs with commas. An ID of ASCII letters, digits, `_`, `.`, and `-` does not change.
-- The engine sends the pathway value without quotes. The HLS spec, section 7.4, and the DASH spec, step 7, show quotes. The examples of the DASH spec have none, and hls.js, Shaka Player, and VHS send none.
+- The engine sends the pathway value without quotes. The HLS spec, section 7.4, and the DASH spec, step 7, show quotes. The examples of the DASH spec have none, except in clause A.2. The players hls.js, Shaka Player, and VHS send none.
 - The engine omits the throughput parameter when no listed pathway has a throughput. A pathway has no throughput when `getThroughput` returns `undefined`, a negative value, or a value that is not finite.
 - The engine rounds each throughput to an integer.
 - Each parameter replaces a parameter of the same name in the URI. The engine keeps all other parts of the URI unchanged.
@@ -501,7 +501,7 @@ The engine also fixes bugs in the old code of three players. The integration map
 
 ## Unresolved questions
 
-1. **Quotes in `_HLS_pathway`.** Resolved on 2026-11-02: the engine sends the pathway IDs without quotes for both protocols. The HLS spec, section 7.4, shows the pathway ID in quotes. The examples of the DASH spec show no quotes, and hls.js, Shaka Player, and VHS send none.
+1. **Quotes in `_HLS_pathway`.** Resolved on 2026-11-02: the engine sends the pathway IDs without quotes for both protocols. The HLS spec, section 7.4, shows the pathway ID in quotes. The examples of the DASH spec show no quotes, except in clause A.2. The players hls.js, Shaka Player, and VHS send none.
 2. **HLS penalty duration.** Resolved on 2026-11-02: the default stays `DEFAULT_PATHWAY_PENALTY`, which is also the value of hls.js. The HLS spec, section 7.5, says that two minutes is generally enough. A player that wants another duration sets `penalty` to a number of milliseconds or to `'ttl'`.
 3. **End of steering in DASH.** Resolved on 2026-11-02: the engine keeps the pathway selection with the fallback priority list. The DASH spec abandons all steering in two cases:
    - A VERSION other than 1 (step 11).
@@ -555,7 +555,7 @@ The engine also fixes bugs in the old code of three players. The integration map
   - Penalties defines the current TTL. Tests use the fake timers of Vitest.
 - v7 (2026-11-03): question 4 is resolved. `SteeringError` has `code`, with the two SVTA2070 constants from `@svta/cml-error-codes`. The size table has the current sizes.
 - v8 (2026-11-03): question 5 is resolved. Every export of the package is `@public`.
-- v9 (2026-12-23): the engine limits the wait for a response to the current TTL, with a minimum of 10 seconds. After that time, it reports a `load` error and sends the next request. Before, a request without a response stopped the requests until `stop()` and `start()`.
+- v9 (2026-12-23): the engine limits the wait for a response to the current TTL, with a minimum of 10 seconds. After that time, it reports a `load` error and sends the next request. Before, a request without a response stopped the requests until `stop()` and `start()`. The text about quotes now names the exception in clause A.2 of the DASH spec.
 
 ## Final Decision
 
