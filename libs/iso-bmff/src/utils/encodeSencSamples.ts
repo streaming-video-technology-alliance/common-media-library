@@ -47,7 +47,11 @@ export function encodeSencSamples(samples: readonly SampleEncryptionSample[]): S
 			)
 		}
 
-		length += ivSize + (subsamples ? 2 + 6 * subsamples.length : 0)
+		length += ivSize
+
+		if (subsamples) {
+			length += 2 + 6 * checkUint('subsamples.length', subsamples.length, 0xffff)
+		}
 	}
 
 	const data = new Uint8Array(length)
@@ -61,7 +65,7 @@ export function encodeSencSamples(samples: readonly SampleEncryptionSample[]): S
 		}
 
 		if (subsamples) {
-			view.setUint16(pos, checkUint('subsamples.length', subsamples.length, 0xffff))
+			view.setUint16(pos, subsamples.length)
 			pos += 2
 
 			for (const { bytesOfClearData, bytesOfProtectedData } of subsamples) {

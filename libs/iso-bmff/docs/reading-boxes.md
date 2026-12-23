@@ -954,7 +954,14 @@ const segment = readIsoBoxes(buffer, { readers: { senc: readSenc } });
 const tenc = findIsoBox(init, (box) => isIsoBoxType("tenc", box));
 const senc = findIsoBox(segment, (box) => isIsoBoxType("senc", box));
 
+// The largest number of samples that your player accepts in one fragment.
+const MAX_SAMPLES = 10_000;
+
 if (tenc && senc) {
+	if (senc.sampleCount > MAX_SAMPLES) {
+		throw new RangeError(`sampleCount must be at most ${MAX_SAMPLES}, received ${senc.sampleCount}`);
+	}
+
 	for (const sample of decodeSencSamples(senc, tenc.defaultPerSampleIvSize)) {
 		const iv = sample.initializationVector ?? tenc.defaultConstantIv;
 		console.log(iv, sample.subsamples);
@@ -971,7 +978,7 @@ Each field of a sample can be `undefined`:
 
 Each `initializationVector` is a view of `senc.data`, and `senc.data` is a view of the input.
 
-`decodeSencSamples` throws a `RangeError` for a size other than 0, 8, and 16. The function also throws a `RangeError` if the samples do not end at the last byte of `data`. A wrong size gives that error in most cases. With a size of 0 and no subsample lists, a sample has 0 bytes. The size of the box then sets no limit on `sampleCount`. For data from the network, check `sampleCount` before the call.
+`decodeSencSamples` throws a `RangeError` for a size other than 0, 8, and 16. The function also throws a `RangeError` if the samples do not end at the last byte of `data`. A wrong size gives that error in most cases. With a size of 0 and no subsample lists, a sample has 0 bytes. The size of the box then sets no limit on `sampleCount`, and the function creates one object for each sample. For data from the network, compare `sampleCount` with a limit of your own before the call, as the example does.
 
 With a constant initialization vector and no subsample lists, a protected fragment can have no `senc` box. Each protected sample then uses the constant initialization vector and is protected in full.
 

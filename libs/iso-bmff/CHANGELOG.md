@@ -23,6 +23,7 @@ and this project adheres to
 
 - `createDefaultReaderConfig` now has `readSaio`, `readSaiz`, and `readSenc`. A box of the three types is now a box object with no `bytes` field. To get a raw box, pass a `readers` map without the key ([#830](https://github.com/streaming-video-technology-alliance/common-media-library/issues/830)).
 - With the default readers, `readIsoBoxes` now throws a `RangeError` for a `saio`, `saiz`, or `senc` box that is shorter than its fields. Earlier releases return a raw box for that box ([#830](https://github.com/streaming-video-technology-alliance/common-media-library/issues/830)).
+- With the default configurations, a write of a `saio`, `saiz`, or `senc` box now omits the `largesize` field of the source box. The guide [Migrating to version 3](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/migrating-to-v3.md#the-saio-saiz-and-senc-boxes) describes the effect on offsets ([#830](https://github.com/streaming-video-technology-alliance/common-media-library/issues/830)).
 - `createDefaultWriterConfig` now has `writeSaio`, `writeSaiz`, and `writeSenc` ([#830](https://github.com/streaming-video-technology-alliance/common-media-library/issues/830)).
 - `IsoBoxMap` now has the keys `saio`, `saiz`, and `senc`. If your program declares one of these types in `IsoCustomBoxMap`, delete that declaration ([#830](https://github.com/streaming-video-technology-alliance/common-media-library/issues/830)).
 

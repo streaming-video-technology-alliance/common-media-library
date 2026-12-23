@@ -547,6 +547,7 @@ Version 3.0.0 has a reader, a writer, and a type for each of three boxes of an e
 |---|---|
 | A `saio`, `saiz`, or `senc` box with the default readers is a raw box | The box is a box object with no `bytes` field. Read the fields of the box object. To get a raw box, pass a `readers` map without the key. See [Using specific readers](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#using-specific-readers). |
 | With the default readers, a box of the three types that is shorter than its fields is a raw box | `readIsoBoxes` throws a `RangeError` and returns no boxes. If your code does not need the three boxes, pass a `readers` map without the three keys. |
+| A write of a `saio`, `saiz`, or `senc` box from the default readers returns the source bytes, also for a box with a `largesize` field | The write omits the `largesize` field, so the header is 8 bytes shorter. The offsets in the `saio` and `trun` boxes of the fragment can then address other bytes. To keep the source bytes, pass a `readers` map without the three keys. See [Writing a source box with a `largesize` field](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/writing-boxes.md#writing-a-source-box-with-a-largesize-field). |
 | A program declares `saio`, `saiz`, or `senc` in `IsoCustomBoxMap` | The declaration compiles. The key of `IsoBoxMap` then requires the fields of both types, and the compiler reports your reader and a box object of your type. Delete the declaration. See [Changes in a minor release](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#changes-in-a-minor-release). |
 
 Version 1 of the package has other types with the names of the three box types. The guide [Migrating to version 2](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/migrating-to-v2.md) tells you to declare a type of your own. For a migration from version 1 to version 3.0.0, use the types of the package.
@@ -1652,7 +1653,14 @@ const segment = readIsoBoxes(buffer, { readers: { senc: readSenc } });
 const tenc = findIsoBox(init, (box) => isIsoBoxType("tenc", box));
 const senc = findIsoBox(segment, (box) => isIsoBoxType("senc", box));
 
+// The largest number of samples that your player accepts in one fragment.
+const MAX_SAMPLES = 10_000;
+
 if (tenc && senc) {
+	if (senc.sampleCount > MAX_SAMPLES) {
+		throw new RangeError(`sampleCount must be at most ${MAX_SAMPLES}, received ${senc.sampleCount}`);
+	}
+
 	for (const sample of decodeSencSamples(senc, tenc.defaultPerSampleIvSize)) {
 		const iv = sample.initializationVector ?? tenc.defaultConstantIv;
 		console.log(iv, sample.subsamples);
@@ -1669,7 +1677,7 @@ Each field of a sample can be `undefined`:
 
 Each `initializationVector` is a view of `senc.data`, and `senc.data` is a view of the input.
 
-`decodeSencSamples` throws a `RangeError` for a size other than 0, 8, and 16. The function also throws a `RangeError` if the samples do not end at the last byte of `data`. A wrong size gives that error in most cases. With a size of 0 and no subsample lists, a sample has 0 bytes. The size of the box then sets no limit on `sampleCount`. For data from the network, check `sampleCount` before the call.
+`decodeSencSamples` throws a `RangeError` for a size other than 0, 8, and 16. The function also throws a `RangeError` if the samples do not end at the last byte of `data`. A wrong size gives that error in most cases. With a size of 0 and no subsample lists, a sample has 0 bytes. The size of the box then sets no limit on `sampleCount`, and the function creates one object for each sample. For data from the network, compare `sampleCount` with a limit of your own before the call, as the example does.
 
 With a constant initialization vector and no subsample lists, a protected fragment can have no `senc` box. Each protected sample then uses the constant initialization vector and is protected in full.
 
@@ -2543,7 +2551,7 @@ const tfdt = cursor.bytes.slice(0, cursor.pos);
 
 ## Writing a source box with a `largesize` field
 
-The write functions write no `largesize` field for a box object. For a box object from a source box with that field, the written header is 8 bytes shorter. A chunk offset to a position after the header of that box then addresses other bytes. To keep the header, write a raw box with the bytes of the complete source box, such as `{ type: "mdat", bytes }`.
+The write functions write no `largesize` field for a box object. For a box object from a source box with that field, the written header is 8 bytes shorter. An offset to a position after the header of that box then addresses other bytes. Examples are a chunk offset, an entry of `offset` in a `saio` box, and `dataOffset` of a `trun` box. To keep the header, write a raw box with the bytes of the complete source box, such as `{ type: "mdat", bytes }`.
 
 ## Writing a changed `mfra` box
 
