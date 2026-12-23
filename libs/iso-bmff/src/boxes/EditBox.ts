@@ -1,18 +1,14 @@
-import type { EditListBox } from './EditListBox.ts'
+import type { ParsedIsoBox } from '../ParsedIsoBox.ts'
+import type { IsoInt64 } from '../IsoInt64.ts'
 
 /**
- * Child boxes of Edit Box
+ * Edit Box (`edts`).
+ *
+ * ISO/IEC 14496-12:2015 - 8.6.5
  *
  * @public
  */
-export type EditBoxChild = EditListBox
-
-/**
- * Edit Box - 'edts' - Container
- *
- * @public
- */
-export type EditBox = {
+export type EditBox<V extends IsoInt64 = number> = {
 	type: 'edts'
-	boxes: EditBoxChild[]
+	boxes: ParsedIsoBox<V>[]
 }

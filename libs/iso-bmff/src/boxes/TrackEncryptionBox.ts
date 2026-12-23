@@ -1,13 +1,42 @@
 import type { FullBox } from './FullBox.ts'
 
 /**
- * ISO/IEC 23001-7:2011 - 8.2 Track Encryption Box
+ * Track Encryption Box (`tenc`).
+ *
+ * ISO/IEC 23001-7:2016 - 8.2
  *
  * @public
  */
 export type TrackEncryptionBox = FullBox & {
 	type: 'tenc'
-	defaultIsEncrypted: number
-	defaultIvSize: number
-	defaultKid: number[]
+
+	/** `default_Per_Sample_IV_Size` */
+	defaultPerSampleIvSize: number
+
+	/** `default_KID`: the default key ID, 16 bytes. The reader returns a view of the input. */
+	defaultKid: Uint8Array
+
+	/** `default_isProtected`: 1 for a protected track, 0 for a track that is not protected. */
+	defaultIsProtected: number
+
+	/**
+	 * `default_crypt_byte_block`, from 0 to 15. `readTenc` sets the field for a box of version 1
+	 * or above. `writeTenc` writes the field to a box of version 1 or above. With no field,
+	 * `writeTenc` writes 0.
+	 */
+	defaultCryptByteBlock?: number
+
+	/**
+	 * `default_skip_byte_block`, from 0 to 15. `readTenc` sets the field for a box of version 1
+	 * or above. `writeTenc` writes the field to a box of version 1 or above. With no field,
+	 * `writeTenc` writes 0.
+	 */
+	defaultSkipByteBlock?: number
+
+	/**
+	 * `default_constant_IV`. `readTenc` sets the field when `default_isProtected` is 1,
+	 * `defaultPerSampleIvSize` is 0, and the box has the size byte. `writeTenc` writes the length of
+	 * the array as `default_constant_IV_size`, then the bytes. The limit is 255 bytes.
+	 */
+	defaultConstantIv?: Uint8Array
 }

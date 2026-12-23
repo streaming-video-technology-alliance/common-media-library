@@ -1,31 +1,30 @@
-import { encodeText } from '@svta/cml-utils'
-import type { TrackKindBox } from '../boxes/TrackKindBox.ts'
-import { IsoBoxWriteView } from '../IsoBoxWriteView.ts'
+import type { IsoBoxWriteCursor } from '../IsoBoxWriteCursor.ts'
+import type { KindBox } from '../boxes/KindBox.ts'
+import { beginIsoFullBox } from '../beginIsoFullBox.ts'
+import { writeTerminatedUtf8 } from '../cursor/writeTerminatedUtf8.ts'
+import { endIsoBox } from '../endIsoBox.ts'
 
 /**
- * Write a `TrackKindBox` to an `IsoBoxWriteView`.
+ * Write the `kind` box (`KindBox`).
  *
- * @param box - The `TrackKindBox` fields to write
+ * @param cursor - The write cursor
+ * @param box - The `KindBox` fields to write
  *
- * @returns An `IsoBoxWriteView` containing the encoded box
+ * @throws RangeError if a value of the box does not fit its field.
+ *
+ * @example
+ * {@includeCode ../../test/writers/writeKind.test.ts#example}
  *
  * @public
  */
-export function writeKind(box: TrackKindBox): IsoBoxWriteView {
-	const schemeUriBytes = encodeText(box.schemeUri)
-	const valueBytes = encodeText(box.value)
+export function writeKind(cursor: IsoBoxWriteCursor, box: KindBox): void {
+	const start = beginIsoFullBox(cursor, 'kind', box.version, box.flags)
 
-	const headerSize = 8
-	const fullBoxSize = 4
-	const schemeUriSize = schemeUriBytes.length + 1 // null-terminated
-	const valueSize = valueBytes.length + 1 // null-terminated
-	const totalSize = headerSize + fullBoxSize + schemeUriSize + valueSize
+	writeTerminatedUtf8(cursor, box.schemeUri)
 
-	const writer = new IsoBoxWriteView('kind', totalSize)
-	writer.writeFullBox(box.version, box.flags)
+	if (box.value !== undefined) {
+		writeTerminatedUtf8(cursor, box.value)
+	}
 
-	writer.writeUtf8TerminatedString(box.schemeUri)
-	writer.writeUtf8TerminatedString(box.value)
-
-	return writer
+	endIsoBox(cursor, start)
 }

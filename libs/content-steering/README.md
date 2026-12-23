@@ -2,6 +2,8 @@
 
 Content steering for HLS and DASH players. The package implements Pathway-based Content Steering. It has the Steering Manifest types, validators, a steering engine, and a function for pathway clones.
 
+Documentation: [cml.svta.org/packages/content-steering](https://cml.svta.org/packages/content-steering/)
+
 ## When to use
 
 - Run the content steering client of a player, which requests the Steering Manifest, keeps the request schedule, and selects the pathway: `createSteeringEngine`

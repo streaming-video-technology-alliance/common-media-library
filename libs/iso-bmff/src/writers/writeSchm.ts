@@ -1,34 +1,38 @@
+import type { IsoBoxWriteCursor } from '../IsoBoxWriteCursor.ts'
 import type { SchemeTypeBox } from '../boxes/SchemeTypeBox.ts'
-import { IsoBoxWriteView } from '../IsoBoxWriteView.ts'
+import { beginIsoFullBox } from '../beginIsoFullBox.ts'
+import { writeUint32 } from '../cursor/writeUint32.ts'
+import { writeFourCc } from '../cursor/writeFourCc.ts'
+import { writeTerminatedUtf8 } from '../cursor/writeTerminatedUtf8.ts'
+import { endIsoBox } from '../endIsoBox.ts'
 
 /**
- * Write a `SchemeTypeBox` to an `IsoBoxWriteView`.
+ * Write the `schm` box (`SchemeTypeBox`).
  *
- * ISO/IEC 14496-12:2012 - 8.12.5 Scheme Type Box
+ * When flag `0x000001` is set, the writer writes `schemeUri`.
  *
+ * ISO/IEC 14496-12:2015 - 8.12.5
+ *
+ * @param cursor - The write cursor
  * @param box - The `SchemeTypeBox` fields to write
  *
- * @returns An `IsoBoxWriteView` containing the encoded box
+ * @throws RangeError if a value of the box does not fit its field.
+ * @throws RangeError if `schemeType` does not have 4 characters.
+ *
+ * @example
+ * {@includeCode ../../test/writers/writeSchm.test.ts#example}
  *
  * @public
  */
-export function writeSchm(box: SchemeTypeBox): IsoBoxWriteView {
-	const headerSize = 8
-	const fullBoxSize = 4
-	const schemeTypeSize = 4
-	const schemeVersionSize = 4
-	const schemeUriSize = box.flags & 0x000001 && box.schemeUri ? box.schemeUri.length + 1 : 0
-	const totalSize = headerSize + fullBoxSize + schemeTypeSize + schemeVersionSize + schemeUriSize
+export function writeSchm(cursor: IsoBoxWriteCursor, box: SchemeTypeBox): void {
+	const start = beginIsoFullBox(cursor, 'schm', box.version, box.flags)
 
-	const writer = new IsoBoxWriteView('schm', totalSize)
-	writer.writeFullBox(box.version, box.flags)
+	writeFourCc(cursor, box.schemeType)
+	writeUint32(cursor, box.schemeVersion)
 
-	writer.writeUint(box.schemeType, 4)
-	writer.writeUint(box.schemeVersion, 4)
-
-	if (box.flags & 0x000001 && box.schemeUri) {
-		writer.writeTerminatedString(box.schemeUri)
+	if (box.flags & 0x000001) {
+		writeTerminatedUtf8(cursor, box.schemeUri as string)
 	}
 
-	return writer
+	endIsoBox(cursor, start)
 }

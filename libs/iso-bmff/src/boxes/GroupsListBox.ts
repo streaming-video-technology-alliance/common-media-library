@@ -1,16 +1,14 @@
-/**
- * Child boxes of Groups List Box
- *
- * @public
- */
-export type GroupsListBoxChild = any
+import type { ParsedIsoBox } from '../ParsedIsoBox.ts'
+import type { IsoInt64 } from '../IsoInt64.ts'
 
 /**
- * Groups List Box - 'grpl' - Container
+ * Groups List Box (`grpl`).
+ *
+ * ISO/IEC 14496-12
  *
  * @public
  */
-export type GroupsListBox = {
+export type GroupsListBox<V extends IsoInt64 = number> = {
 	type: 'grpl'
-	boxes: GroupsListBoxChild[]
+	boxes: ParsedIsoBox<V>[]
 }

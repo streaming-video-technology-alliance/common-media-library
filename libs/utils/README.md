@@ -2,10 +2,12 @@
 
 Common utility functions for media processing.
 
+Documentation: [cml.svta.org/packages/utils](https://cml.svta.org/packages/utils/)
+
 ## When to use
 
 - Convert between hex, base64, UUID strings, and byte arrays: `hexToArrayBuffer`, `arrayBufferToHex`, `arrayBufferToUuid`, `uuidToArrayBuffer`, `decodeBase64`, `encodeBase64`
-- Encode or decode UTF-8 and UTF-16 text: `encodeText`, `decodeText`, `Encoding`
+- Encode or decode UTF-8 and UTF-16 text: `encodeText`, `decodeUtf8`, `decodeText`, `Encoding`
 - Resolve a base URL or make a URL relative to another URL: `getBaseUrl`, `urlToRelativePath`
 - Compute the time to first byte, the transfer duration, and the bandwidth in bits per second of a `ResourceTiming` sample: `getTimeToFirstByte`, `getTransferDuration`, `getBandwidthBps`
 - Unescape HTML entities in a manifest or a caption string: `unescapeHtml`
@@ -61,3 +63,26 @@ console.log(arrayBufferToUuid(data.buffer));
 console.log(arrayBufferToHex(data.buffer));
 // a0564af760c2d94b9610c7ae70d5d970
 ```
+
+## Remove the text decoder fallback
+
+`decodeText` and `decodeUtf8` contain a decoder for a runtime without `TextDecoder`. If every target runtime has `TextDecoder`, the bundler can remove that decoder. Replace the expression `typeof TextDecoder` with the string `"function"` at build time. The minifier then removes the fallback code.
+
+The replacement also applies to the packages that call these functions, such as `@svta/cml-c2pa` and `@svta/cml-iso-bmff`.
+
+webpack:
+
+```js
+new webpack.DefinePlugin({ "typeof TextDecoder": JSON.stringify("function") });
+```
+
+Rollup, with `@rollup/plugin-replace`:
+
+```js
+replace({
+	preventAssignment: true,
+	values: { "typeof TextDecoder": JSON.stringify("function") },
+});
+```
+
+The `define` option of esbuild does not accept a `typeof` expression.

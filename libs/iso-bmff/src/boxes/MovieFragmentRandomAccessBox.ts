@@ -1,21 +1,14 @@
-import type { MovieFragmentRandomAccessOffsetBox } from './MovieFragmentRandomAccessOffsetBox.ts'
-import type { TrackFragmentRandomAccessBox } from './TrackFragmentRandomAccessBox.ts'
+import type { ParsedIsoBox } from '../ParsedIsoBox.ts'
+import type { IsoInt64 } from '../IsoInt64.ts'
 
 /**
- * Child boxes of Movie Fragment Random Access Box
+ * Movie Fragment Random Access Box (`mfra`).
+ *
+ * ISO/IEC 14496-12:2015 - 8.8.9
  *
  * @public
  */
-export type MovieFragmentRandomAccessBoxChild =
-	| TrackFragmentRandomAccessBox
-	| MovieFragmentRandomAccessOffsetBox
-
-/**
- * Movie Fragment Random Access Box - 'mfra' - Container
- *
- * @public
- */
-export type MovieFragmentRandomAccessBox = {
+export type MovieFragmentRandomAccessBox<V extends IsoInt64 = number> = {
 	type: 'mfra'
-	boxes: MovieFragmentRandomAccessBoxChild[]
+	boxes: ParsedIsoBox<V>[]
 }

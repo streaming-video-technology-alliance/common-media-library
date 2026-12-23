@@ -8,10 +8,47 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [1.3.0-rc.0] - 2026-12-10
+
+### Changed
+
+- `ensureEncryptedInit` now skips an `stsd` box of version 2 or above, because `readStsd` of `@svta/cml-iso-bmff` 3.0.0 returns `undefined`. If no `stsd` box of the init segment has version 0 or 1, the function returns the input. Earlier releases add the `enca` or `encv` entry to the first `stsd` box of any version ([#807](https://github.com/streaming-video-technology-alliance/common-media-library/pull/807)).
+- `ensureEncryptedInit` now adds no `enca` entry for an audio sample entry with a layout that ISO/IEC 14496-12 does not define. `@svta/cml-iso-bmff` 3.0.0 returns that entry as a raw box, and the function skips a raw box. For a sound description of a QuickTime file, earlier releases write the entry and its `enca` entry with wrong child boxes ([#809](https://github.com/streaming-video-technology-alliance/common-media-library/pull/809)).
+- `ensureEncryptedInit` now adds no `enca` entry for an `AudioSampleEntryV1` in an `stsd` box of version 0. `@svta/cml-iso-bmff` 3.0.0 returns that entry as a raw box. Earlier releases add the `enca` entry ([#809](https://github.com/streaming-video-technology-alliance/common-media-library/pull/809)).
+
+### Fixed
+
+- `ensureEncryptedInit` now returns the source init segment if no sample entry gets an encrypted entry. Earlier releases return the source bytes two times with the default options. An init segment with only an `av01` sample entry is one example ([#811](https://github.com/streaming-video-technology-alliance/common-media-library/pull/811)).
+- The TSDoc of `ensureEncryptedInit` now states that the function skips an audio sample entry that is a raw box. The `@returns` text now names an init segment with no `stsd` box of version 0 or 1 ([#824](https://github.com/streaming-video-technology-alliance/common-media-library/pull/824)).
+
+## [1.2.0] - 2026-11-29
+
+### Changed
+
+- `parsePsshList` now reads the size of each box with `readIsoBoxSize` of `@svta/cml-iso-bmff`. The public API and the results do not change ([#696](https://github.com/streaming-video-technology-alliance/common-media-library/issues/696)).
+- `ensureEncryptedInit` now throws a `RangeError` for a `defaultKid` that does not have 16 bytes, or has an item outside 0 to 255. Earlier releases write 0 for each missing byte, omit the extra bytes, and write the low 8 bits of an item ([#756](https://github.com/streaming-video-technology-alliance/common-media-library/pull/756)).
+- `ensureEncryptedInit` now accepts `schemeType` as a four-character string, such as `'cbcs'`, and `defaultKid` as a `Uint8Array`. The number and `number[]` forms still work, and the output bytes do not change ([#698](https://github.com/streaming-video-technology-alliance/common-media-library/issues/698)).
+- `ensureEncryptedInit` now reads the boxes with `readIsoBoxes` of `@svta/cml-iso-bmff` 2.0.0. The function skips a sample entry that the package returns as a raw box. This change does not change the public API or the output bytes ([#682](https://github.com/streaming-video-technology-alliance/common-media-library/pull/682)).
+- `ensureEncryptedInit` now writes the boxes with `writeIsoBoxes` of `@svta/cml-iso-bmff` 2.0.0. That function returns one array. This change does not change the public API or the output bytes ([#682](https://github.com/streaming-video-technology-alliance/common-media-library/pull/682)).
+- `@svta/cml-drm` now needs `@svta/cml-iso-bmff` 2.0.0 or later ([#698](https://github.com/streaming-video-technology-alliance/common-media-library/issues/698)).
+- `ensureEncryptedInit` now reads and writes the sample entries in the `boxes` field of the `stsd` box, as `@svta/cml-iso-bmff` 2.0.0 returns them. For a source with 0 in the reserved fields of its sample entries, the output bytes do not change ([#698](https://github.com/streaming-video-technology-alliance/common-media-library/issues/698)).
+- `ensureEncryptedInit` now writes 0 in the reserved fields of the sample entries that it copies. Earlier releases keep the bytes of the source entry, such as the revision and the vendor of a QuickTime sound description ([#698](https://github.com/streaming-video-technology-alliance/common-media-library/issues/698)).
+- `ensureEncryptedInit` now builds the `tenc` box with `defaultIsProtected` and `defaultPerSampleIvSize`, as `@svta/cml-iso-bmff` 2.0.0 names the fields. The output bytes do not change ([#698](https://github.com/streaming-video-technology-alliance/common-media-library/issues/698)).
+
+## [1.1.13] - 2026-11-17
+
 ### Changed
 
 - `concatInitDataIdAndCertificate` and `decodeFairPlayLicense` now return `Uint8Array<ArrayBuffer>`. The result passes to Web APIs such as `MediaKeySession.update` without a cast under TypeScript 6 and later. The type declarations now need TypeScript 5.7 or later.
 - The README now has a When to use section. The section names the tasks that the package covers and the entry point of each task.
+- The README and the `homepage` field of `package.json` now link to the package page on the website, [cml.svta.org/packages/drm](https://cml.svta.org/packages/drm/).
+
+### Fixed
+
+- `parsePsshList` now returns for a box with a size of 0. The function reads that box to the end of the data.
+- `parsePsshList` now reads the `largesize` field of a box with a size of 1.
+- `parsePsshList` now stops before a box that ends after the data, or before a box with a size below the size of its header. The function returns the entries before that box and does not throw.
+- `parsePsshList` now skips a `pssh` box that ends before its data size field. Before, the function read the system ID from the bytes after that box.
 
 ## [1.1.12] - 2026-10-18
 
@@ -127,7 +164,10 @@ and this project adheres to
 - Convert to mono-repo ([#238](https://github.com/streaming-video-technology-alliance/common-media-library/issues/238))
 - Produce single bundled export for each package ([#260](https://github.com/streaming-video-technology-alliance/common-media-library/issues/260))
 
-[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/drm-v1.1.12...HEAD
+[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/drm-v1.3.0-rc.0...HEAD
+[1.3.0-rc.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/drm-v1.2.0...drm-v1.3.0-rc.0
+[1.2.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/drm-v1.1.13...drm-v1.2.0
+[1.1.13]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/drm-v1.1.12...drm-v1.1.13
 [1.1.12]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/drm-v1.1.11...drm-v1.1.12
 [1.1.11]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/drm-v1.1.10...drm-v1.1.11
 [1.1.10]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/drm-v1.1.9...drm-v1.1.10

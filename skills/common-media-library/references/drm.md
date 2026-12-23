@@ -3,6 +3,8 @@
 
 Digital Rights Management (DRM) functionality.
 
+Documentation: [cml.svta.org/packages/drm](https://cml.svta.org/packages/drm/)
+
 ## When to use
 
 - Parse the pssh boxes in init data and find the one for a key system: `parsePsshList`, `getPsshForKeySystem`, `getPsshData`
@@ -102,8 +104,8 @@ export function ensureEncryptedInit(init: Uint8Array, options?: Partial<EnsureEn
 export type EnsureEncryptedInitOptions = {
     prepend: boolean;
     includeOriginal: boolean;
-    schemeType: number;
-    defaultKid: number[];
+    schemeType: string | number;
+    defaultKid: Uint8Array | number[];
 };
 
 // @public

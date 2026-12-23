@@ -1,10 +1,10 @@
 import type { IsoBoxType } from '../IsoBoxType.ts'
 
 /**
- * Base Box Type
+ * The base of every box: the four-character `type`.
  *
  * @public
  */
-export type Box<T extends IsoBoxType = never> = {
+export type Box<T extends IsoBoxType> = {
 	type: T
 }

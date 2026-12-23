@@ -1,33 +1,53 @@
+import type { IsoBoxWriteCursor } from '../IsoBoxWriteCursor.ts'
 import type { TrackEncryptionBox } from '../boxes/TrackEncryptionBox.ts'
-import { UINT } from '../IsoBoxFields.ts'
-import { IsoBoxWriteView } from '../IsoBoxWriteView.ts'
+import { beginIsoFullBox } from '../beginIsoFullBox.ts'
+import { writeUint8 } from '../cursor/writeUint8.ts'
+import { writeBytes } from '../cursor/writeBytes.ts'
+import { endIsoBox } from '../endIsoBox.ts'
+import { writeFixedBytes } from '../cursor/writeFixedBytes.ts'
+import { checkUint } from '../cursor/checkUint.ts'
 
 /**
- * Write a `TrackEncryptionBox` to an `IsoBoxWriteView`.
+ * Write the `tenc` box (`TrackEncryptionBox`).
  *
- * ISO/IEC 23001-7 - 8.2 Track Encryption Box
+ * ISO/IEC 23001-7:2016 - 8.2
  *
+ * @param cursor - The write cursor
  * @param box - The `TrackEncryptionBox` fields to write
  *
- * @returns An `IsoBoxWriteView` containing the encoded box
+ * @throws RangeError if a value of the box does not fit its field.
+ * @throws RangeError if `defaultConstantIv` has more than 255 bytes.
+ *
+ * @example
+ * {@includeCode ../../test/writers/writeTenc.test.ts#example}
  *
  * @public
  */
-export function writeTenc(box: TrackEncryptionBox): IsoBoxWriteView {
-	const headerSize = 8
-	const fullBoxSize = 4
-	const defaultIsEncryptedSize = 3
-	const defaultIvSizeSize = 1
-	const defaultKidSize = 16
-	const totalSize =
-		headerSize + fullBoxSize + defaultIsEncryptedSize + defaultIvSizeSize + defaultKidSize
+export function writeTenc(cursor: IsoBoxWriteCursor, box: TrackEncryptionBox): void {
+	const { version, defaultConstantIv } = box
 
-	const writer = new IsoBoxWriteView('tenc', totalSize)
-	writer.writeFullBox(box.version, box.flags)
+	if (defaultConstantIv) {
+		checkUint('tenc defaultConstantIv.length', defaultConstantIv.length, 0xff)
+	}
 
-	writer.writeUint(box.defaultIsEncrypted, 3)
-	writer.writeUint(box.defaultIvSize, 1)
-	writer.writeArray(box.defaultKid, UINT, 1, 16)
+	const start = beginIsoFullBox(cursor, 'tenc', version, box.flags)
 
-	return writer
+	writeUint8(cursor, 0)
+	writeUint8(
+		cursor,
+		version > 0
+			? (checkUint('defaultCryptByteBlock', box.defaultCryptByteBlock, 15) << 4) |
+					checkUint('defaultSkipByteBlock', box.defaultSkipByteBlock, 15)
+			: 0,
+	)
+	writeUint8(cursor, box.defaultIsProtected)
+	writeUint8(cursor, box.defaultPerSampleIvSize)
+	writeFixedBytes(cursor, box.defaultKid, 16, 'defaultKid')
+
+	if (defaultConstantIv) {
+		writeUint8(cursor, defaultConstantIv.length)
+		writeBytes(cursor, defaultConstantIv)
+	}
+
+	endIsoBox(cursor, start)
 }

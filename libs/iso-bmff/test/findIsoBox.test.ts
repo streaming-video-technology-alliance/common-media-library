@@ -1,4 +1,11 @@
-import { findIsoBox, readFtyp, readIsoBoxes, type ParsedIsoBox } from '@svta/cml-iso-bmff'
+import {
+	createDefaultReaderConfig,
+	findIsoBox,
+	isIsoBoxType,
+	readFtyp,
+	readIsoBoxes,
+	type ParsedIsoBox,
+} from '@svta/cml-iso-bmff'
 import { readFile } from 'fs/promises'
 import { assert, describe, it } from './util/box.ts'
 
@@ -16,13 +23,13 @@ describe('findIsoBox', function () {
 	it('should provide an example', async function () {
 		// #region example
 		const isoFile = await readFile(new URL('./fixtures/captions.mp4', import.meta.url))
-		const boxes = readIsoBoxes(new Uint8Array(isoFile), {
+		const boxes = readIsoBoxes(isoFile, {
 			readers: {
 				ftyp: readFtyp,
 			},
 		})
 
-		const ftyp = findIsoBox(boxes, box => box.type === 'ftyp')
+		const ftyp = findIsoBox(boxes, box => isIsoBoxType('ftyp', box))
 
 		assert.ok(ftyp)
 		assert.strictEqual(ftyp.type, 'ftyp')
@@ -98,27 +105,29 @@ describe('findIsoBox', function () {
 	})
 
 	it('should respect depthFirst config', function () {
-		const child1 = createBox('mdia')
-		const child2 = createBox('mdia')
-		const container1 = createContainer('meta', [child1])
-		const container2 = createContainer('trak', [child2])
-		const boxes = [container1, container2]
+		const deep = createBox('mdia')
+		const shallow = createBox('mdia')
+		const boxes = [
+			createContainer('meta', [createContainer('trak', [deep])]),
+			createContainer('moov', [shallow]),
+		]
 
-		// Depth-first should find the first nested target
 		const depthFirstResult = findIsoBox(boxes, box => box.type === 'mdia', { depthFirst: true })
-		assert.strictEqual(depthFirstResult, child1)
+		assert.strictEqual(depthFirstResult, deep)
 
-		// Breadth-first should also find child1 first in this case (containers visited before children)
 		const breadthFirstResult = findIsoBox(boxes, box => box.type === 'mdia', { depthFirst: false })
-		assert.strictEqual(breadthFirstResult, child1)
+		assert.strictEqual(breadthFirstResult, shallow)
 	})
 
 	it('should work with complex callback conditions', function () {
-		const box1 = { type: 'trak', size: 100 } as ParsedIsoBox
-		const box2 = { type: 'trak', size: 200 } as ParsedIsoBox
-		const box3 = { type: 'trak', size: 300 } as ParsedIsoBox
+		const box1: ParsedIsoBox = { type: 'trak', bytes: new Uint8Array(100) }
+		const box2: ParsedIsoBox = { type: 'trak', bytes: new Uint8Array(200) }
+		const box3: ParsedIsoBox = { type: 'trak', bytes: new Uint8Array(300) }
 
-		const result = findIsoBox([box1, box2, box3], box => box.type === 'trak' && box.size > 150)
+		const result = findIsoBox(
+			[box1, box2, box3],
+			box => 'bytes' in box && box.type === 'trak' && box.bytes.length > 150,
+		)
 		assert.strictEqual(result, box2)
 	})
 
@@ -130,5 +139,14 @@ describe('findIsoBox', function () {
 		const result = findIsoBox(boxSet, box => box.type === 'mdat')
 		assert.notStrictEqual(result, null)
 		assert.strictEqual(result?.type, 'mdat')
+	})
+
+	it('should find the child boxes of stsd and dref', async function () {
+		const isoFile = await readFile(new URL('./fixtures/hvc1_init.mp4', import.meta.url))
+		const boxes = readIsoBoxes(isoFile, createDefaultReaderConfig())
+
+		assert.strictEqual(findIsoBox(boxes, box => box.type === 'hvc1')?.type, 'hvc1')
+		assert.ok(findIsoBox(boxes, box => 'bytes' in box && box.type === 'hvcC'))
+		assert.strictEqual(findIsoBox(boxes, box => box.type === 'url ')?.type, 'url ')
 	})
 })

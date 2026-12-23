@@ -3,6 +3,8 @@
 
 WebVTT parsing and rendering functionality.
 
+Documentation: [cml.svta.org/packages/webvtt](https://cml.svta.org/packages/webvtt/)
+
 ## When to use
 
 - Parse a WebVTT file or segment into cues, regions, and styles: `parseWebVtt`, `WebVttParser`
@@ -102,7 +104,9 @@ export class WebVttParser {
     onregion?: (region: WebVttRegion) => void;
     onstyle?: (style: string) => void;
     ontimestampmap?: (timestampMap: TimestampMap) => void;
-    parse(data?: string, reuseCue?: boolean): WebVttParser;
+    parse(data?: string): WebVttParser;
+    // @deprecated
+    parse(data: string | undefined, reuseCue: boolean): WebVttParser;
 }
 
 // @public

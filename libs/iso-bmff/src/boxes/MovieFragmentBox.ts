@@ -1,19 +1,14 @@
-import type { MovieFragmentHeaderBox } from './MovieFragmentHeaderBox.ts'
-import type { TrackFragmentBox } from './TrackFragmentBox.ts'
+import type { ParsedIsoBox } from '../ParsedIsoBox.ts'
+import type { IsoInt64 } from '../IsoInt64.ts'
 
 /**
- * Child boxes of Movie Fragment Box
+ * Movie Fragment Box (`moof`).
+ *
+ * ISO/IEC 14496-12:2015 - 8.8.4
  *
  * @public
  */
-export type MovieFragmentBoxChild = MovieFragmentHeaderBox | TrackFragmentBox
-
-/**
- * Movie Fragment Box - 'moof' - Container
- *
- * @public
- */
-export type MovieFragmentBox = {
+export type MovieFragmentBox<V extends IsoInt64 = number> = {
 	type: 'moof'
-	boxes: MovieFragmentBoxChild[]
+	boxes: ParsedIsoBox<V>[]
 }

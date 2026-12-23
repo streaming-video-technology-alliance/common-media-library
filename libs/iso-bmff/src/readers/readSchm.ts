@@ -1,24 +1,37 @@
 import type { SchemeTypeBox } from '../boxes/SchemeTypeBox.ts'
-import type { IsoBoxReadView } from '../IsoBoxReadView.ts'
+import type { IsoBoxReadCursor } from '../IsoBoxReadCursor.ts'
+import type { IsoInt64 } from '../IsoInt64.ts'
+import { readUint8 } from '../cursor/readUint8.ts'
+import { readUint24 } from '../cursor/readUint24.ts'
+import { readUint32 } from '../cursor/readUint32.ts'
+import { readFourCc } from '../cursor/readFourCc.ts'
+import { readTerminatedUtf8 } from '../cursor/readTerminatedUtf8.ts'
 
 /**
- * Parse a `SchemeTypeBox` from an `IsoBoxReadView`.
+ * Read the `schm` box (`SchemeTypeBox`).
  *
- * @param view - The `IsoBoxReadView` to read data from
+ * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `SchemeTypeBox`
+ * @returns A parsed `SchemeTypeBox`, or `undefined` for a box version other than 0
+ *
+ * @example
+ * {@includeCode ../../test/readers/readSchm.test.ts#example}
  *
  * @public
  */
-export function readSchm(view: IsoBoxReadView): SchemeTypeBox {
-	const { version, flags } = view.readFullBox()
+export function readSchm(cursor: IsoBoxReadCursor<IsoInt64>): SchemeTypeBox | undefined {
+	if (readUint8(cursor)) {
+		return
+	}
+
+	const flags = readUint24(cursor)
 
 	return {
 		type: 'schm',
-		version,
+		version: 0,
 		flags,
-		schemeType: view.readUint(4),
-		schemeVersion: view.readUint(4),
-		schemeUri: flags & 0x000001 ? view.readString(-1) : undefined,
+		schemeType: readFourCc(cursor),
+		schemeVersion: readUint32(cursor),
+		schemeUri: flags & 0x000001 ? readTerminatedUtf8(cursor) : undefined,
 	}
 }

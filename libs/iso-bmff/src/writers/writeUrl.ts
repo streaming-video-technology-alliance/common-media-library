@@ -1,26 +1,32 @@
+import type { IsoBoxWriteCursor } from '../IsoBoxWriteCursor.ts'
 import type { DataEntryUrlBox } from '../boxes/DataEntryUrlBox.ts'
-import { IsoBoxWriteView } from '../IsoBoxWriteView.ts'
+import { beginIsoFullBox } from '../beginIsoFullBox.ts'
+import { writeTerminatedUtf8 } from '../cursor/writeTerminatedUtf8.ts'
+import { endIsoBox } from '../endIsoBox.ts'
 
 /**
- * Write a `DataEntryUrlBox` to an `IsoBoxWriteView`.
+ * Write the `url ` box (`DataEntryUrlBox`).
  *
- * ISO/IEC 14496-12:2012 - 8.7.2 Data Reference Box
+ * The writer omits `location` when flag `0x000001` is set.
  *
+ * ISO/IEC 14496-12:2015 - 8.7.2
+ *
+ * @param cursor - The write cursor
  * @param box - The `DataEntryUrlBox` fields to write
  *
- * @returns An `IsoBoxWriteView` containing the encoded box
+ * @throws RangeError if a value of the box does not fit its field.
+ *
+ * @example
+ * {@includeCode ../../test/writers/writeUrl.test.ts#example}
  *
  * @public
  */
-export function writeUrl(box: DataEntryUrlBox): IsoBoxWriteView {
-	const headerSize = 8
-	const fullBoxSize = 4
-	const locationSize = box.location.length + 1 // null-terminated
-	const totalSize = headerSize + fullBoxSize + locationSize
+export function writeUrl(cursor: IsoBoxWriteCursor, box: DataEntryUrlBox): void {
+	const start = beginIsoFullBox(cursor, 'url ', box.version, box.flags)
 
-	const writer = new IsoBoxWriteView('url ', totalSize)
-	writer.writeFullBox(box.version, box.flags)
-	writer.writeTerminatedString(box.location)
+	if (!(box.flags & 0x000001)) {
+		writeTerminatedUtf8(cursor, box.location as string)
+	}
 
-	return writer
+	endIsoBox(cursor, start)
 }

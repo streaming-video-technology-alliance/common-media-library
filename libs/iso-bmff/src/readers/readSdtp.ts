@@ -1,20 +1,28 @@
 import type { SampleDependencyTypeBox } from '../boxes/SampleDependencyTypeBox.ts'
-import { UINT } from '../IsoBoxFields.ts'
-import type { IsoBoxReadView } from '../IsoBoxReadView.ts'
+import type { IsoBoxReadCursor } from '../IsoBoxReadCursor.ts'
+import type { IsoInt64 } from '../IsoInt64.ts'
+import { readUint8 } from '../cursor/readUint8.ts'
+import { readUint24 } from '../cursor/readUint24.ts'
+import { readBytes } from '../cursor/readBytes.ts'
 
 /**
- * Parse a `SampleDependencyTypeBox` from an `IsoBoxReadView`.
+ * Read the `sdtp` box (`SampleDependencyTypeBox`).
  *
- * @param view - The `IsoBoxReadView` to read data from
+ * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `SampleDependencyTypeBox`
+ * @returns A parsed `SampleDependencyTypeBox`, or `undefined` for a box version other than 0
  *
  * @public
  */
-export function readSdtp(view: IsoBoxReadView): SampleDependencyTypeBox {
+export function readSdtp(cursor: IsoBoxReadCursor<IsoInt64>): SampleDependencyTypeBox | undefined {
+	if (readUint8(cursor)) {
+		return
+	}
+
 	return {
 		type: 'sdtp',
-		...view.readFullBox(),
-		sampleDependencyTable: view.readArray(UINT, 1, view.bytesRemaining),
+		version: 0,
+		flags: readUint24(cursor),
+		sampleDependencyTable: readBytes(cursor, cursor.end - cursor.pos),
 	}
 }

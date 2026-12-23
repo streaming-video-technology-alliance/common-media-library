@@ -23,6 +23,7 @@ and this project adheres to
 - The package has peer dependencies on `@svta/cml-error-codes` and `@svta/cml-utils`. The package imports only types from `@svta/cml-utils` ([#61](https://github.com/streaming-video-technology-alliance/common-media-library/issues/61))
 - The README now has a When to use section. The section names the tasks that the package covers and the entry point of each task.
 - Every export has the `@public` release tag. Before, the exports had `@beta` ([#471](https://github.com/streaming-video-technology-alliance/common-media-library/pull/471))
+- The README and the `homepage` field of `package.json` now link to the package page on the website, [cml.svta.org/packages/content-steering](https://cml.svta.org/packages/content-steering/).
 
 ### Fixed
 

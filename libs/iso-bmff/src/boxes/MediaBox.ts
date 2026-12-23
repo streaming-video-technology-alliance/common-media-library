@@ -1,20 +1,14 @@
-import type { HandlerReferenceBox } from './HandlerReferenceBox.ts'
-import type { MediaHeaderBox } from './MediaHeaderBox.ts'
-import type { MediaInformationBox } from './MediaInformationBox.ts'
+import type { ParsedIsoBox } from '../ParsedIsoBox.ts'
+import type { IsoInt64 } from '../IsoInt64.ts'
 
 /**
- * Child boxes of Media Box
+ * Media Box (`mdia`).
+ *
+ * ISO/IEC 14496-12:2015 - 8.4.1
  *
  * @public
  */
-export type MediaBoxChild = MediaHeaderBox | HandlerReferenceBox | MediaInformationBox
-
-/**
- * Media Box - 'mdia' - Container
- *
- * @public
- */
-export type MediaBox = {
+export type MediaBox<V extends IsoInt64 = number> = {
 	type: 'mdia'
-	boxes: MediaBoxChild[]
+	boxes: ParsedIsoBox<V>[]
 }

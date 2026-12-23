@@ -1,18 +1,14 @@
-import type { DataReferenceBox } from './DataReferenceBox.ts'
+import type { IsoInt64 } from '../IsoInt64.ts'
+import type { ParsedIsoBox } from '../ParsedIsoBox.ts'
 
 /**
- * Child boxes of Data Information Box
+ * Data Information Box (`dinf`).
+ *
+ * ISO/IEC 14496-12:2015 - 8.7.1
  *
  * @public
  */
-export type DataInformationBoxChild = DataReferenceBox
-
-/**
- * Data Information Box - 'dinf' - Container
- *
- * @public
- */
-export type DataInformationBox = {
+export type DataInformationBox<V extends IsoInt64 = number> = {
 	type: 'dinf'
-	boxes: DataInformationBoxChild[]
+	boxes: ParsedIsoBox<V>[]
 }

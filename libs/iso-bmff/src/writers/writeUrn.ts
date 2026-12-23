@@ -1,28 +1,34 @@
+import type { IsoBoxWriteCursor } from '../IsoBoxWriteCursor.ts'
 import type { DataEntryUrnBox } from '../boxes/DataEntryUrnBox.ts'
-import { IsoBoxWriteView } from '../IsoBoxWriteView.ts'
+import { beginIsoFullBox } from '../beginIsoFullBox.ts'
+import { writeTerminatedUtf8 } from '../cursor/writeTerminatedUtf8.ts'
+import { endIsoBox } from '../endIsoBox.ts'
 
 /**
- * Write a `DataEntryUrnBox` to an `IsoBoxWriteView`.
+ * Write the `urn ` box (`DataEntryUrnBox`).
  *
- * ISO/IEC 14496-12:2012 - 8.7.2 Data Reference Box
+ * ISO/IEC 14496-12:2015 - 8.7.2
  *
+ * @param cursor - The write cursor
  * @param box - The `DataEntryUrnBox` fields to write
  *
- * @returns An `IsoBoxWriteView` containing the encoded box
+ * @throws RangeError if a value of the box does not fit its field.
+ *
+ * @example
+ * {@includeCode ../../test/writers/writeUrn.test.ts#example}
  *
  * @public
  */
-export function writeUrn(box: DataEntryUrnBox): IsoBoxWriteView {
-	const headerSize = 8
-	const fullBoxSize = 4
-	const nameSize = box.name.length + 1 // null-terminated
-	const locationSize = box.location.length + 1 // null-terminated
-	const totalSize = headerSize + fullBoxSize + nameSize + locationSize
+export function writeUrn(cursor: IsoBoxWriteCursor, box: DataEntryUrnBox): void {
+	const start = beginIsoFullBox(cursor, 'urn ', box.version, box.flags)
 
-	const writer = new IsoBoxWriteView('urn ', totalSize)
-	writer.writeFullBox(box.version, box.flags)
-	writer.writeTerminatedString(box.name)
-	writer.writeTerminatedString(box.location)
+	if (!(box.flags & 0x000001)) {
+		writeTerminatedUtf8(cursor, box.name)
 
-	return writer
+		if (box.location !== undefined) {
+			writeTerminatedUtf8(cursor, box.location)
+		}
+	}
+
+	endIsoBox(cursor, start)
 }

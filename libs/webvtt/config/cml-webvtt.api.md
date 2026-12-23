@@ -65,7 +65,9 @@ export class WebVttParser {
     onregion?: (region: WebVttRegion) => void;
     onstyle?: (style: string) => void;
     ontimestampmap?: (timestampMap: TimestampMap) => void;
-    parse(data?: string, reuseCue?: boolean): WebVttParser;
+    parse(data?: string): WebVttParser;
+    // @deprecated
+    parse(data: string | undefined, reuseCue: boolean): WebVttParser;
 }
 
 // @public

@@ -13,6 +13,42 @@ and this project adheres to
 - `fetchRequester` sends an `HttpRequest` with `fetch` and resolves with an `HttpResponse`. The response has the response text as `data` and every response header in `headers`
 - `HttpRequester`, the type of a function that sends an `HttpRequest` and resolves with an `HttpResponse`
 
+## [1.9.0] - 2026-12-07
+
+### Added
+
+- `decodeUtf8` accepts `DecodeUtf8Options` with `ignoreBom` and `fatal`. The options work like `ignoreBOM` and `fatal` of `TextDecoder`.
+
+### Changed
+
+- `decodeText`, `decodeUtf8`, and `encodeText` create each `TextDecoder` or `TextEncoder` one time, at the first call that needs it. Before, every call created a new one.
+- A bundler can remove the fallback decoder of `decodeText` and `decodeUtf8`. Replace `typeof TextDecoder` with `"function"` at build time. The README shows the configuration for webpack and Rollup.
+- `decodeText` and `decodeUtf8` check for `TextDecoder` only until they have a decoder. On Chrome 53, each call is about 170 ns faster.
+- Without `TextDecoder`, `decodeUtf8` now removes a leading byte order mark by default, like `TextDecoder`. Pass `{ ignoreBom: true }` to keep it.
+- Without `TextDecoder`, `decodeText` now removes a leading byte order mark when the `encoding` option is `UTF_8`, like `TextDecoder`.
+
+## [1.8.0] - 2026-11-17
+
+### Added
+
+- `decodeUtf8` converts UTF-8 bytes in a `DataView` or a `Uint8Array` to a string. Its bundle is smaller than the bundle of `decodeText`.
+
+### Fixed
+
+- Without `TextDecoder`, `decodeText` replaces each invalid UTF-8 byte sequence with U+FFFD, like `TextDecoder`. Before, some sequences gave other characters, and a code point above U+10FFFF threw a `RangeError`.
+- The TSDoc of `encodeText` states that the function needs `TextEncoder`.
+
+## [1.7.1] - 2026-11-16
+
+### Changed
+
+- The README and the `homepage` field of `package.json` now link to the package page on the website, [cml.svta.org/packages/utils](https://cml.svta.org/packages/utils/).
+
+### Fixed
+
+- `roundToEven` now rounds every decimal tie to the even value. `roundToEven(2.0005, 3)` returns `2` instead of `2.001` ([#665](https://github.com/streaming-video-technology-alliance/common-media-library/issues/665))
+- `roundToEven` now rounds a value next to a decimal tie to the nearest value. `roundToEven(0.07050000000000001, 3)` returns `0.071` instead of `0.07` ([#665](https://github.com/streaming-video-technology-alliance/common-media-library/issues/665))
+
 ## [1.7.0] - 2026-10-26
 
 ### Added
@@ -120,7 +156,10 @@ and this project adheres to
 - Convert to mono-repo ([#238](https://github.com/streaming-video-technology-alliance/common-media-library/issues/238))
 - Produce single bundled export for each package ([#260](https://github.com/streaming-video-technology-alliance/common-media-library/issues/260))
 
-[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/utils-v1.7.0...HEAD
+[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/utils-v1.9.0...HEAD
+[1.9.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/utils-v1.8.0...utils-v1.9.0
+[1.8.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/utils-v1.7.1...utils-v1.8.0
+[1.7.1]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/utils-v1.7.0...utils-v1.7.1
 [1.7.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/utils-v1.6.2...utils-v1.7.0
 [1.6.2]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/utils-v1.6.1...utils-v1.6.2
 [1.6.1]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/utils-v1.6.0...utils-v1.6.1

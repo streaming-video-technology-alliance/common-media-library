@@ -1,22 +1,14 @@
-import type { EditBox } from './EditBox.ts'
-import type { MediaBox } from './MediaBox.ts'
-import type { TrackHeaderBox } from './TrackHeaderBox.ts'
-import type { TrackReferenceBox } from './TrackReferenceBox.ts'
-import type { UserDataBox } from './UserDataBox.ts'
+import type { ParsedIsoBox } from '../ParsedIsoBox.ts'
+import type { IsoInt64 } from '../IsoInt64.ts'
 
 /**
- * Child boxes of Track Box
+ * Track Box (`trak`).
+ *
+ * ISO/IEC 14496-12:2015 - 8.3.1
  *
  * @public
  */
-export type TrackBoxChild = TrackHeaderBox | TrackReferenceBox | EditBox | MediaBox | UserDataBox
-
-/**
- * Track Box - 'trak' - Container
- *
- * @public
- */
-export type TrackBox = {
+export type TrackBox<V extends IsoInt64 = number> = {
 	type: 'trak'
-	boxes: TrackBoxChild[]
+	boxes: ParsedIsoBox<V>[]
 }

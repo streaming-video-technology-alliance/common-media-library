@@ -1,16 +1,19 @@
-import type { AudioSampleEntryBox } from '../boxes/AudioSampleEntryBox.ts'
-import type { IsoBoxReadView } from '../IsoBoxReadView.ts'
-import { readAudioSampleEntryBox } from './readAudioSampleEntryBox.ts'
+import type { AudioSampleEntry } from '../boxes/AudioSampleEntry.ts'
+import type { IsoBoxReadCursor } from '../IsoBoxReadCursor.ts'
+import type { IsoInt64 } from '../IsoInt64.ts'
+import { readAudioSampleEntry } from './readAudioSampleEntry.ts'
 
 /**
- * Parse an `AudioSampleEntryBox` from an `IsoBoxReadView`.
+ * Read the `enca` box (`AudioSampleEntry`).
  *
- * @param view - The `IsoBoxReadView` to read data from
+ * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `AudioSampleEntryBox`
+ * @returns A parsed `AudioSampleEntry`, or `undefined` for an entry with a layout that ISO/IEC 14496-12 does not define. `readAudioSampleEntry` has the rules.
  *
  * @public
  */
-export function readEnca(view: IsoBoxReadView): AudioSampleEntryBox<'enca'> {
-	return readAudioSampleEntryBox('enca', view)
+export function readEnca<V extends IsoInt64>(
+	cursor: IsoBoxReadCursor<V>,
+): AudioSampleEntry<'enca', V> | undefined {
+	return readAudioSampleEntry(cursor, 'enca')
 }

@@ -1,10 +1,10 @@
 {
 	"name": "@svta/cml-structured-field-values",
-	"version": "1.1.7",
+	"version": "1.1.8",
 	"description": "RFC8941 Structured Field Values implementation",
 	"license": "Apache-2.0",
 	"type": "module",
-	"homepage": "https://github.com/streaming-video-technology-alliance/common-media-library/tree/main/libs/structured-field-values",
+	"homepage": "https://cml.svta.org/packages/structured-field-values/",
 	"authors": "Casey Occhialini <1508707+littlespex@users.noreply.github.com>",
 	"repository": {
 		"type": "git",
@@ -21,7 +21,7 @@
 	},
 	"files": [
 		"dist/**/*",
-		"NOTICE"
+		"NOTICE.md"
 	],
 	"exports": {
 		".": {

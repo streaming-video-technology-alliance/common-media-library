@@ -1,31 +1,14 @@
-import type { SampleAuxiliaryInformationOffsetsBox } from './SampleAuxiliaryInformationOffsetsBox.ts'
-import type { SampleAuxiliaryInformationSizesBox } from './SampleAuxiliaryInformationSizesBox.ts'
-import type { SampleEncryptionBox } from './SampleEncryptionBox.ts'
-import type { SubsampleInformationBox } from './SubsampleInformationBox.ts'
-import type { TrackFragmentBaseMediaDecodeTimeBox } from './TrackFragmentBaseMediaDecodeTimeBox.ts'
-import type { TrackFragmentHeaderBox } from './TrackFragmentHeaderBox.ts'
-import type { TrackRunBox } from './TrackRunBox.ts'
+import type { ParsedIsoBox } from '../ParsedIsoBox.ts'
+import type { IsoInt64 } from '../IsoInt64.ts'
 
 /**
- * Child boxes of Track Fragment Box
+ * Track Fragment Box (`traf`).
+ *
+ * ISO/IEC 14496-12:2015 - 8.8.6
  *
  * @public
  */
-export type TrackFragmentBoxChild =
-	| TrackFragmentHeaderBox
-	| TrackFragmentBaseMediaDecodeTimeBox
-	| TrackRunBox
-	| SampleAuxiliaryInformationSizesBox
-	| SampleAuxiliaryInformationOffsetsBox
-	| SampleEncryptionBox
-	| SubsampleInformationBox
-
-/**
- * Track Fragment Box - 'traf' - Container
- *
- * @public
- */
-export type TrackFragmentBox = {
+export type TrackFragmentBox<V extends IsoInt64 = number> = {
 	type: 'traf'
-	boxes: TrackFragmentBoxChild[]
+	boxes: ParsedIsoBox<V>[]
 }

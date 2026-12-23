@@ -1,17 +1,19 @@
+import type { IsoInt64 } from '../IsoInt64.ts'
 import type { FullBox } from './FullBox.ts'
 import type { SegmentIndexReference } from './SegmentIndexReference.ts'
 
 /**
- * ISO/IEC 14496-12:2012 - 8.16.3 Segment Index Box
+ * Segment Index Box (`sidx`).
+ *
+ * ISO/IEC 14496-12:2015 - 8.16.3
  *
  * @public
  */
-export type SegmentIndexBox = FullBox & {
+export type SegmentIndexBox<V extends IsoInt64 = number> = FullBox & {
 	type: 'sidx'
 	referenceId: number
 	timescale: number
-	earliestPresentationTime: number
-	firstOffset: number
-	reserved: number
+	earliestPresentationTime: V
+	firstOffset: V
 	references: SegmentIndexReference[]
 }

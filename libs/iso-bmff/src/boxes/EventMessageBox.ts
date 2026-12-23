@@ -1,48 +1,37 @@
+import type { IsoInt64 } from '../IsoInt64.ts'
 import type { FullBox } from './FullBox.ts'
 
 /**
- * Common fields shared by all EMSG box versions (ISO/IEC 23009-1:2014 - 5.10.3.3).
+ * Event Message Box (`emsg`).
+ *
+ * ISO/IEC 23009-1:2022 - 5.10.3.3
+ *
+ * The type is a union on `version`.
+ * A box of version 0 has `presentationTimeDelta`, and a box of version 1 has `presentationTime`.
+ * A test of `version` selects the time field.
  *
  * @public
  */
-export type EventMessageBoxBase = FullBox & {
+export type EventMessageBox<V extends IsoInt64 = number> = {
 	type: 'emsg'
+	/** The URI that identifies the message scheme. The box stores a null-terminated UTF-8 string. */
 	schemeIdUri: string
+	/** The value of the event. The box stores a null-terminated UTF-8 string. */
 	value: string
 	timescale: number
 	eventDuration: number
 	id: number
+	/** The message bytes. The bytes are a view over the input buffer. */
 	messageData: Uint8Array
-}
-
-/**
- * A parsed EMSG (Event Message) box, version 0 (ISO/IEC 23009-1:2014 - 5.10.3.3).
- *
- * @public
- */
-export type EventMessageBoxV0 = EventMessageBoxBase & {
-	version: 0
-	presentationTimeDelta: number
-}
-
-/**
- * A parsed EMSG (Event Message) box, version 1 (ISO/IEC 23009-1:2014 - 5.10.3.3).
- *
- * Version 1 uses a 64-bit absolute presentation time instead of a delta.
- *
- * @public
- */
-export type EventMessageBoxV1 = EventMessageBoxBase & {
-	version: 1
-	presentationTime: number
-}
-
-/**
- * ISO/IEC 23009-1:2014 - 5.10.3.3 Event Message Box
- *
- * Use the `version` discriminant to access version-specific fields
- * ({@link EventMessageBoxV0} or {@link EventMessageBoxV1}).
- *
- * @public
- */
-export type EventMessageBox = EventMessageBoxV0 | EventMessageBoxV1
+} & (
+	| (FullBox<0> & {
+			/** The presentation time relative to the earliest presentation time of the segment. Only a box of version 0 has the field. */
+			presentationTimeDelta: number
+			presentationTime?: undefined
+	  })
+	| (FullBox<1> & {
+			presentationTimeDelta?: undefined
+			/** The 64-bit absolute presentation time. Only a box of version 1 has the field. */
+			presentationTime: V
+	  })
+)

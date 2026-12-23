@@ -1,10 +1,10 @@
 {
 	"name": "@svta/cml-cmaf-ham",
-	"version": "0.25.0",
+	"version": "0.25.1-rc.0",
 	"description": "CMAF Hypothetical Application Model (HAM) functionality",
 	"license": "Apache-2.0",
 	"type": "module",
-	"homepage": "https://github.com/streaming-video-technology-alliance/common-media-library/tree/main/libs/cmaf-ham",
+	"homepage": "https://cml.svta.org/packages/cmaf-ham/",
 	"authors": "Casey Occhialini <1508707+littlespex@users.noreply.github.com>",
 	"repository": {
 		"type": "git",

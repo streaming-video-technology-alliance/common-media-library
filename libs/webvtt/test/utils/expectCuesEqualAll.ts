@@ -8,10 +8,10 @@ import { options } from './options.ts'
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..', '..')
 
 type ExpectedJson = {
-	cues: unknown[]
-	regions: unknown[]
-	styles: unknown[]
-	errors: unknown[]
+	cues?: unknown[]
+	regions?: unknown[]
+	styles?: unknown[]
+	errors?: unknown[]
 }
 
 export async function expectCuesEqualAll(
@@ -28,22 +28,12 @@ export async function expectCuesEqualAll(
 
 	const { cues, regions, styles, errors } = await parseWebVtt(vttText, options)
 
-	for (let i = 0; i < cues.length; i++) {
-		deepEqual(cues[i], json.cues[i], message)
-	}
-
-	for (let i = 0; i < regions.length; i++) {
-		deepEqual(regions[i], json.regions[i], message)
-	}
-
-	for (let i = 0; i < styles.length; i++) {
-		deepEqual(styles[i], json.styles[i], message)
-	}
-
-	const messages = errors.map((error: WebVttParsingError) => error.toString())
-	for (let i = 0; i < errors.length; i++) {
-		deepEqual(messages[i], json.errors[i], message)
-	}
-
-	// deepEqual(cues, json, message);
+	deepEqual(cues, json.cues ?? [], message)
+	deepEqual(regions, json.regions ?? [], message)
+	deepEqual(styles, json.styles ?? [], message)
+	deepEqual(
+		errors.map((error: WebVttParsingError) => error.toString()),
+		json.errors ?? [],
+		message,
+	)
 }
