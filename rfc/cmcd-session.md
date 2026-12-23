@@ -238,7 +238,7 @@ The table maps each member of `CmcdReporter` to the session API. The example in 
 | `CmcdReporter` | Session API |
 |---|---|
 | `new CmcdReporter(config, requester)` | `createCmcdSession(config, requester)` |
-| `sid`, `cid`, `version`, `transmissionMode`, `enabledKeys`, `customHeaderMap`, `eventTargets` | The same names and types |
+| `sid`, `cid`, `version`, `transmissionMode`, `enabledKeys`, `customHeaderMap`, `eventTargets` | The same names. The types are `CmcdSessionRequestReportConfig` and `CmcdSessionEventReportConfig`, without `transform`. |
 | `update(data)` for values that persist | The player keeps the values in a `CmcdSnapshot` object and passes them with each call |
 | The events that `update()` records for `sta`, `pr`, `cid`, `bg`, and `br` | The player compares the new value with the old value, then calls `recordEvent()` |
 | `update({ sid })` | A new session. The player calls `flush()` and `stop()` on the old session. |
@@ -481,9 +481,9 @@ During a migration, a player must not report one `sid` through both APIs. Each A
 
 | API | Minified with gzip |
 |---|---:|
-| `createCmcdSession` | 7246 B |
-| `CmcdReporter` | 8849 B |
-| Both in one bundle | 10928 B |
+| `createCmcdSession` | 7255 B |
+| `CmcdReporter` | 8864 B |
+| Both in one bundle | 10941 B |
 
 | One version 2 request report, Node 24 | Time | Heap |
 |---|---:|---:|
