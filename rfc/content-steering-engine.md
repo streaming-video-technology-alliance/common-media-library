@@ -1,5 +1,5 @@
 ---
-status: draft
+status: accepted
 ---
 
 # RFC: Content steering engine for `@svta/cml-content-steering`
@@ -566,4 +566,8 @@ The engine also fixes bugs in the old code of three players. The integration map
 
 ## Final Decision
 
-Pending review.
+Accepted on 2026-12-23. [Unresolved questions](#unresolved-questions) has the decision on each of the five questions. [Rationale and alternatives](#rationale-and-alternatives) records the design decisions and the alternatives.
+
+One engine gives every player the same implementation of the three specs. Today each player has its own implementation, with the differences that [Motivation](#motivation) shows. The player keeps its own model of the content. The engine is a new export, so the release that adds it has no breaking change. [Drawbacks](#drawbacks) lists the costs, which include the growth of each player bundle.
+
+The implementation is in [#608](https://github.com/streaming-video-technology-alliance/common-media-library/pull/608). `fetchRequester` and `HttpRequester` are in [#609](https://github.com/streaming-video-technology-alliance/common-media-library/pull/609).
