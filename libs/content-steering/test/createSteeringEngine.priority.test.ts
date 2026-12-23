@@ -61,6 +61,12 @@ describe('createSteeringEngine priority', () => {
 		deepEqual(create({ pathway: undefined }).engine.priority, [])
 	})
 
+	it('lists a duplicate pathway ID of the configuration once', () => {
+		const { engine } = create({ pathways: ['CDN-A', 'CDN-B', 'CDN-B', 'CDN-A'] })
+
+		deepEqual(engine.priority, ['CDN-A', 'CDN-B'])
+	})
+
 	it('replaces the priority list with update() and selects', async () => {
 		const { engine, changes } = create(
 			{},

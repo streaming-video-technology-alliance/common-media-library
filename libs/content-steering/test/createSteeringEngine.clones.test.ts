@@ -89,6 +89,16 @@ describe('createSteeringEngine clones', () => {
 		equal(engine.pathway, 'C2')
 	})
 
+	it('ignores a clone whose BASE-ID is its own ID', async () => {
+		const { engine, received } = await receive(
+			manifestWithClones([clone('CDN-C', 'CDN-C')], ['CDN-C', 'CDN-B']),
+		)
+		engine.stop()
+
+		deepEqual(received, [[]])
+		equal(engine.pathway, 'CDN-B')
+	})
+
 	it('ignores clones that are not valid', async () => {
 		const invalid = [
 			clone('C1', 'CDN-X'),

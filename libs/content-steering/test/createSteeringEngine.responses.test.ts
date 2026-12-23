@@ -635,6 +635,16 @@ describe('createSteeringEngine responses', () => {
 			equal(errors[0].retryDelay, DEFAULT_TTL * 1000)
 		})
 
+		it('requests again after the previous TTL when a 429 response has no headers', async () => {
+			const { engine, errors } = setup('hls', { status: 429 })
+
+			await engine.start()
+			engine.stop()
+
+			equal(errors[0].status, 429)
+			equal(errors[0].retryDelay, DEFAULT_TTL * 1000)
+		})
+
 		it('does not change the TTL for HLS', async () => {
 			const { engine, errors } = setup(
 				'hls',

@@ -155,6 +155,18 @@ describe('createSteeringEngine lifecycle', () => {
 		equal(requests.length, 2)
 	})
 
+	it('clears the request timer and the penalty timer on stop()', async () => {
+		const { requester } = createStubRequester(manifestResponse(MANIFEST))
+		const engine = createSteeringEngine(config(requester))
+
+		await engine.start()
+		engine.penalize('CDN-A')
+		equal(vi.getTimerCount(), 2)
+
+		engine.stop()
+		equal(vi.getTimerCount(), 0)
+	})
+
 	it('selects again on start() when a penalty ended while the engine was stopped', async () => {
 		const { requester } = createStubRequester(manifestResponse(MANIFEST))
 		const engine = createSteeringEngine(config(requester, { penalty: 1000 }))

@@ -215,6 +215,7 @@ describe('createSteeringEngine penalties', () => {
 		engine.stop()
 
 		equal(engine.pathway, 'CDN-A')
+		deepEqual(engine.priority, ['CDN-A'])
 		deepEqual(changes, [])
 	})
 
