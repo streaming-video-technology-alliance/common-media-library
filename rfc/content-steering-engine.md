@@ -205,7 +205,7 @@ function onError(error) {
 | `SteeringEngine`, `SteeringEngineConfig`, `SteeringRequester`, `SteeringError` | types |
 | `UriReplacementOptions` | type |
 
-`SteeringProtocol` and `SteeringErrorType` follow the const enum pattern of the repository. Every export of the package has the `@public` release tag. The package gets two peer dependencies. `@svta/cml-utils` provides the `HttpRequest`, `HttpRequester`, `HttpResponse`, and `ValueOf` types, and the package imports only types from it. `@svta/cml-error-codes` provides the two SVTA2070 constants for `code` in `SteeringError`.
+`SteeringProtocol` and `SteeringErrorType` follow the const enum pattern of the repository. Every export of the package has the `@public` release tag. The package gets two peer dependencies. `@svta/cml-utils` provides the `DeepReadonly`, `HttpRequest`, `HttpRequester`, `HttpResponse`, and `ValueOf` types, and the package imports only types from it. `@svta/cml-error-codes` provides the two SVTA2070 constants for `code` in `SteeringError`.
 
 ### Configuration
 
@@ -220,14 +220,14 @@ type SteeringEngineConfig = {
 	requester: SteeringRequester
 	getThroughput?: (pathway: string) => number | undefined // bits per second
 	getReportedPathways?: () => readonly string[]           // DASH only. See Requests
-	acceptClone?: (clone: PathwayClone) => boolean          // false: the engine ignores the clone
+	acceptClone?: (clone: DeepReadonly<PathwayClone>) => boolean // false: the engine ignores the clone
 	onPathwayChange?: (pathway: string) => void
-	onManifest?: (manifest: SteeringManifest, clones: readonly PathwayClone[], context: { readonly url: string, readonly reloadUri: string }) => void
+	onManifest?: (manifest: DeepReadonly<SteeringManifest>, clones: readonly DeepReadonly<PathwayClone>[], context: { readonly url: string, readonly reloadUri: string }) => void
 	onError?: (error: SteeringError) => void
 }
 ```
 
-`createSteeringEngine()` throws a `TypeError` for an invalid configuration. The message names the property, the expected value, and the received value. The checks:
+`createSteeringEngine()` throws a `TypeError` for an invalid configuration. The message names the property, the expected value, and the received value: `createSteeringEngine: requester must be a function, received undefined`. The checks:
 
 - `protocol` is not `'hls'` or `'dash'`.
 - `uri` is not an absolute URI.
@@ -237,6 +237,8 @@ type SteeringEngineConfig = {
 - `requester` is not a function.
 
 The checks of `uri` and `pathways` depend on the Content Description. A player must catch the `TypeError` when the Content Description has, for example, no service locations.
+
+`acceptClone` and `onManifest` must not change their arguments, because the engine keeps the accepted clones. The `DeepReadonly` type rejects a change at any depth. A player can still pass a clone to a function that takes a `PathwayClone`.
 
 ### Engine
 
@@ -359,7 +361,7 @@ type SteeringError =
 
 ### Callback errors
 
-The engine never calls `console`. It handles an exception from a callback like the CMCD session API RFC ([#455](https://github.com/streaming-video-technology-alliance/common-media-library/pull/455)):
+The engine never calls `console`. It handles an exception from a callback like the CMCD session RFC ([#486](https://github.com/streaming-video-technology-alliance/common-media-library/pull/486)), except inside `start()`:
 
 - **With a caller.** A callback that throws inside `penalize()` or `update()` throws to the caller, after the engine has finished the call.
 - **Without a caller.** A callback that throws after a response, in a timer, or inside `start()` goes to `onError` as a `callback` error. The engine continues. For example, it still selects a pathway after `onManifest` throws.
@@ -455,7 +457,7 @@ The package documentation links to the spec versions of this RFC.
 
 | Import | Minified | gzip | brotli |
 |---|---|---|---|
-| `createSteeringEngine` and `applyUriReplacement` | 10.4 KB | 4.2 KB | 3.8 KB |
+| `createSteeringEngine` and `applyUriReplacement` | 10.3 KB | 4.3 KB | 3.9 KB |
 | `applyUriReplacement` only | 1.5 KB | 0.8 KB | 0.7 KB |
 
 The four player spikes of the integration map measured the brotli size of each player bundle in three parts:
@@ -479,7 +481,7 @@ The engine also fixes bugs in the old code of three players. The integration map
 - **Three public layers.** The earlier design proposed 17 new exports in three layers: pure functions, a state processor without I/O, and the engine. No player has asked for the lower layers. A later release can export them without a breaking change, but a later removal is a breaking change.
 - **A processor without I/O.** Each player would implement the timers, the rules for error responses, and the RELOAD-URI resolution. The Motivation table shows that these parts differ the most between the players.
 - **Protocol descriptor objects.** The earlier design used `HLS_CDP` and `DASH_CDP` objects with format callbacks. The protocols differ in behavior as well as format, for example in the 429 rule and the penalty duration. A descriptor would need a callback for each difference. A `protocol` value keeps both behaviors inside the package, where the tests cover them. No third protocol uses content steering today.
-- **A class.** `createSteeringEngine` returns an object type, like `createCmcdSession` in the CMCD session API RFC ([#455](https://github.com/streaming-video-technology-alliance/common-media-library/pull/455)). The implementation can change without a change to the public type.
+- **A class.** `createSteeringEngine` returns an object type, like `createCmcdSession` in the CMCD session RFC ([#486](https://github.com/streaming-video-technology-alliance/common-media-library/pull/486)). The implementation can change without a change to the public type.
 - **An injected scheduler.** Tests use the fake timers of Vitest. A player controls the request timing with `start()` and `stop()`.
 - **Cancellation.** `HttpRequest` has no abort signal. `stop()` ignores late responses instead.
 - **A timeout only in the requester.** The earlier contract required that the promise of the requester settles. A requester without a timeout can break that contract, and the engine then sends no more requests and reports no error. `fetchRequester` has no timeout, and dash.js sets none for its steering requests. A timer in the engine works with every requester.
@@ -490,14 +492,14 @@ The engine also fixes bugs in the old code of three players. The integration map
 - **An engine without `uri`.** hls.js also fails over between redundant streams without content steering. That behavior is not content steering, so this RFC keeps `uri` required.
 - **A second `onPathwayChange` for a changed clone.** `onPathwayChange` means that the selection changed. `onManifest` gives every clone definition, so the player can compare.
 - **Accepted clone IDs as the return value of `onManifest`.** The lint rules of the repository forbid a `void` union. A return type without `void` would reject the usual callback without a `return`. `acceptClone` gives the same control.
-- **Callback errors through `console`.** CML never logs from code that runs in a player. The error rule of the CMCD session API RFC applies instead.
+- **Callback errors through `console`.** CML never logs from code that runs in a player. The rules of [Callback errors](#callback-errors) apply instead.
 
 ## Prior art
 
 - The design record compares the four players of the Motivation table rule by rule, with links to fixed commits.
 - The integration map describes the adoption in each player, with the requester adapters and the changes to the tests.
 - A 2024 prototype by Qualabs, on the `content-steering-refactoring` branch of `qualabs/common-media-library`, added a request function and a URL builder. It was not merged.
-- The `requester` argument of `CmcdReporter` and the CMCD session API RFC use the same function type, with the `HttpRequest` type.
+- `CmcdReporter` and the CMCD session also have a `requester` argument, a function that takes an `HttpRequest`. The CMCD session reads only `status` from the response, so its `requester` has a wider type than `HttpRequester`.
 
 ## Unresolved questions
 
@@ -556,6 +558,11 @@ The engine also fixes bugs in the old code of three players. The integration map
 - v7 (2026-11-03): question 4 is resolved. `SteeringError` has `code`, with the two SVTA2070 constants from `@svta/cml-error-codes`. The size table has the current sizes.
 - v8 (2026-11-03): question 5 is resolved. Every export of the package is `@public`.
 - v9 (2026-12-23): the engine limits the wait for a response to the current TTL, with a minimum of 10 seconds. After that time, it reports a `load` error and sends the next request. Before, a request without a response stopped the requests until `stop()` and `start()`. The text about quotes now names the exception in clause A.2 of the DASH spec.
+- v10 (2026-12-23): changes for consistency with the CMCD session RFC ([#486](https://github.com/streaming-video-technology-alliance/common-media-library/pull/486)):
+  - `acceptClone` and `onManifest` receive `DeepReadonly` data.
+  - The configuration errors have the message form of the CMCD session.
+  - The RFC refers to the accepted CMCD session RFC, which replaces [#455](https://github.com/streaming-video-technology-alliance/common-media-library/pull/455).
+  - The size table has the current sizes.
 
 ## Final Decision
 
