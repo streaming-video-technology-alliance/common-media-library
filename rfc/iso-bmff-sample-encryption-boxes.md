@@ -51,7 +51,7 @@ Four players have such code:
 | dash.js | `src/mss/MssFragmentMoofProcessor.js`, in [PR 5326](https://github.com/Dash-Industry-Forum/dash.js/pull/5326) | Reads `saio`. Writes the three boxes. |
 | moq-playa | `packages/locmaf/src/cmaf-chunk.ts` and `reconstruct.ts` | Reads `senc`. Writes the three boxes. |
 | Shaka Player | `lib/util/mp4_box_parsers.js` | Reads `senc`. |
-| hls.js | `src/utils/mp4-tools.ts` | Changes the bytes of the three boxes in place. |
+| hls.js | `src/utils/mp4-tools.ts` | Changes the sample count of `senc` and `saiz`, and the offsets of `saio`. |
 
 dash.js and moq-playa are the planned callers. PR 5326 already uses this package. Shaka Player and hls.js are evidence of the need, not planned callers.
 
@@ -121,7 +121,7 @@ if (senc) {
 export const bytes = writeIsoBox(moof, config)
 ```
 
-The offset is correct for a `tfhd` box with the `default-base-is-moof` flag. The example does not change `dataOffset` of the `trun` box. The caller must set that field too, because the `moof` box is now larger.
+The offset is correct for a `tfhd` box with the `default-base-is-moof` flag and no `baseDataOffset`. The example does not change `dataOffset` of the `trun` box. The caller must set that field too, because the `moof` box is now larger.
 
 Two cases need other code:
 
@@ -196,7 +196,7 @@ declare function encodeSencSamples(samples: readonly SampleEncryptionSample[]): 
 
 The other readers and writers have the signatures of the existing readers and writers.
 
-The field names are the names of the specifications. `auxInfoType` is a four-character code, as `schemeType` of the `schm` box is. A missing `aux_info_type` of protected content means the scheme type of the track.
+The field names are the names of the specifications. `auxInfoType` is a four-character code, as `schemeType` of the `schm` box is. For protected content, a missing `aux_info_type` means the scheme type of the track. A missing `aux_info_type_parameter` means 0.
 
 The [cursor RFC](iso-bmff-cursor-api.md) lists the count fields of `saiz`, `saio`, and `senc`. This RFC follows the list for `saiz` and `saio`. For `senc`, it replaces the `samples` field of that list with `sampleCount` and `data`. `SampleEncryptionBox` is an exception to rule 1 of [Count fields](iso-bmff-cursor-api.md#count-fields), because `data` does not give the number of samples. The implementation amends the cursor RFC.
 
@@ -224,7 +224,7 @@ The source is clause 7.2 of ISO/IEC 23001-7:2016.
 
 1. `data` contains every byte after `sample_count`. The reader returns a view of the input and copies no bytes.
 2. `readSenc` returns `undefined` for a version other than 0. GPAC reads version 1 with a different layout, for samples with more than one key.
-3. `readSenc` returns `undefined` for a box with flag 0x000001. PIFF 1.1 defines that flag for its `uuid` form of the box. The box then has three more fields before `sample_count`. ISO/IEC 23001-7:2016 does not define the flag.
+3. `readSenc` returns `undefined` for a box with flag 0x000001. PIFF 1.1 defines that flag for its `uuid` form of the box. The box then has three more fields before `sample_count`. ISO/IEC 23001-7:2016 does not define the flag. Clause 4.2.2 of ISO/IEC 14496-12:2026 tells a reader to continue after an unknown flag. This rule is an exception, because the PIFF flag changes the layout.
 4. `writeSenc` does not compare `sampleCount` with `data`. It also does not check the version or flag 0x000001, and it always writes the layout of version 0. To write a box with another layout, pass a raw box.
 
 ### `decodeSencSamples(box, perSampleIvSize)`
@@ -264,7 +264,7 @@ A prototype implements this RFC. The prototype is not part of the RFC. It read 1
 
 ### Costs
 
-Sizes in bytes, in a bundle with `@svta/cml-utils`:
+Sizes in bytes, in a bundle with `@svta/cml-utils`. The bundler is Rolldown with minification, and the gzip level is 9. The "before" sizes are the sizes of commit 319447003 of `main`:
 
 | Export | Minified before | Minified after | gzip before | gzip after |
 |---|---|---|---|---|
@@ -305,11 +305,11 @@ The design has three more results:
 
 - `readSenc` fits in the default configurations.
 - A read and a write keep the bytes, also if the caller does not know the size.
-- A caller that does not need the samples does not pay for them.
+- For a caller that does not need the samples, the read creates no sample objects.
 
 | Alternative | Reason against it |
 |---|---|
-| A factory, `createSencReader(perSampleIvSize)` | One size for the full read. A file with two tracks can have two sizes. The reader cannot be in the default configurations. |
+| A factory, `createSencReader(perSampleIvSize)` | One size for the full read. A file with two tracks can have two sizes, such as 8 and 0. The reader cannot be in the default configurations. |
 | `readSenc` tries the sizes 8, 16, and 0 | A guess can be wrong. The specification gives the size. |
 | `readSenc` finds the size from the `saiz` box | The `saiz` box can be after the `senc` box, and a file can have no `saiz` box. |
 | A `samples` field that the caller fills after the read | A box then has two forms, and `writeSenc` must select one. |
