@@ -96,7 +96,7 @@ The engine sends no request until `start()`. The protocol decides when to call `
 - DASH with `@queryBeforeStart` set to `true`: before playback starts. Set `queryBeforeStart: true`, so the first request has no steering query parameters (DASH spec, step 7). Wait for the promise of `start()` before the player selects a `BaseURL`.
 - DASH in all other cases: after playback starts and the buffer reaches its target level (DASH spec, step 5).
 
-The promise of `start()` resolves when the engine has processed the response. The promise never rejects.
+The promise of `start()` resolves when the engine has processed the response, or when no response arrives in time (see Requests). The promise never rejects.
 
 ### Apply the selected pathway
 
@@ -251,7 +251,7 @@ type SteeringEngine = {
 }
 ```
 
-`pathway` starts as the `pathway` of the configuration. `start()` sends a request if one is due, and otherwise schedules the next request. A request is due on the first call, and when the delay after the last response has passed. Its promise resolves when the engine has processed the response to that request, or at once if no request is due. A second call before `stop()` returns the same promise. `stop()` resolves a pending promise of `start()`.
+`pathway` starts as the `pathway` of the configuration. `start()` sends a request if one is due, and otherwise schedules the next request. A request is due on the first call, and when the delay after the last response has passed. Its promise resolves when the engine has processed the response to that request, or when no response arrives in time. If no request is due, the promise resolves at once. A second call before `stop()` returns the same promise. `stop()` resolves a pending promise of `start()`.
 
 `penalize()` and `update()` select a pathway before they return, so `onPathwayChange` runs synchronously inside them.
 
@@ -276,7 +276,7 @@ The engine calls the requester with `url`, `method: 'GET'`, and `responseType: '
 - `url` is the final URI after redirects. If `url` is absent, the engine uses the request URI.
 - A response without `status` counts as status 200.
 
-The promise must settle, also when the player aborts the request. If the promise never settles, the engine sends no more requests until `stop()` and `start()`. So a player sets a timeout in its requester.
+The engine waits for the promise for the current TTL (see Penalties), and for at least 10 seconds. If the promise does not settle in that time, the engine reports a `load` error and sends the next request at once. The engine ignores a result that arrives later, but it does not cancel the request. The minimum wait keeps steering active when the TTL is shorter than the response time. The default of hls.js is also 10 seconds, for the first byte of a Steering Manifest. If a player waits for the promise of `start()`, its requester needs a shorter timeout, because the first wait is 5 minutes.
 
 `fetchRequester` from `@svta/cml-utils` is a requester that uses `fetch`. A player passes its own requester to use its network stack, its request hooks, and its CMCD data. A `Requester` function from `@svta/cml-request` has a compatible type. For a steering server on another origin, a browser exposes `Retry-After` only if the server lists the header in `Access-Control-Expose-Headers`.
 
@@ -311,6 +311,7 @@ The engine adds two query parameters for the protocol:
 | Status 429 with a valid Retry-After | reports a `load` error. For DASH, the TTL becomes the Retry-After delay, with a minimum of 1 second (DASH spec, step 18) | after the Retry-After delay |
 | Any other status, or a network error | reports a `load` error and keeps its state | after the previous TTL |
 | The promise of the requester resolves to a value that is not an object | reports a `load` error and keeps its state | after the previous TTL |
+| No response in time (see Requests) | reports a `load` error and keeps its state | at once |
 
 A Steering Manifest is valid when all of these conditions are true:
 
@@ -454,7 +455,7 @@ The package documentation links to the spec versions of this RFC.
 
 | Import | Minified | gzip | brotli |
 |---|---|---|---|
-| `createSteeringEngine` and `applyUriReplacement` | 10.3 KB | 4.2 KB | 3.8 KB |
+| `createSteeringEngine` and `applyUriReplacement` | 10.4 KB | 4.2 KB | 3.8 KB |
 | `applyUriReplacement` only | 1.5 KB | 0.8 KB | 0.7 KB |
 
 The four player spikes of the integration map measured the brotli size of each player bundle in three parts:
@@ -481,6 +482,7 @@ The engine also fixes bugs in the old code of three players. The integration map
 - **A class.** `createSteeringEngine` returns an object type, like `createCmcdSession` in the CMCD session API RFC ([#455](https://github.com/streaming-video-technology-alliance/common-media-library/pull/455)). The implementation can change without a change to the public type.
 - **An injected scheduler.** Tests use the fake timers of Vitest. A player controls the request timing with `start()` and `stop()`.
 - **Cancellation.** `HttpRequest` has no abort signal. `stop()` ignores late responses instead.
+- **A timeout only in the requester.** The earlier contract required that the promise of the requester settles. A requester without a timeout can break that contract, and the engine then sends no more requests and reports no error. `fetchRequester` has no timeout, and dash.js sets none for its steering requests. A timer in the engine works with every requester.
 - **A `setPriority()` method.** The `priority` getter returns the effective order, not the list that a player sets. A method named as a pair of the getter would suggest that the getter returns that list. `update({ priority })` keeps one method for every input of the engine.
 - **A `refresh()` method.** dash.js has a public `triggerSteeringRequest()` that always sends a request. The base spec says that the client MUST wait TTL seconds before it reloads. So this RFC has no method to force a request. The dash.js player can map `triggerSteeringRequest()` to `start()`.
 - **A list for `pathway`.** `@defaultServiceLocation` can be a list. The player can pass the first value that is in `pathways`.
@@ -553,6 +555,7 @@ The engine also fixes bugs in the old code of three players. The integration map
   - Penalties defines the current TTL. Tests use the fake timers of Vitest.
 - v7 (2026-11-03): question 4 is resolved. `SteeringError` has `code`, with the two SVTA2070 constants from `@svta/cml-error-codes`. The size table has the current sizes.
 - v8 (2026-11-03): question 5 is resolved. Every export of the package is `@public`.
+- v9 (2026-12-23): the engine limits the wait for a response to the current TTL, with a minimum of 10 seconds. After that time, it reports a `load` error and sends the next request. Before, a request without a response stopped the requests until `stop()` and `start()`.
 
 ## Final Decision
 
