@@ -1,3 +1,4 @@
+import type { DeepReadonly } from '@svta/cml-utils'
 import type { PathwayClone } from './PathwayClone.ts'
 import type { SteeringError } from './SteeringError.ts'
 import type { SteeringManifest } from './SteeringManifest.ts'
@@ -6,7 +7,6 @@ import type { SteeringRequester } from './SteeringRequester.ts'
 
 /**
  * The configuration of a content steering engine.
- *
  *
  * @public
  */
@@ -35,7 +35,6 @@ export type SteeringEngineConfig = {
 
 	/**
 	 * The penalty duration in milliseconds, or `'ttl'` for the current TTL.
-	 * The default is `DEFAULT_PATHWAY_PENALTY` for HLS and `'ttl'` for DASH.
 	 *
 	 * Before the first valid Steering Manifest, the current TTL is
 	 * `DEFAULT_TTL`. Otherwise, the current TTL is the TTL of the last valid
@@ -43,12 +42,16 @@ export type SteeringEngineConfig = {
 	 * delay sets the current TTL. This 429 response can arrive at any time,
 	 * even before the first valid Steering Manifest. The engine never uses a
 	 * current TTL below 1 second.
+	 *
+	 * @defaultValue `DEFAULT_PATHWAY_PENALTY` for HLS, `'ttl'` for DASH
 	 */
 	penalty?: number | 'ttl'
 
 	/**
 	 * When `true`, the first request has no steering query parameters.
 	 * For DASH, set it from `@queryBeforeStart`.
+	 *
+	 * @defaultValue `false`
 	 */
 	queryBeforeStart?: boolean
 
@@ -77,8 +80,9 @@ export type SteeringEngineConfig = {
 	 * clone. The exception then becomes a callback error. The engine calls
 	 * this function for each valid clone of a Steering Manifest, before `onManifest`.
 	 * `update({ pathways })` does not call this function again.
+	 * The function must not change the clone, because the engine keeps it.
 	 */
-	acceptClone?: (clone: PathwayClone) => boolean
+	acceptClone?: (clone: DeepReadonly<PathwayClone>) => boolean
 
 	/**
 	 * Called when the selected pathway changes.
@@ -91,10 +95,12 @@ export type SteeringEngineConfig = {
 	 * object with no changes. `clones` and `engine.priority` hold the
 	 * checked values instead. The context has the URI of the response in
 	 * `url`, and the URI of the next request in `reloadUri`.
+	 * The function must not change the Steering Manifest or the clones,
+	 * because the engine keeps the clones.
 	 */
 	onManifest?: (
-		manifest: SteeringManifest,
-		clones: readonly PathwayClone[],
+		manifest: DeepReadonly<SteeringManifest>,
+		clones: readonly DeepReadonly<PathwayClone>[],
 		context: { readonly url: string; readonly reloadUri: string },
 	) => void
 

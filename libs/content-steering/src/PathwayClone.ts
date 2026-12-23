@@ -3,7 +3,6 @@ import type { UriReplacement } from './UriReplacement.ts'
 /**
  * A pathway clone for content steering.
  *
- *
  * @public
  */
 export type PathwayClone = {

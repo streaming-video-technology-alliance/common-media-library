@@ -3,7 +3,6 @@ import type { PathwayClone } from './PathwayClone.ts'
 /**
  * A manifest for content steering.
  *
- *
  * @public
  */
 export type SteeringManifest = {

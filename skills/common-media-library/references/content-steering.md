@@ -630,7 +630,7 @@ engine.update({ uri: 'https://steering2.example.com/dash?video=42' })
 
 ## Create clones
 
-A Steering Manifest can define pathway clones. A clone copies an existing pathway and changes the host or the query parameters of its URIs. The engine does not create clones. It checks them and makes their IDs selectable. The engine passes the valid clones to `onManifest`. The player creates each clone in its own model and builds the URIs with `applyUriReplacement`. The engine calls `onManifest` before `onPathwayChange`, so a clone exists before the engine selects it. If the player cannot create a clone, `acceptClone` returns `false` for it, and the engine ignores the clone.
+A Steering Manifest can define pathway clones. A clone copies an existing pathway and changes the host or the query parameters of its URIs. The engine does not create clones. It checks them and makes their IDs selectable. The engine passes the valid clones to `onManifest`. The player creates each clone in its own model and builds the URIs with `applyUriReplacement`. The engine calls `onManifest` before `onPathwayChange`, so a clone exists before the engine selects it. If the player cannot create a clone, `acceptClone` returns `false` for it, and the engine ignores the clone. The data of both callbacks is read-only, because the engine keeps the accepted clones.
 
 The example uses the clone of the Content Steering specification, draft-pantos-content-steering, section 8.2:
 
@@ -714,6 +714,7 @@ await engine.start()
 
 ```ts
 
+import { DeepReadonly } from '@svta/cml-utils';
 import { HttpRequester } from '@svta/cml-utils';
 import { SVTA_CONTENT_STEERING_MANIFEST_LOAD_ERROR } from '@svta/cml-error-codes';
 import { SVTA_CONTENT_STEERING_MANIFEST_PARSE_ERROR } from '@svta/cml-error-codes';
@@ -784,9 +785,9 @@ export type SteeringEngineConfig = {
     requester: SteeringRequester;
     getThroughput?: (pathway: string) => number | undefined;
     getReportedPathways?: () => readonly string[];
-    acceptClone?: (clone: PathwayClone) => boolean;
+    acceptClone?: (clone: DeepReadonly<PathwayClone>) => boolean;
     onPathwayChange?: (pathway: string) => void;
-    onManifest?: (manifest: SteeringManifest, clones: readonly PathwayClone[], context: {
+    onManifest?: (manifest: DeepReadonly<SteeringManifest>, clones: readonly DeepReadonly<PathwayClone>[], context: {
         readonly url: string;
         readonly reloadUri: string;
     }) => void;

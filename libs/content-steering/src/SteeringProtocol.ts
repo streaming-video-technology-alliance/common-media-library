@@ -3,14 +3,12 @@ import type { ValueOf } from '@svta/cml-utils'
 /**
  * The HLS protocol for content steering.
  *
- *
  * @public
  */
 export const STEERING_PROTOCOL_HLS = 'hls' as const
 
 /**
  * The DASH protocol for content steering.
- *
  *
  * @public
  */

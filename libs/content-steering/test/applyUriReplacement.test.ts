@@ -219,14 +219,16 @@ describe('applyUriReplacement', () => {
 		it('throws when uri is relative, baseUri is absent, and PARAMS has a key', () => {
 			throws(() => applyUriReplacement('seg/1.m4s', { PARAMS: { token: '1' } }), {
 				name: 'TypeError',
-				message: /uri must be absolute/,
+				message:
+					'applyUriReplacement: uri must be absolute, or baseUri must be an absolute URI, received uri "seg/1.m4s" and baseUri undefined',
 			})
 		})
 
 		it('throws when HOST has a port', () => {
 			throws(() => applyUriReplacement('https://a.example.com/x', { HOST: 'b.example.com:9000' }), {
 				name: 'TypeError',
-				message: /HOST/,
+				message:
+					'applyUriReplacement: HOST must be a hostname without a port, received "b.example.com:9000"',
 			})
 		})
 

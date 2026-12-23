@@ -1,7 +1,6 @@
 /**
  * A content steering engine.
  *
- *
  * @public
  */
 export type SteeringEngine = {

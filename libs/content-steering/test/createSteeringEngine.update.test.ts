@@ -405,11 +405,11 @@ describe('createSteeringEngine update', () => {
 
 		throws(() => engine.update({ uri: '/relative' }), {
 			name: 'TypeError',
-			message: /SteeringEngine\.update: uri must be an absolute URI/,
+			message: 'SteeringEngine.update: uri must be an absolute URI, received "/relative"',
 		})
 		throws(() => engine.update({ pathways: [] }), {
 			name: 'TypeError',
-			message: /SteeringEngine\.update: pathways must be a non-empty array of strings/,
+			message: 'SteeringEngine.update: pathways must be a non-empty array of strings, received []',
 		})
 	})
 

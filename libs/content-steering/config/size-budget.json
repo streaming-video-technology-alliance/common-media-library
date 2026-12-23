@@ -18,20 +18,20 @@
 			"imports": [
 				"createSteeringEngine"
 			],
-			"brotli": 3575
+			"brotli": 3622
 		},
 		"applyUriReplacement": {
 			"imports": [
 				"applyUriReplacement"
 			],
-			"brotli": 742
+			"brotli": 729
 		},
 		"createSteeringEngine+applyUriReplacement": {
 			"imports": [
 				"createSteeringEngine",
 				"applyUriReplacement"
 			],
-			"brotli": 3814
+			"brotli": 3860
 		}
 	}
 }

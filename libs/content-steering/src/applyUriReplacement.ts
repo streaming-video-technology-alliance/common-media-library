@@ -5,7 +5,6 @@ import type { UriReplacement } from './UriReplacement.ts'
 /**
  * Options for `applyUriReplacement`.
  *
- *
  * @public
  */
 export type UriReplacementOptions = {
@@ -71,7 +70,7 @@ export function applyUriReplacement(
 
 		if (hostname === undefined) {
 			throw new TypeError(
-				`applyUriReplacement: HOST must be a hostname without a port. Received '${HOST}'.`,
+				`applyUriReplacement: HOST must be a hostname without a port, received ${JSON.stringify(HOST)}`,
 			)
 		}
 
@@ -109,7 +108,7 @@ function toUrl(uri: string, baseUri: string | undefined): URL {
 		return new URL(uri, baseUri)
 	} catch {
 		throw new TypeError(
-			`applyUriReplacement: uri must be absolute, or baseUri must be an absolute URI. Received uri '${uri}' and baseUri '${baseUri}'.`,
+			`applyUriReplacement: uri must be absolute, or baseUri must be an absolute URI, received uri ${JSON.stringify(uri)} and baseUri ${JSON.stringify(baseUri)}`,
 		)
 	}
 }

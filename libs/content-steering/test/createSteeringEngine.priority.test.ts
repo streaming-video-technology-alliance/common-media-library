@@ -107,7 +107,7 @@ describe('createSteeringEngine priority', () => {
 		// @ts-expect-error - invalid priority list
 		throws(() => engine.update({ priority: [1] }), {
 			name: 'TypeError',
-			message: /SteeringEngine\.update: priority must be an array of strings/,
+			message: 'SteeringEngine.update: priority must be an array of strings, received [1]',
 		})
 	})
 

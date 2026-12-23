@@ -50,55 +50,76 @@ describe('createSteeringEngine', () => {
 			// @ts-expect-error - invalid protocol
 			throws(() => createSteeringEngine(hlsConfig({ protocol: 'smooth' })), {
 				name: 'TypeError',
-				message: /protocol must be 'hls' or 'dash'. Received "smooth"/,
+				message: `createSteeringEngine: protocol must be 'hls' or 'dash', received "smooth"`,
 			})
 		})
 
 		it('throws for a relative uri', () => {
 			throws(() => createSteeringEngine(hlsConfig({ uri: '/steering' })), {
 				name: 'TypeError',
-				message: /uri must be an absolute URI. Received "\/steering"/,
+				message: 'createSteeringEngine: uri must be an absolute URI, received "/steering"',
 			})
 		})
 
 		it('throws for empty pathways', () => {
 			throws(() => createSteeringEngine(hlsConfig({ pathways: [], pathway: undefined })), {
 				name: 'TypeError',
-				message: /pathways must be a non-empty array of strings/,
+				message: 'createSteeringEngine: pathways must be a non-empty array of strings, received []',
 			})
 		})
 
 		it('throws for a pathway that is not in pathways', () => {
 			throws(() => createSteeringEngine(hlsConfig({ pathway: 'CDN-C' })), {
 				name: 'TypeError',
-				message: /pathway must be one of \["CDN-A","CDN-B"\]. Received "CDN-C"/,
+				message: 'createSteeringEngine: pathway must be one of ["CDN-A","CDN-B"], received "CDN-C"',
 			})
 		})
 
 		it('throws for a penalty that is not greater than 0 or not ttl', () => {
-			for (const penalty of [-1, 0, NaN]) {
+			for (const penalty of [-1, 0, NaN, Infinity]) {
 				throws(() => createSteeringEngine(hlsConfig({ penalty })), {
 					name: 'TypeError',
-					message: /penalty must be 'ttl' or a finite number of milliseconds greater than 0/,
+					message: `createSteeringEngine: penalty must be 'ttl' or a finite number of milliseconds greater than 0, received ${penalty}`,
 				})
 			}
 			// @ts-expect-error - penalty must be a number or 'ttl'
 			throws(() => createSteeringEngine(hlsConfig({ penalty: '5m' })), {
 				name: 'TypeError',
-				message:
-					/penalty must be 'ttl' or a finite number of milliseconds greater than 0. Received "5m"/,
+				message: `createSteeringEngine: penalty must be 'ttl' or a finite number of milliseconds greater than 0, received "5m"`,
 			})
 		})
 
 		it('throws for a missing requester', () => {
 			throws(() => createSteeringEngine(hlsConfig({ requester: undefined })), {
 				name: 'TypeError',
-				message: 'createSteeringEngine: requester must be a function. Received undefined.',
+				message: 'createSteeringEngine: requester must be a function, received undefined',
 			})
 			// @ts-expect-error - requester must be a function
 			throws(() => createSteeringEngine(hlsConfig({ requester: 'fetch' })), {
 				name: 'TypeError',
-				message: 'createSteeringEngine: requester must be a function. Received "fetch".',
+				message: 'createSteeringEngine: requester must be a function, received "fetch"',
+			})
+		})
+
+		it('names the parameter for a value that JSON cannot express', () => {
+			const client: { self?: unknown } = {}
+			client.self = client
+
+			// @ts-expect-error - requester must be a function
+			throws(() => createSteeringEngine(hlsConfig({ requester: client })), {
+				name: 'TypeError',
+				message: 'createSteeringEngine: requester must be a function, received [object Object]',
+			})
+			// @ts-expect-error - penalty must be a number or 'ttl'
+			throws(() => createSteeringEngine(hlsConfig({ penalty: 5n })), {
+				name: 'TypeError',
+				message: `createSteeringEngine: penalty must be 'ttl' or a finite number of milliseconds greater than 0, received 5`,
+			})
+			// @ts-expect-error - pathways must be strings
+			throws(() => createSteeringEngine(hlsConfig({ pathways: ['CDN-A', undefined] })), {
+				name: 'TypeError',
+				message:
+					'createSteeringEngine: pathways must be a non-empty array of strings, received ["CDN-A",undefined]',
 			})
 		})
 

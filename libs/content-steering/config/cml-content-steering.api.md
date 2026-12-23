@@ -4,6 +4,7 @@
 
 ```ts
 
+import { DeepReadonly } from '@svta/cml-utils';
 import { HttpRequester } from '@svta/cml-utils';
 import { SVTA_CONTENT_STEERING_MANIFEST_LOAD_ERROR } from '@svta/cml-error-codes';
 import { SVTA_CONTENT_STEERING_MANIFEST_PARSE_ERROR } from '@svta/cml-error-codes';
@@ -74,9 +75,9 @@ export type SteeringEngineConfig = {
     requester: SteeringRequester;
     getThroughput?: (pathway: string) => number | undefined;
     getReportedPathways?: () => readonly string[];
-    acceptClone?: (clone: PathwayClone) => boolean;
+    acceptClone?: (clone: DeepReadonly<PathwayClone>) => boolean;
     onPathwayChange?: (pathway: string) => void;
-    onManifest?: (manifest: SteeringManifest, clones: readonly PathwayClone[], context: {
+    onManifest?: (manifest: DeepReadonly<SteeringManifest>, clones: readonly DeepReadonly<PathwayClone>[], context: {
         readonly url: string;
         readonly reloadUri: string;
     }) => void;

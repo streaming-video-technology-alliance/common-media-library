@@ -13,7 +13,6 @@ import type {
  *
  * `SteeringErrorType` lists the values of `type`.
  *
- *
  * @public
  */
 export type SteeringError =

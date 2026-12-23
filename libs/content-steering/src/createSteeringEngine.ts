@@ -3,9 +3,11 @@ import {
 	SVTA_CONTENT_STEERING_MANIFEST_PARSE_ERROR,
 } from '@svta/cml-error-codes'
 import type { HttpRequest, HttpResponse } from '@svta/cml-utils'
+import { argumentError } from './argumentError.ts'
 import { buildSteeringUri } from './buildSteeringUri.ts'
 import { DEFAULT_PATHWAY_PENALTY } from './DEFAULT_PATHWAY_PENALTY.ts'
 import { DEFAULT_TTL } from './DEFAULT_TTL.ts'
+import { formatValue } from './formatValue.ts'
 import { parseRetryAfter } from './parseRetryAfter.ts'
 import { parseSteeringManifest } from './parseSteeringManifest.ts'
 import type { PathwayClone } from './PathwayClone.ts'
@@ -204,9 +206,7 @@ export function createSteeringEngine(config: SteeringEngineConfig): SteeringEngi
 			nextPriority !== undefined &&
 			(!Array.isArray(nextPriority) || nextPriority.some(id => typeof id !== 'string'))
 		) {
-			throw new TypeError(
-				`SteeringEngine.update: priority must be an array of strings. Received ${JSON.stringify(nextPriority)}.`,
-			)
+			throw argumentError('SteeringEngine.update', 'priority', 'an array of strings', nextPriority)
 		}
 
 		run(true, () => {
@@ -701,19 +701,17 @@ function checkConfig({
 	penalty,
 	requester,
 }: SteeringEngineConfig): void {
+	const caller = 'createSteeringEngine'
+
 	if (protocol !== STEERING_PROTOCOL_HLS && protocol !== STEERING_PROTOCOL_DASH) {
-		throw new TypeError(
-			`createSteeringEngine: protocol must be 'hls' or 'dash'. Received ${JSON.stringify(protocol)}.`,
-		)
+		throw argumentError(caller, 'protocol', `'hls' or 'dash'`, protocol)
 	}
 
-	checkUri('createSteeringEngine', uri)
-	checkPathways('createSteeringEngine', pathways)
+	checkUri(caller, uri)
+	checkPathways(caller, pathways)
 
 	if (pathway !== undefined && !pathways.includes(pathway)) {
-		throw new TypeError(
-			`createSteeringEngine: pathway must be one of ${JSON.stringify(pathways)}. Received ${JSON.stringify(pathway)}.`,
-		)
+		throw argumentError(caller, 'pathway', `one of ${formatValue(pathways)}`, pathway)
 	}
 
 	if (
@@ -721,21 +719,22 @@ function checkConfig({
 		penalty !== 'ttl' &&
 		(typeof penalty !== 'number' || !Number.isFinite(penalty) || penalty <= 0)
 	) {
-		throw new TypeError(
-			`createSteeringEngine: penalty must be 'ttl' or a finite number of milliseconds greater than 0. Received ${JSON.stringify(penalty)}.`,
+		throw argumentError(
+			caller,
+			'penalty',
+			`'ttl' or a finite number of milliseconds greater than 0`,
+			penalty,
 		)
 	}
 
 	if (typeof requester !== 'function') {
-		throw new TypeError(
-			`createSteeringEngine: requester must be a function. Received ${JSON.stringify(requester)}.`,
-		)
+		throw argumentError(caller, 'requester', 'a function', requester)
 	}
 }
 
 function checkUri(caller: string, uri: unknown): void {
 	if (typeof uri !== 'string' || !isAbsoluteUri(uri)) {
-		throw new TypeError(`${caller}: uri must be an absolute URI. Received ${JSON.stringify(uri)}.`)
+		throw argumentError(caller, 'uri', 'an absolute URI', uri)
 	}
 }
 
@@ -745,9 +744,7 @@ function checkPathways(caller: string, pathways: unknown): void {
 		pathways.length === 0 ||
 		pathways.some(id => typeof id !== 'string')
 	) {
-		throw new TypeError(
-			`${caller}: pathways must be a non-empty array of strings. Received ${JSON.stringify(pathways)}.`,
-		)
+		throw argumentError(caller, 'pathways', 'a non-empty array of strings', pathways)
 	}
 }
 

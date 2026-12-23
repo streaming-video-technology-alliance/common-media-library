@@ -1,7 +1,9 @@
 import {
+	applyUriReplacement,
 	createSteeringEngine,
 	SteeringErrorType,
 	type PathwayClone,
+	type SteeringEngineConfig,
 	type SteeringError,
 } from '@svta/cml-content-steering'
 import { deepEqual, equal } from 'node:assert'
@@ -167,6 +169,51 @@ describe('createSteeringEngine clones', () => {
 
 		deepEqual(received, [[]])
 		equal(engine.pathway, 'CDN-A')
+	})
+
+	it('rejects a change of the callback data at compile time', () => {
+		const callbacks: Pick<SteeringEngineConfig, 'acceptClone' | 'onManifest'> = {
+			acceptClone: candidate => {
+				// @ts-expect-error - the clone is read-only
+				candidate.ID = 'other'
+				// @ts-expect-error - the URI replacement is read-only
+				candidate['URI-REPLACEMENT'].HOST = 'other.example.com'
+				return true
+			},
+			onManifest: (manifest, clones) => {
+				// @ts-expect-error - the priority list is read-only
+				manifest['PATHWAY-PRIORITY'][0] = 'CDN-C'
+				// @ts-expect-error - the clones are read-only
+				manifest['PATHWAY-CLONES'] = []
+				// @ts-expect-error - each clone is read-only
+				clones[0].ID = 'other'
+			},
+		}
+
+		equal(typeof callbacks.acceptClone, 'function')
+		equal(typeof callbacks.onManifest, 'function')
+	})
+
+	it('passes a clone to code that takes a PathwayClone', async () => {
+		const uris: string[] = []
+		const build = (item: PathwayClone): string =>
+			applyUriReplacement('https://cdn-a.example.com/1.ts', item['URI-REPLACEMENT'])
+		const { requester } = createStubRequester(manifestWithClones([clone('C1', 'CDN-A')], ['C1']))
+		const engine = createSteeringEngine({
+			protocol: 'hls',
+			uri: 'https://steering.example.com/manifest.json',
+			pathways: ['CDN-A'],
+			pathway: 'CDN-A',
+			requester,
+			onManifest: (_manifest, clones) => {
+				uris.push(...clones.map(build))
+			},
+		})
+
+		await engine.start()
+		engine.stop()
+
+		deepEqual(uris, ['https://backup.example.com/1.ts'])
 	})
 
 	it('refuses a clone when acceptClone throws', async () => {

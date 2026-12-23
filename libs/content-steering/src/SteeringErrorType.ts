@@ -3,7 +3,6 @@ import type { ValueOf } from '@svta/cml-utils'
 /**
  * A Steering Manifest request failed. The error has the SVTA2070 code 2040.
  *
- *
  * @public
  */
 export const STEERING_ERROR_TYPE_LOAD = 'load' as const
@@ -11,14 +10,12 @@ export const STEERING_ERROR_TYPE_LOAD = 'load' as const
 /**
  * A Steering Manifest is not valid. The error has the SVTA2070 code 2041.
  *
- *
  * @public
  */
 export const STEERING_ERROR_TYPE_PARSE = 'parse' as const
 
 /**
  * A callback of the player threw, and no caller can receive the exception.
- *
  *
  * @public
  */

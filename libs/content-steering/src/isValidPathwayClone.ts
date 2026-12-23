@@ -6,7 +6,6 @@ import type { PathwayClone } from './PathwayClone.ts'
  * @param clone - The pathway clone to validate.
  * @returns `true` if the pathway clone is valid, `false` otherwise.
  *
- *
  * @public
  */
 export function isValidPathwayClone(clone: PathwayClone): boolean {

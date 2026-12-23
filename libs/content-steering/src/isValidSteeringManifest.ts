@@ -7,7 +7,6 @@ import type { SteeringManifest } from './SteeringManifest.ts'
  * @param manifest - The steering manifest to validate.
  * @returns `true` if the steering manifest is valid, `false` otherwise.
  *
- *
  * @public
  */
 export function isValidSteeringManifest(manifest: SteeringManifest): boolean {
