@@ -13,7 +13,6 @@ export const CONTAINERS: readonly string[] = [
 	'grpl',
 	'ludt',
 	'mdia',
-	'meco',
 	'mfra',
 	'minf',
 	'moof',

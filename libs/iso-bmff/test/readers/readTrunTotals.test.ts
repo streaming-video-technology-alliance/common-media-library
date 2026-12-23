@@ -20,14 +20,20 @@ describe('readTrunTotals', function () {
 		// #region example
 		const file = load('captions_fragmented.mp4')
 		const trex = seekIsoBox(file, ['moov', 'mvex', 'trex'])
-		const trexDuration = trex ? readTrex(trex).defaultSampleDuration : 0
+		const trackDefaults = trex ? readTrex(trex) : undefined
 		let sampleCount = 0
 		let duration = 0
 
 		for (const traf of seekIsoBoxes(file, ['moof', 'traf'])) {
 			const tfhd = seekIsoBox(traf, ['tfhd'])
+			const fragmentDefaults = tfhd ? readTfhd(tfhd) : undefined
+
+			if (!fragmentDefaults || !trackDefaults) {
+				continue
+			}
+
 			const defaultDuration =
-				(tfhd ? readTfhd(tfhd).defaultSampleDuration : undefined) ?? trexDuration
+				fragmentDefaults.defaultSampleDuration ?? trackDefaults.defaultSampleDuration
 
 			for (const cursor of seekIsoBoxes(traf, ['trun'])) {
 				const totals = readTrunTotals(cursor)
@@ -100,6 +106,16 @@ describe('readTrunTotals', function () {
 
 		assert.ok(offsets > 0)
 		assert.strictEqual(count, 7)
+	})
+
+	it('should read a trun box of an unknown version with the layout of versions 0 and 1', function () {
+		const cursor = seekIsoBox(boxBytes('trun', [2, 1], [0x100, 3], [2, 4], [100, 4], [200, 4]), [
+			'trun',
+		])
+
+		assert.ok(cursor)
+		assert.deepStrictEqual(readTrunTotals(cursor), { sampleCount: 2, totalSampleDuration: 300 })
+		assert.strictEqual(cursor.pos, cursor.end)
 	})
 
 	it('should sum uint32 values at and above 2^31 without a sign or a wrap', function () {

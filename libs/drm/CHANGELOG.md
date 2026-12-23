@@ -8,6 +8,19 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [1.3.0-rc.0] - 2026-12-10
+
+### Changed
+
+- `ensureEncryptedInit` now skips an `stsd` box of version 2 or above, because `readStsd` of `@svta/cml-iso-bmff` 3.0.0 returns `undefined`. If no `stsd` box of the init segment has version 0 or 1, the function returns the input. Earlier releases add the `enca` or `encv` entry to the first `stsd` box of any version ([#807](https://github.com/streaming-video-technology-alliance/common-media-library/pull/807)).
+- `ensureEncryptedInit` now adds no `enca` entry for an audio sample entry with a layout that ISO/IEC 14496-12 does not define. `@svta/cml-iso-bmff` 3.0.0 returns that entry as a raw box, and the function skips a raw box. For a sound description of a QuickTime file, earlier releases write the entry and its `enca` entry with wrong child boxes ([#809](https://github.com/streaming-video-technology-alliance/common-media-library/pull/809)).
+- `ensureEncryptedInit` now adds no `enca` entry for an `AudioSampleEntryV1` in an `stsd` box of version 0. `@svta/cml-iso-bmff` 3.0.0 returns that entry as a raw box. Earlier releases add the `enca` entry ([#809](https://github.com/streaming-video-technology-alliance/common-media-library/pull/809)).
+
+### Fixed
+
+- `ensureEncryptedInit` now returns the source init segment if no sample entry gets an encrypted entry. Earlier releases return the source bytes two times with the default options. An init segment with only an `av01` sample entry is one example ([#811](https://github.com/streaming-video-technology-alliance/common-media-library/pull/811)).
+- The TSDoc of `ensureEncryptedInit` now states that the function skips an audio sample entry that is a raw box. The `@returns` text now names an init segment with no `stsd` box of version 0 or 1 ([#824](https://github.com/streaming-video-technology-alliance/common-media-library/pull/824)).
+
 ## [1.2.0] - 2026-11-29
 
 ### Changed
@@ -151,7 +164,8 @@ and this project adheres to
 - Convert to mono-repo ([#238](https://github.com/streaming-video-technology-alliance/common-media-library/issues/238))
 - Produce single bundled export for each package ([#260](https://github.com/streaming-video-technology-alliance/common-media-library/issues/260))
 
-[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/drm-v1.2.0...HEAD
+[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/drm-v1.3.0-rc.0...HEAD
+[1.3.0-rc.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/drm-v1.2.0...drm-v1.3.0-rc.0
 [1.2.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/drm-v1.1.13...drm-v1.2.0
 [1.1.13]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/drm-v1.1.12...drm-v1.1.13
 [1.1.12]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/drm-v1.1.11...drm-v1.1.12

@@ -12,17 +12,21 @@ import { readTerminatedUtf8 } from '../cursor/readTerminatedUtf8.ts'
  *
  * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `HandlerBox`
+ * @returns A parsed `HandlerBox`, or `undefined` for a box version other than 0
  *
  * @example
  * {@includeCode ../../test/readers/readHdlr.test.ts#example}
  *
  * @public
  */
-export function readHdlr(cursor: IsoBoxReadCursor<IsoInt64>): HandlerBox {
+export function readHdlr(cursor: IsoBoxReadCursor<IsoInt64>): HandlerBox | undefined {
+	if (readUint8(cursor)) {
+		return
+	}
+
 	return {
 		type: 'hdlr',
-		version: readUint8(cursor),
+		version: 0,
 		flags: readUint24(cursor),
 		preDefined: readUint32(cursor),
 		handlerType: readFourCc(cursor),

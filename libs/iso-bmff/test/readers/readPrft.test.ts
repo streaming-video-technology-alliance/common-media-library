@@ -22,7 +22,7 @@ describe('readPrft', function () {
 })
 
 describe('readPrft versions', function () {
-	for (const version of [0, 1, 2]) {
+	for (const version of [0, 1]) {
 		it(`should read the fields of a version ${version} box`, function () {
 			const [box] = readIsoBoxes(prftBox(version), { readers: { prft: readPrft } })
 

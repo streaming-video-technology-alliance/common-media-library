@@ -6,8 +6,8 @@ import type { FullBox } from './FullBox.ts'
  *
  * ISO/IEC 14496-12:2015 - 8.3.2
  *
- * The `flags` field holds the values 0x000001 (track enabled), 0x000002 (track in movie),
- * 0x000004 (track in preview), and 0x000008 (size is aspect ratio).
+ * The `flags` field holds `TKHD_TRACK_ENABLED` (0x000001), `TKHD_TRACK_IN_MOVIE` (0x000002),
+ * `TKHD_TRACK_IN_PREVIEW` (0x000004), and `TKHD_TRACK_SIZE_IS_ASPECT_RATIO` (0x000008).
  *
  * @public
  */

@@ -1,4 +1,3 @@
-import type { AdditionalMetadataContainerBox } from './boxes/AdditionalMetadataContainerBox.ts'
 import type { DataInformationBox } from './boxes/DataInformationBox.ts'
 import type { EditBox } from './boxes/EditBox.ts'
 import type { GroupsListBox } from './boxes/GroupsListBox.ts'
@@ -13,8 +12,8 @@ import type { ProtectionSchemeInfoBox } from './boxes/ProtectionSchemeInfoBox.ts
 import type { RestrictedSchemeInfoBox } from './boxes/RestrictedSchemeInfoBox.ts'
 import type { SampleTableBox } from './boxes/SampleTableBox.ts'
 import type { SchemeInformationBox } from './boxes/SchemeInformationBox.ts'
-import type { SubTrack } from './boxes/SubTrack.ts'
-import type { SubTrackDefinition } from './boxes/SubTrackDefinition.ts'
+import type { SubTrackBox } from './boxes/SubTrackBox.ts'
+import type { SubTrackDefinitionBox } from './boxes/SubTrackDefinitionBox.ts'
 import type { TrackBox } from './boxes/TrackBox.ts'
 import type { TrackFragmentBox } from './boxes/TrackFragmentBox.ts'
 import type { TrackGroupBox } from './boxes/TrackGroupBox.ts'
@@ -34,7 +33,6 @@ export type IsoBoxContainerMap<V extends IsoInt64 = number> = {
 	grpl: GroupsListBox<V>
 	ludt: LoudnessBox<V>
 	mdia: MediaBox<V>
-	meco: AdditionalMetadataContainerBox<V>
 	mfra: MovieFragmentRandomAccessBox<V>
 	minf: MediaInformationBox<V>
 	moof: MovieFragmentBox<V>
@@ -44,8 +42,8 @@ export type IsoBoxContainerMap<V extends IsoInt64 = number> = {
 	schi: SchemeInformationBox<V>
 	sinf: ProtectionSchemeInfoBox<V>
 	stbl: SampleTableBox<V>
-	strd: SubTrackDefinition<V>
-	strk: SubTrack<V>
+	strd: SubTrackDefinitionBox<V>
+	strk: SubTrackBox<V>
 	traf: TrackFragmentBox<V>
 	trak: TrackBox<V>
 	tref: TrackReferenceBox<V>

@@ -31,7 +31,7 @@ export function getId3Frames(id3Data: Uint8Array): Id3Frame[] {
 		}
 		// skip past ID3 header
 		offset += HEADER_FOOTER_SIZE
-		const end = offset + size
+		const end = Math.min(offset + size, id3Data.length)
 		// loop through frames in the ID3 tag
 		while (offset + FRAME_SIZE < end) {
 			const frameData: RawId3Frame = getId3FrameData(id3Data.subarray(offset))

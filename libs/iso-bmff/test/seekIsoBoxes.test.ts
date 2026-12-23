@@ -61,7 +61,7 @@ describe('seekIsoBoxes', function () {
 		const segment = await readFile(new URL('./fixtures/captions_fragmented.mp4', import.meta.url))
 
 		const times = seekIsoBoxes(segment, ['moof', 'traf', 'tfdt']).map(
-			cursor => readTfdt(cursor).baseMediaDecodeTime,
+			cursor => readTfdt(cursor)?.baseMediaDecodeTime,
 		)
 		// #endregion example
 
@@ -250,11 +250,11 @@ describe('seekIsoBoxes', function () {
 		const buffer = bytes.buffer.slice(bytes.byteOffset + 3, bytes.byteOffset + bytes.length)
 
 		assert.deepStrictEqual(
-			seekIsoBoxes(view, TFDT_PATH).map(cursor => readTfdt(cursor).baseMediaDecodeTime),
+			seekIsoBoxes(view, TFDT_PATH).map(cursor => readTfdt(cursor)?.baseMediaDecodeTime),
 			expected,
 		)
 		assert.deepStrictEqual(
-			seekIsoBoxes(buffer, TFDT_PATH).map(cursor => readTfdt(cursor).baseMediaDecodeTime),
+			seekIsoBoxes(buffer, TFDT_PATH).map(cursor => readTfdt(cursor)?.baseMediaDecodeTime),
 			expected,
 		)
 	})
@@ -277,7 +277,7 @@ describe('seekIsoBoxes', function () {
 			expected.map(cursor => [cursor.start, cursor.pos, cursor.end]),
 		)
 		assert.deepStrictEqual(
-			cursors.map(cursor => readTfdt(cursor).baseMediaDecodeTime),
+			cursors.map(cursor => readTfdt(cursor)?.baseMediaDecodeTime),
 			tfdtTimes('captions_fragmented.mp4'),
 		)
 	})
@@ -341,10 +341,10 @@ describe('seekIsoBoxes', function () {
 
 		assert.ok(cursor)
 
-		const time = readTfdt(cursor).baseMediaDecodeTime
+		const time = readTfdt(cursor)?.baseMediaDecodeTime
 
 		expectType<Equal<typeof cursors, IsoBoxReadCursor<bigint>[]>>(true)
-		expectType<Equal<typeof time, bigint>>(true)
+		expectType<Equal<typeof time, bigint | undefined>>(true)
 		assert.strictEqual(time, BigInt(tfdtTimes('mss_moof_tfdt.mp4')[0] ?? -1))
 	})
 
@@ -363,7 +363,7 @@ describe('seekIsoBoxes', function () {
 		assert.strictEqual(tfdt.readers, readers)
 		assert.strictEqual(tfdt.int64, readInt64AsBigInt)
 		assert.strictEqual(
-			readTfdt(tfdt).baseMediaDecodeTime,
+			readTfdt(tfdt)?.baseMediaDecodeTime,
 			BigInt(tfdtTimes('mss_moof_tfdt.mp4')[0] ?? -1),
 		)
 	})

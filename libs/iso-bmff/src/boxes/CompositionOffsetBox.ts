@@ -11,8 +11,9 @@ import type { FullBox } from './FullBox.ts'
 export type CompositionOffsetBox = FullBox & {
 	type: 'ctts'
 	/**
-	 * The entry count of a box of version 2 or above. These versions have no entries.
+	 * The entry count that `writeCtts` writes for a box of version 2 or above. These versions have no entries.
 	 * For version 0 or 1, the field is `undefined`, and the count is the length of `entries`.
+	 * `readCtts` returns only a box of version 0 or 1.
 	 */
 	entryCount?: number
 	entries: CompositionOffsetEntry[]

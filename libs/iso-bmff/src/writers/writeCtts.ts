@@ -10,7 +10,7 @@ import { endIsoBox } from '../endIsoBox.ts'
  *
  * ISO/IEC 14496-12:2015 - 8.6.1.3
  *
- * For a box of version 2 or above, the writer writes `entryCount` and no entries.
+ * For a box of version 2 or above, the writer writes `entryCount` and no entries. `readCtts` returns no box of those versions.
  *
  * @param cursor - The write cursor
  * @param box - The `CompositionOffsetBox` fields to write

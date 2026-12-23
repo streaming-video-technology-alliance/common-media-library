@@ -7,6 +7,8 @@
  * The header of a `uuid` box has 16 more bytes for `usertype`.
  *
  * Use the function in a loop over sibling boxes that has no read cursor. `nextIsoBox` does the same step with a read cursor.
+ * The function does not know the depth of a list, so the caller selects `end`.
+ * The functions with a read cursor treat a box with `size` 0 in the child list of a box as a truncated box.
  *
  * @param view - The data.
  * @param at - The position of the first byte of the box. The position must be an integer of 0 or more.

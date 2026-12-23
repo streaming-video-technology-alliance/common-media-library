@@ -16,12 +16,19 @@ import { readWideUint } from '../cursor/readWideUint.ts'
  *
  * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `SegmentIndexBox`
+ * @returns A parsed `SegmentIndexBox`, or `undefined` for a box version above 1
  *
  * @public
  */
-export function readSidx<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): SegmentIndexBox<V> {
+export function readSidx<V extends IsoInt64>(
+	cursor: IsoBoxReadCursor<V>,
+): SegmentIndexBox<V> | undefined {
 	const version = readUint8(cursor)
+
+	if (version > 1) {
+		return
+	}
+
 	const flags = readUint24(cursor)
 	const size = version === 0 ? 4 : 8
 	const referenceId = readUint32(cursor)

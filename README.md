@@ -14,7 +14,7 @@ Guides:
 - [CML and coding agents](https://cml.svta.org/guide/llms)
 - `@svta/cml-cmcd`: [User Guide](https://cml.svta.org/packages/cmcd/guides/user-guide), [Validation Guide](https://cml.svta.org/packages/cmcd/guides/validation-guide), [Report Recorder Guide](https://cml.svta.org/packages/cmcd/guides/report-recorder-guide)
 - `@svta/cml-c2pa`: [Manifest Box Validation](https://cml.svta.org/packages/c2pa/guides/manifest-box-validation), [VSI/EMSG Validation](https://cml.svta.org/packages/c2pa/guides/vsi-validation), [VOD Merkle Validation](https://cml.svta.org/packages/c2pa/guides/merkle-validation), [Results and Error Codes](https://cml.svta.org/packages/c2pa/guides/results-and-error-codes)
-- `@svta/cml-iso-bmff`: [Reading Boxes](https://cml.svta.org/packages/iso-bmff/guides/reading-boxes), [Writing Boxes](https://cml.svta.org/packages/iso-bmff/guides/writing-boxes), [Utilities](https://cml.svta.org/packages/iso-bmff/guides/utilities), [Migrating to Version 2](https://cml.svta.org/packages/iso-bmff/guides/migrating-to-v2)
+- `@svta/cml-iso-bmff`: [Reading Boxes](https://cml.svta.org/packages/iso-bmff/guides/reading-boxes), [Writing Boxes](https://cml.svta.org/packages/iso-bmff/guides/writing-boxes), [Utilities](https://cml.svta.org/packages/iso-bmff/guides/utilities), [Migrating to Version 2](https://cml.svta.org/packages/iso-bmff/guides/migrating-to-v2), [Migrating to Version 3](https://cml.svta.org/packages/iso-bmff/guides/migrating-to-v3)
 
 The [releases page](https://cml.svta.org/releases/) lists the changelog entries of every package.
 

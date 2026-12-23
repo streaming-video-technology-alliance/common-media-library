@@ -1,5 +1,5 @@
 import { getId3Frames, toArrayBuffer } from '@svta/cml-id3'
-import { deepEqual, deepStrictEqual } from 'node:assert'
+import { deepEqual, deepStrictEqual, strictEqual } from 'node:assert'
 import { describe, it } from 'vite-plus/test'
 import { DATA, DATA_BYTES, DATA_UINT8 } from './data/DATA.ts'
 import { INFO, INFO_BYTES } from './data/INFO.ts'
@@ -9,6 +9,38 @@ import { generateId3, generateId3Frame } from './utils/id3Generator.ts'
 describe('getId3Frames', () => {
 	it('no valid data produces empty output', () => {
 		deepStrictEqual(getId3Frames(new Uint8Array([])), [])
+	})
+
+	it('stops at the end of the data when the declared tag size is larger', () => {
+		// counts the subarray calls the frame loop makes on the input
+		class CountingArray extends Uint8Array {
+			calls = 0
+			override subarray(begin?: number, end?: number): Uint8Array<ArrayBuffer> {
+				this.calls++
+				return new Uint8Array(this.buffer, this.byteOffset, this.length).subarray(begin, end)
+			}
+		}
+		// 10-byte header, no frames, synchsafe size 65536
+		const header = new CountingArray([0x49, 0x44, 0x33, 0x04, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00])
+		deepStrictEqual(getId3Frames(header), [])
+		strictEqual(header.calls, 0)
+	})
+
+	it('returns the valid frame when the bytes after it are missing', () => {
+		const id3 = createId3('PRIV', new Uint8Array([...INFO_BYTES, 0x00, ...DATA_BYTES]))
+		// declare 100 more bytes than the tag holds
+		const size = id3.length - 10 + 100
+		id3[6] = (size >>> 21) & 0x7f
+		id3[7] = (size >>> 14) & 0x7f
+		id3[8] = (size >>> 7) & 0x7f
+		id3[9] = size & 0x7f
+		deepEqual(getId3Frames(id3), [
+			{
+				key: 'PRIV',
+				info: INFO,
+				data: DATA_UINT8.buffer,
+			},
+		])
 	})
 
 	it('parse an APIC frame with image data', () => {

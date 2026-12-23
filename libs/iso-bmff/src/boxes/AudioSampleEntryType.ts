@@ -1,7 +1,7 @@
 /**
  * The types of audio sample entry box that the package names.
  *
- * The default configuration has a reader and a writer for `mp4a` and `enca` only.
+ * The default configuration has a reader and a writer for each type.
  *
  * @public
  */

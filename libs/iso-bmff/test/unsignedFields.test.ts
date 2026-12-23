@@ -26,7 +26,7 @@ const VALUES: [name: string, bytes: Uint8Array, paths: string[]][] = [
 	['ftyp', boxBytes('ftyp', [0x69736f6d, 4], ALL), ['minorVersion']],
 	['imda', boxBytes('imda', ALL), ['imdaIdentifier']],
 	['mfhd', boxBytes('mfhd', [0, 4], ALL), ['sequenceNumber']],
-	['mfro', boxBytes('mfro', [0, 4], ALL), ['mfraSize']],
+	['mfro', boxBytes('mfro', [0, 4], ALL), ['parentSize']],
 	[
 		'mvhd',
 		boxBytes('mvhd', [0, 4], [0, 4], [0, 4], ALL, new Uint8Array(80), ALL),
@@ -61,7 +61,7 @@ const VALUES: [name: string, bytes: Uint8Array, paths: string[]][] = [
 		// The length sizes are 3, so each number has 4 bytes.
 		'tfra',
 		boxBytes('tfra', [0, 4], ALL, [0x3f, 4], [1, 4], [0, 4], [0, 4], ALL, ALL, ALL),
-		['trackId', 'entries.0.trafNumber', 'entries.0.trunNumber', 'entries.0.sampleNumber'],
+		['trackId', 'entries.0.trafNumber', 'entries.0.trunNumber', 'entries.0.sampleDelta'],
 	],
 	['tkhd', boxBytes('tkhd', [0, 4], [0, 4], [0, 4], ALL, new Uint8Array(68)), ['trackId']],
 	[

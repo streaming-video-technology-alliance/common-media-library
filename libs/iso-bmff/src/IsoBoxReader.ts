@@ -7,6 +7,7 @@ import type { IsoInt64 } from './IsoInt64.ts'
  *
  * The position is the first byte after the box header. For a `uuid` box, the position is the first byte of `usertype`.
  * The result is the complete box with its `type` field.
+ * A reader can also return `undefined`. A function that reads a list of boxes then returns a raw box.
  * The type parameter `V` is the type of the 64-bit integer fields of the cursor that the reader accepts.
  *
  * @public
@@ -14,4 +15,4 @@ import type { IsoInt64 } from './IsoInt64.ts'
 export type IsoBoxReader<
 	B extends { type: IsoBoxType } = { type: IsoBoxType },
 	V extends IsoInt64 = number,
-> = (cursor: IsoBoxReadCursor<V>, type: B['type']) => B
+> = (cursor: IsoBoxReadCursor<V>, type: B['type']) => B | undefined

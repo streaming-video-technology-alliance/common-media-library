@@ -17,12 +17,19 @@ import { readWideInt } from '../cursor/readWideInt.ts'
  *
  * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `EditListBox`
+ * @returns A parsed `EditListBox`, or `undefined` for a box version above 1
  *
  * @public
  */
-export function readElst<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): EditListBox<V> {
+export function readElst<V extends IsoInt64>(
+	cursor: IsoBoxReadCursor<V>,
+): EditListBox<V> | undefined {
 	const version = readUint8(cursor)
+
+	if (version > 1) {
+		return
+	}
+
 	const flags = readUint24(cursor)
 	const size = version === 1 ? 8 : 4
 	const entryCount = readUint32(cursor)
@@ -30,7 +37,7 @@ export function readElst<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): EditL
 
 	for (let i = 0; i < entryCount; i++) {
 		entries.push({
-			segmentDuration: readWideUint(cursor, size),
+			editDuration: readWideUint(cursor, size),
 			mediaTime: readWideInt(cursor, size),
 			mediaRateInteger: readInt16(cursor),
 			mediaRateFraction: readInt16(cursor),

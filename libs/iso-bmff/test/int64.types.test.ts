@@ -662,15 +662,19 @@ describe('int64 option types', function () {
 
 		bigCursor.pos += 8
 		numCursor.pos += 8
-		assert.strictEqual(readTfdt(bigCursor).baseMediaDecodeTime, EXACT)
-		assert.strictEqual(readTfdt(numCursor).baseMediaDecodeTime, ROUNDED)
+		assert.strictEqual(readTfdt(bigCursor)?.baseMediaDecodeTime, EXACT)
+		assert.strictEqual(readTfdt(numCursor)?.baseMediaDecodeTime, ROUNDED)
 		bigCursor.pos += 8
 		numCursor.pos += 8
-		assert.strictEqual(readMfhd(bigCursor).sequenceNumber, 7)
-		assert.strictEqual(readMfhd(numCursor).sequenceNumber, 7)
+		assert.strictEqual(readMfhd(bigCursor)?.sequenceNumber, 7)
+		assert.strictEqual(readMfhd(numCursor)?.sequenceNumber, 7)
 
-		expectType<Equal<ReturnType<typeof readTfdt<bigint>>['baseMediaDecodeTime'], bigint>>(true)
-		expectType<Equal<ReturnType<typeof readTfdt<number>>['baseMediaDecodeTime'], number>>(true)
+		expectType<
+			Equal<NonNullable<ReturnType<typeof readTfdt<bigint>>>['baseMediaDecodeTime'], bigint>
+		>(true)
+		expectType<
+			Equal<NonNullable<ReturnType<typeof readTfdt<number>>>['baseMediaDecodeTime'], number>
+		>(true)
 	})
 
 	it('16. passes a box of either mode to the writers', function () {
@@ -839,12 +843,17 @@ describe('int64 option types', function () {
 
 	it('20d. gives the return type of a built-in reader a mode with a type argument', function () {
 		// The return type of a generic reader with no type argument has the fields of either mode.
-		expectType<Equal<ReturnType<typeof readTfdt>['baseMediaDecodeTime'], number | bigint>>(true)
-		expectType<Equal<ReturnType<typeof readTfdt<number>>, TrackFragmentBaseMediaDecodeTimeBox>>(
-			true,
-		)
 		expectType<
-			Equal<ReturnType<typeof readTfdt<bigint>>, TrackFragmentBaseMediaDecodeTimeBox<bigint>>
+			Equal<NonNullable<ReturnType<typeof readTfdt>>['baseMediaDecodeTime'], number | bigint>
+		>(true)
+		expectType<
+			Equal<ReturnType<typeof readTfdt<number>>, TrackFragmentBaseMediaDecodeTimeBox | undefined>
+		>(true)
+		expectType<
+			Equal<
+				ReturnType<typeof readTfdt<bigint>>,
+				TrackFragmentBaseMediaDecodeTimeBox<bigint> | undefined
+			>
 		>(true)
 		assert.strictEqual(typeof readTfdt, 'function')
 	})

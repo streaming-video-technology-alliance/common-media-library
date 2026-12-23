@@ -7,6 +7,13 @@ import type { IsoInt64 } from './IsoInt64.ts'
 import { CONTAINERS } from './utils/CONTAINERS.ts'
 import { writeContainerBox } from './utils/writeContainerBox.ts'
 
+function ownWriter(
+	map: Record<string, IsoBoxWriter<never>>,
+	key: string,
+): IsoBoxWriter<never> | undefined {
+	return Object.prototype.hasOwnProperty.call(map, key) ? map[key] : undefined
+}
+
 /**
  * Writes boxes at the position of a write cursor, with the writers of the cursor.
  *
@@ -48,7 +55,7 @@ export function writeChildBoxes(
 		}
 
 		const type: string = box.type
-		const writer = map?.[type] || map?.[type.trim()] // url and urn boxes have a trailing space in their type field
+		const writer = map && (ownWriter(map, type) || ownWriter(map, type.trim())) // url and urn boxes have a trailing space in their type field
 
 		if (writer) {
 			writer(cursor, box as never)

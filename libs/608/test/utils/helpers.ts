@@ -16,7 +16,9 @@ export function parseSegment(file: Buffer): {
 	const trun = seekIsoBox(moof, ['traf', 'trun'])
 	ok(trun, 'traf or trun box not found or truncated')
 
-	const { dataOffset, samples: records } = readTrun(trun)
+	const box = readTrun(trun)
+	ok(box, 'trun box has an unknown version')
+	const { dataOffset, samples: records } = box
 	ok(dataOffset !== undefined, 'trun box has no data_offset')
 	ok(records, 'trun box has no sample records')
 	const mdatBodyStart = moof.start + dataOffset

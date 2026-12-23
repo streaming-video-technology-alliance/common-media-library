@@ -50,15 +50,6 @@ describe('readCtts versions', function () {
 		assert.deepStrictEqual(box.entries, [{ sampleCount: 1, sampleOffset: -2 }])
 	})
 
-	it('should read entry_count and no entries for a version 2 box', function () {
-		const [box] = readIsoBoxes(cttsBox(2), { readers: { ctts: readCtts } })
-
-		assert.ok(isIsoBoxType('ctts', box))
-		assert.strictEqual(box.version, 2)
-		assert.strictEqual(box.entryCount, 1)
-		assert.deepStrictEqual(box.entries, [])
-	})
-
 	it('should set entryCount to undefined for a version 0 or 1 box', function () {
 		for (const version of [0, 1]) {
 			const [box] = readIsoBoxes(cttsBox(version), { readers: { ctts: readCtts } })

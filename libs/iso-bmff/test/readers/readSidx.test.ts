@@ -2,7 +2,7 @@ import { assert, describe, isIsoBoxType, it, readIsoBoxes, readSidx } from '../u
 import { sidxBox } from '../util/versionBoxes.ts'
 
 describe('readSidx', function () {
-	for (const version of [0, 1, 2]) {
+	for (const version of [0, 1]) {
 		it(`should read the fields of a version ${version} box`, function () {
 			const [box] = readIsoBoxes(sidxBox(version), { readers: { sidx: readSidx } })
 

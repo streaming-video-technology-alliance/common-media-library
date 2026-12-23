@@ -20,7 +20,11 @@ import {
 import { expectType, type Equal } from './util/expectType.ts'
 
 /** A tfdt reader that adds a field to the built-in box type. */
-const readTfdtExact = (cursor: IsoBoxReadCursor) => ({ ...readTfdt(cursor), exact: true })
+const readTfdtExact = (cursor: IsoBoxReadCursor) => {
+	const box = readTfdt(cursor)
+
+	return box && { ...box, exact: true }
+}
 
 /** A tfdt reader with a 64-bit field of another type than the built-in box type. */
 const readTfdt64 = (cursor: IsoBoxReadCursor) => {
@@ -168,10 +172,11 @@ describe('readIsoBoxes', function () {
 		const bytes = new Uint8Array([
 			0x00, 0x00, 0x00, 0x0c, 0x75, 0x72, 0x6c, 0x20, 0x00, 0x00, 0x00, 0x01,
 		])
-		const readUrlCustom = (cursor: IsoBoxReadCursor) => ({
-			...readUrl(cursor),
-			custom: true,
-		})
+		const readUrlCustom = (cursor: IsoBoxReadCursor) => {
+			const url = readUrl(cursor)
+
+			return url && { ...url, custom: true }
+		}
 
 		// The read also finds a reader by the trimmed type.
 		const [box] = readIsoBoxes(bytes.buffer, { readers: { url: readUrlCustom } })

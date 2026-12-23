@@ -13,14 +13,18 @@ import { readWideUint } from '../cursor/readWideUint.ts'
  *
  * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `MovieExtendsHeaderBox`
+ * @returns A parsed `MovieExtendsHeaderBox`, or `undefined` for a box version above 1
  *
  * @public
  */
 export function readMehd<V extends IsoInt64>(
 	cursor: IsoBoxReadCursor<V>,
-): MovieExtendsHeaderBox<V> {
+): MovieExtendsHeaderBox<V> | undefined {
 	const version = readUint8(cursor)
+
+	if (version > 1) {
+		return
+	}
 
 	return {
 		type: 'mehd',

@@ -5,7 +5,7 @@ import type { FullBox } from './FullBox.ts'
 /**
  * Edit List Box (`elst`).
  *
- * ISO/IEC 14496-12:2015 - 8.6.6
+ * ISO/IEC 14496-12:2026 - 8.6.6
  *
  * @public
  */

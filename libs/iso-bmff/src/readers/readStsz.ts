@@ -14,15 +14,18 @@ import { readUint32 } from '../cursor/readUint32.ts'
  *
  * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `SampleSizeBox`
+ * @returns A parsed `SampleSizeBox`, or `undefined` for a box version other than 0
  *
  * @example
  * {@includeCode ../../test/readers/readStsz.test.ts#example}
  *
  * @public
  */
-export function readStsz(cursor: IsoBoxReadCursor<IsoInt64>): SampleSizeBox {
-	const version = readUint8(cursor)
+export function readStsz(cursor: IsoBoxReadCursor<IsoInt64>): SampleSizeBox | undefined {
+	if (readUint8(cursor)) {
+		return
+	}
+
 	const flags = readUint24(cursor)
 	const sampleSize = readUint32(cursor)
 	const sampleCount = readUint32(cursor)
@@ -30,7 +33,7 @@ export function readStsz(cursor: IsoBoxReadCursor<IsoInt64>): SampleSizeBox {
 	if (sampleSize !== 0) {
 		return {
 			type: 'stsz',
-			version,
+			version: 0,
 			flags,
 			sampleSize,
 			sampleCount,
@@ -46,7 +49,7 @@ export function readStsz(cursor: IsoBoxReadCursor<IsoInt64>): SampleSizeBox {
 
 	return {
 		type: 'stsz',
-		version,
+		version: 0,
 		flags,
 		sampleSize,
 		sampleCount: undefined,

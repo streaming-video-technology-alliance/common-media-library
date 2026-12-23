@@ -9,14 +9,18 @@ import { readUint24 } from '../cursor/readUint24.ts'
  *
  * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `SubtitleMediaHeaderBox`
+ * @returns A parsed `SubtitleMediaHeaderBox`, or `undefined` for a box version other than 0
  *
  * @public
  */
-export function readSthd(cursor: IsoBoxReadCursor<IsoInt64>): SubtitleMediaHeaderBox {
+export function readSthd(cursor: IsoBoxReadCursor<IsoInt64>): SubtitleMediaHeaderBox | undefined {
+	if (readUint8(cursor)) {
+		return
+	}
+
 	return {
 		type: 'sthd',
-		version: readUint8(cursor),
+		version: 0,
 		flags: readUint24(cursor),
 	}
 }

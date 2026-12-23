@@ -13,5 +13,6 @@ export type TrackExtendsBox = FullBox & {
 	defaultSampleDescriptionIndex: number
 	defaultSampleDuration: number
 	defaultSampleSize: number
+	/** The default flags of a sample. `decodeSampleFlags` returns the fields of the value. */
 	defaultSampleFlags: number
 }

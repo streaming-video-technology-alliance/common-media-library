@@ -13,15 +13,18 @@ import { readUint32 } from '../cursor/readUint32.ts'
  *
  * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `SampleToChunkBox`
+ * @returns A parsed `SampleToChunkBox`, or `undefined` for a box version other than 0
  *
  * @example
  * {@includeCode ../../test/readers/readStsc.test.ts#example}
  *
  * @public
  */
-export function readStsc(cursor: IsoBoxReadCursor<IsoInt64>): SampleToChunkBox {
-	const version = readUint8(cursor)
+export function readStsc(cursor: IsoBoxReadCursor<IsoInt64>): SampleToChunkBox | undefined {
+	if (readUint8(cursor)) {
+		return
+	}
+
 	const flags = readUint24(cursor)
 	const entryCount = readUint32(cursor)
 	const entries: SampleToChunkEntry[] = []
@@ -36,7 +39,7 @@ export function readStsc(cursor: IsoBoxReadCursor<IsoInt64>): SampleToChunkBox {
 
 	return {
 		type: 'stsc',
-		version,
+		version: 0,
 		flags,
 		entries,
 	}

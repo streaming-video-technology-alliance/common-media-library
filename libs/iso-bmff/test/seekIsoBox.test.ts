@@ -42,7 +42,7 @@ describe('seekIsoBox', function () {
 		const segment = await readFile(new URL('./fixtures/mss_moof_tfdt.mp4', import.meta.url))
 
 		const cursor = seekIsoBox(segment, ['moof', 'traf', 'tfdt'])
-		const time = cursor ? readTfdt(cursor).baseMediaDecodeTime : null
+		const time = cursor ? readTfdt(cursor)?.baseMediaDecodeTime : null
 		// #endregion example
 
 		assert.strictEqual(time, tfdtTime())
@@ -70,9 +70,9 @@ describe('seekIsoBox', function () {
 
 		assert.ok(cursor)
 
-		const time = readTfdt(cursor).baseMediaDecodeTime
+		const time = readTfdt(cursor)?.baseMediaDecodeTime
 
-		expectType<Equal<typeof time, bigint>>(true)
+		expectType<Equal<typeof time, bigint | undefined>>(true)
 		assert.strictEqual(time, BigInt(tfdtTime()))
 	})
 
@@ -101,7 +101,7 @@ describe('seekIsoBox', function () {
 		assert.strictEqual(cursor.start, expected.start)
 		assert.strictEqual(cursor.pos, expected.pos)
 		assert.strictEqual(cursor.end, expected.end)
-		assert.strictEqual(readTfdt(cursor).baseMediaDecodeTime, tfdtTime())
+		assert.strictEqual(readTfdt(cursor)?.baseMediaDecodeTime, tfdtTime())
 	})
 
 	it('should search from the position of a cursor and not move that cursor', function () {
@@ -128,7 +128,7 @@ describe('seekIsoBox', function () {
 
 		assert.ok(tfdt)
 		expectType<Equal<typeof tfdt, IsoBoxReadCursor<bigint>>>(true)
-		assert.strictEqual(readTfdt(tfdt).baseMediaDecodeTime, BigInt(tfdtTime()))
+		assert.strictEqual(readTfdt(tfdt)?.baseMediaDecodeTime, BigInt(tfdtTime()))
 		assert.strictEqual(cursor.pos, 0)
 	})
 

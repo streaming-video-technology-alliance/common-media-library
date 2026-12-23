@@ -21,6 +21,10 @@ export function writeKind(cursor: IsoBoxWriteCursor, box: KindBox): void {
 	const start = beginIsoFullBox(cursor, 'kind', box.version, box.flags)
 
 	writeTerminatedUtf8(cursor, box.schemeUri)
-	writeTerminatedUtf8(cursor, box.value)
+
+	if (box.value !== undefined) {
+		writeTerminatedUtf8(cursor, box.value)
+	}
+
 	endIsoBox(cursor, start)
 }

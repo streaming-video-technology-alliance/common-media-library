@@ -16,15 +16,20 @@ import { readWideUint } from '../cursor/readWideUint.ts'
  *
  * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `ChunkLargeOffsetBox`
+ * @returns A parsed `ChunkLargeOffsetBox`, or `undefined` for a box version other than 0
  *
  * @example
  * {@includeCode ../../test/readers/readCo64.test.ts#example}
  *
  * @public
  */
-export function readCo64<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): ChunkLargeOffsetBox<V> {
-	const version = readUint8(cursor)
+export function readCo64<V extends IsoInt64>(
+	cursor: IsoBoxReadCursor<V>,
+): ChunkLargeOffsetBox<V> | undefined {
+	if (readUint8(cursor)) {
+		return
+	}
+
 	const flags = readUint24(cursor)
 	const entryCount = readUint32(cursor)
 	const chunkOffset: V[] = []
@@ -35,7 +40,7 @@ export function readCo64<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): Chunk
 
 	return {
 		type: 'co64',
-		version,
+		version: 0,
 		flags,
 		chunkOffset,
 	}

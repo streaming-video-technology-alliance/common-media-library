@@ -12,15 +12,18 @@ import { readUint32 } from '../cursor/readUint32.ts'
  *
  * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `ChunkOffsetBox`
+ * @returns A parsed `ChunkOffsetBox`, or `undefined` for a box version other than 0
  *
  * @example
  * {@includeCode ../../test/readers/readStco.test.ts#example}
  *
  * @public
  */
-export function readStco(cursor: IsoBoxReadCursor<IsoInt64>): ChunkOffsetBox {
-	const version = readUint8(cursor)
+export function readStco(cursor: IsoBoxReadCursor<IsoInt64>): ChunkOffsetBox | undefined {
+	if (readUint8(cursor)) {
+		return
+	}
+
 	const flags = readUint24(cursor)
 	const entryCount = readUint32(cursor)
 	const chunkOffset: number[] = []
@@ -31,7 +34,7 @@ export function readStco(cursor: IsoBoxReadCursor<IsoInt64>): ChunkOffsetBox {
 
 	return {
 		type: 'stco',
-		version,
+		version: 0,
 		flags,
 		chunkOffset,
 	}

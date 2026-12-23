@@ -130,7 +130,6 @@ describe('readTrun versions', function () {
 	const offsets = [
 		[0, 0xfffffffe],
 		[1, -2],
-		[2, -2],
 	]
 
 	for (const [version, offset] of offsets) {

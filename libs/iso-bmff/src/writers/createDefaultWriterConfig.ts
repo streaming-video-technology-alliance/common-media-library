@@ -41,6 +41,7 @@ import { writeSidx } from './writeSidx.ts'
 import { writeSkip } from './writeSkip.ts'
 import { writeSmhd } from './writeSmhd.ts'
 import { writeSsix } from './writeSsix.ts'
+import { writeSsrt } from './writeSsrt.ts'
 import { writeStco } from './writeStco.ts'
 import { writeSthd } from './writeSthd.ts'
 import { writeStsc } from './writeStsc.ts'
@@ -133,6 +134,7 @@ export function createDefaultWriterConfig(): Required<IsoBoxWriteConfig> {
 			skip: writeSkip,
 			smhd: writeSmhd,
 			ssix: writeSsix,
+			ssrt: writeSsrt,
 			stco: writeStco,
 			sthd: writeSthd,
 			stsc: writeStsc,

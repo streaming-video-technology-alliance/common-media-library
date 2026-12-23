@@ -33,6 +33,8 @@ export type TrackRunTotals = {
  * For a box with no sample durations, multiply `sampleCount` by the default sample duration.
  * That default comes from the `tfhd` box. If the `tfhd` box has no default, it comes from the `trex` box.
  *
+ * The function reads a `trun` box of every version, with the layout of versions 0 and 1.
+ *
  * The function moves the cursor past the sample records. The total is a `number`.
  * A total above 2^53 - 1 loses precision. Each duration is at most 2^32 - 1.
  * So only a box with more than 2^21 samples can have a total above 2^53 - 1.

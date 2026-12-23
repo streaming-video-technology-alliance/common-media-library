@@ -44,10 +44,12 @@ export function record<C extends { readers?: object }>(config: C): C {
 			const box = reader(cursor, boxType)
 			const { view, start, end, pos } = cursor
 
-			sources.set(box, {
-				bytes: new Uint8Array(view.buffer, view.byteOffset + start, end - start),
-				remaining: end - pos,
-			})
+			if (box) {
+				sources.set(box, {
+					bytes: new Uint8Array(view.buffer, view.byteOffset + start, end - start),
+					remaining: end - pos,
+				})
+			}
 
 			return box
 		}

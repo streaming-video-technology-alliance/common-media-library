@@ -1,10 +1,10 @@
-import type { SubTrack } from '../boxes/SubTrack.ts'
+import type { SubTrackBox } from '../boxes/SubTrackBox.ts'
 import type { IsoBoxReadCursor } from '../IsoBoxReadCursor.ts'
 import { readChildBoxes } from '../readChildBoxes.ts'
 import type { IsoInt64 } from '../IsoInt64.ts'
 
 /**
- * Read the `strk` box (`SubTrack`).
+ * Read the `strk` box (`SubTrackBox`).
  *
  * The `readers` map does not need an entry for the `strk` box type.
  * `readIsoBoxes` returns the same box with this reader and without this reader.
@@ -14,11 +14,11 @@ import type { IsoInt64 } from '../IsoInt64.ts'
  *
  * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `SubTrack`
+ * @returns A parsed `SubTrackBox`
  *
  * @public
  */
-export function readStrk<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): SubTrack<V> {
+export function readStrk<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): SubTrackBox<V> {
 	return {
 		type: 'strk',
 		boxes: readChildBoxes(cursor),

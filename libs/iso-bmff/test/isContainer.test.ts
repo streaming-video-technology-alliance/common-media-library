@@ -10,13 +10,12 @@ import {
 	readIsoBoxes,
 	readUint8,
 	writeIsoBoxes,
-	type AdditionalMetadataContainerBox,
 	type GroupsListBox,
 	type IsoBoxReadCursor,
 	type IsoBoxReader,
 	type IsoRawBox,
 	type ParsedIsoBox,
-	type SubTrack,
+	type SubTrackBox,
 	type TrackFragmentBox,
 	type UserDataBox,
 } from './util/box.ts'
@@ -195,18 +194,14 @@ describe('isContainer', function () {
 		assert.strictEqual(count, 1)
 	})
 
-	it('types each child of the udta, grpl, strk, and meco boxes as ParsedIsoBox', function () {
+	it('types each child of the udta, grpl, and strk boxes as ParsedIsoBox', function () {
 		expectType<Equal<UserDataBox['boxes'][number], ParsedIsoBox>>(true)
 		expectType<Equal<GroupsListBox['boxes'][number], ParsedIsoBox>>(true)
-		expectType<Equal<SubTrack['boxes'][number], ParsedIsoBox>>(true)
-		expectType<Equal<AdditionalMetadataContainerBox['boxes'][number], ParsedIsoBox>>(true)
+		expectType<Equal<SubTrackBox['boxes'][number], ParsedIsoBox>>(true)
 
 		expectType<Equal<UserDataBox<bigint>['boxes'][number], ParsedIsoBox<bigint>>>(true)
 		expectType<Equal<GroupsListBox<bigint>['boxes'][number], ParsedIsoBox<bigint>>>(true)
-		expectType<Equal<SubTrack<bigint>['boxes'][number], ParsedIsoBox<bigint>>>(true)
-		expectType<
-			Equal<AdditionalMetadataContainerBox<bigint>['boxes'][number], ParsedIsoBox<bigint>>
-		>(true)
+		expectType<Equal<SubTrackBox<bigint>['boxes'][number], ParsedIsoBox<bigint>>>(true)
 	})
 
 	it('takes the result of a custom reader', function () {

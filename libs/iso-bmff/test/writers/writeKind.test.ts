@@ -1,5 +1,15 @@
 import { writeWith } from '../util/writeWith.ts'
-import { assert, describe, it, writeIsoBox, writeKind, type KindBox } from '../util/box.ts'
+import {
+	assert,
+	describe,
+	isIsoBoxType,
+	it,
+	readIsoBoxes,
+	readKind,
+	writeIsoBox,
+	writeKind,
+	type KindBox,
+} from '../util/box.ts'
 
 describe('writeKind', function () {
 	it('should write a KindBox correctly', function () {
@@ -71,5 +81,37 @@ describe('writeKind', function () {
 			new Uint8Array(writer.buffer),
 			new Uint8Array([0, 0, 0, 15, 107, 105, 110, 100, 0, 0, 0, 0, 0, 97, 0]),
 		)
+	})
+
+	it('should write only the schemeUri for a box object with no value', function () {
+		const bytes = writeWith(writeKind, { type: 'kind', version: 0, flags: 0, schemeUri: 'urn:a' })
+
+		// size (18), type (kind), version and flags, then the schemeUri (urn:a) and a null terminator
+		assert.deepStrictEqual(
+			bytes,
+			new Uint8Array([0, 0, 0, 18, 107, 105, 110, 100, 0, 0, 0, 0, 117, 114, 110, 58, 97, 0]),
+		)
+	})
+
+	it('should keep the bytes of a box with a schemeUri and no value', function () {
+		const input = new Uint8Array([
+			0, 0, 0, 18, 107, 105, 110, 100, 0, 0, 0, 0, 117, 114, 110, 58, 97, 0,
+		])
+		const [box] = readIsoBoxes(input, { readers: { kind: readKind } })
+
+		assert.ok(isIsoBoxType('kind', box))
+		assert.strictEqual(box.value, undefined)
+		assert.deepStrictEqual(writeWith(writeKind, box), input)
+	})
+
+	it('should keep the bytes of a box with an empty value', function () {
+		const input = new Uint8Array([
+			0, 0, 0, 19, 107, 105, 110, 100, 0, 0, 0, 0, 117, 114, 110, 58, 97, 0, 0,
+		])
+		const [box] = readIsoBoxes(input, { readers: { kind: readKind } })
+
+		assert.ok(isIsoBoxType('kind', box))
+		assert.strictEqual(box.value, '')
+		assert.deepStrictEqual(writeWith(writeKind, box), input)
 	})
 })

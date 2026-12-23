@@ -11,7 +11,7 @@ import {
 import { prftBox } from '../util/versionBoxes.ts'
 
 describe('writePrft', function () {
-	for (const version of [0, 1, 2]) {
+	for (const version of [0, 1]) {
 		it(`should write the source bytes after a read of a version ${version} box`, function () {
 			const source = prftBox(version)
 			const [box] = readIsoBoxes(source, { readers: { prft: readPrft } })

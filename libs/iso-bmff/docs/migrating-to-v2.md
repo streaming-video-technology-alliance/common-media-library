@@ -49,7 +49,7 @@ console.log(tfdt?.baseMediaDecodeTime);
 | `readVlab`, `readPayl`, `readIden`, and `readSttg` stop at a null byte | The readers read to the end of the box. A box from release 1.0.7 or earlier gives a trailing U+0000. |
 | A `co64` or `stz2` box with the default readers has no fields | The box has `chunkOffset`, or `fieldSize` and `entrySize` |
 | A `ludt`, `rinf`, `strd`, or `trgr` box has `view` and no `boxes` field | The four types are in `CONTAINERS`. The box has its child boxes in `boxes`. |
-| An error `Truncated box` from a custom reader | The error reaches the caller of `readIsoBoxes`. A truncated box stops the read with no error. |
+| An error `Truncated box` from a custom reader. `readIsoBoxes` throws a `RangeError` when the data ends inside the `size`, `type`, or `largesize` field of a top-level box. | The error of the custom reader reaches the caller of `readIsoBoxes`. A truncated box stops the read with no error, also when the data ends inside a box header. In version 2.1.0 or later, the option `truncated: 'throw'` gives a `RangeError` before a truncated box. See [Throwing for an incomplete box](reading-boxes.md#throwing-for-an-incomplete-box). |
 
 `seekIsoBox` reads one box without a read of the other boxes. Use it in place of a full read when your code needs one box, such as `tfdt`. See [Reading one box](reading-boxes.md#reading-one-box).
 
@@ -187,8 +187,6 @@ The table shows the replacement for each member of `IsoBoxWriteView`:
 | `writer.writeUint(value, 8)` | `writeWideUint(cursor, value, 8)` |
 | `writer.writeInt(value, 1)`, `2`, `4` | `writeInt8`, `writeInt16`, `writeInt32` |
 | `writer.writeInt(value, 8)` | `writeWideInt(cursor, value, 8)` |
-| `writer.writeUint64(value)` | `writeUint64(cursor, value)` |
-| `writer.writeWideUint(value, size)`, `writer.writeWideInt(value, size)` | `writeWideUint(cursor, value, size)`, `writeWideInt(cursor, value, size)` |
 | `writer.writeTemplate(value, 2)`, `writer.writeTemplate(value, 4)` | `writeTemplate16(cursor, value)`, `writeTemplate32(cursor, value)` |
 | `writer.writeString(code)` for a four-character code | `writeFourCc(cursor, code)` |
 | `writer.writeString(text)` for ASCII text | `writeUtf8(cursor, text)` |
@@ -216,7 +214,7 @@ The names of the box types, entry types, and fields follow the names of the spec
 | `ProtectionSchemeInformationBox` | `ProtectionSchemeInfoBox` |
 | `TrackKindBox` | `KindBox` |
 | `SubsampleInformationBox` | `SubSampleInformationBox` |
-| `SubTrackBox` | `SubTrack` |
+| `SubTrackBox` | `SubTrack`. Version 3.0.0 names the type `SubTrackBox` again. For a migration to version 3.0.0, skip this rename. See [Renamed types](migrating-to-v3.md#renamed-types). |
 | `SampleEntryBox`, `AudioSampleEntryBox`, `VisualSampleEntryBox` | `SampleEntry`, `AudioSampleEntry`, `VisualSampleEntry` |
 | `writeAudioSampleEntryBox` | `writeAudioSampleEntry` |
 | `writeVisualSampleEntryBox` | `writeVisualSampleEntry` |
@@ -231,7 +229,7 @@ The names of the box types, entry types, and fields follow the names of the spec
 | `IsoBoxReadViewConfig`, `IsoBoxWriteViewConfig` | `IsoBoxReadConfig`, `IsoBoxWriteConfig` |
 | `defaultReaderConfig`, `defaultWriterConfig` | `createDefaultReaderConfig`, `createDefaultWriterConfig` |
 
-A field rename changes the keys of a reader result. The compiler does not report code that reads a field with a string key.
+A field rename changes the keys of a reader result. The compiler reports an old field name on a typed box. With a string key, such as `entry["channelcount"]`, the compiler reports the name only with the `noImplicitAny` option. The `strict` option includes that option. The compiler does not report an old field name on a value of the type `any`. At run time, a read of an old field name returns `undefined`.
 
 ### Removed exports
 
@@ -273,7 +271,7 @@ A field rename changes the keys of a reader result. The compiler does not report
 | `sampleDependencyTable: number[]` of `sdtp` | A `Uint8Array`, a view of the input. Wrap a list in `new Uint8Array(...)`. |
 | `entryCount` of `stts`, `stsc`, `stco`, `stss`, and `subs` | The length of the list: `entries`, `chunkOffset`, or `sampleNumber` |
 | `subsampleCount` of a `subs` entry | `subsamples.length` |
-| `entryCount` of a `ctts` box of version 0 or 1 | `entries.length`. A box of version 2 or above keeps `entryCount`. |
+| `entryCount` of a `ctts` box of version 0 or 1 | `entries.length`. A box of version 2 or above keeps `entryCount`. In version 3.0.0, `readCtts` returns `undefined` for a box of those versions. |
 | `sampleCount` of a `stsz` box with a `sampleSize` of 0 | `entrySize.length`. A box with a `sampleSize` above 0 keeps `sampleCount`. |
 | `entryCount` of `co64`, `sampleCount` of `stz2` | `chunkOffset.length`, `entrySize.length` |
 | `entryCount` of `elst` | `entries.length` |
@@ -297,6 +295,8 @@ The compiler does not report these changes.
 | `balance` of `smhd` is 256 for full right and 65280 for full left | 1 for full right and -1 for full left. The value 256 throws a `RangeError`. |
 | A `rate`, `volume`, `layer`, `alternateGroup`, or `matrix` entry of -1 reads as 65535 | The value reads as -1 |
 | A fixed-point field with a fraction reads a wrong value, such as 8193 for 1.5 | The field reads 1.5 |
+| The `emsg`, `hdlr`, `url `, `urn `, and `schm` readers give one character for each byte of a string. The writers write one byte for each character. | The readers and writers use UTF-8 for `schemeIdUri`, `value`, `name`, `location`, and `schemeUri`. A string with only ASCII characters does not change. |
+| `findIsoBox`, `filterIsoBoxes`, and `traverseIsoBoxes` do not reach the entries of `stsd` and `dref` | If the readers map has `readStsd` or `readDref`, the functions reach those entries. A predicate for the type of an entry, such as `hvc1`, now matches that entry. |
 | A reader omits the key of a field that the box does not have, such as `sampleDuration` of a `trun` sample or `presentationTime` of `emsg` | Every key is present, with `undefined` for an absent field. `"presentationTime" in box` is always `true`, so test the value for `undefined`. A spread of the box over default values sets each absent field to `undefined`. |
 
 ### Changed types

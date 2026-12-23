@@ -304,7 +304,7 @@ describe('int64 option', function () {
 		assert.ok(isIsoBoxType('elst', other))
 		assert.strictEqual(parsed.entries[0].mediaTime, BigInt(-1))
 		assert.strictEqual(parsed.entries[1].mediaTime, min)
-		assert.strictEqual(other.entries[0].segmentDuration, max)
+		assert.strictEqual(other.entries[0].editDuration, max)
 		assert.strictEqual(other.entries[0].mediaTime, max)
 		assert.strictEqual(other.entries[1].mediaTime, -HIGH)
 		assert.strictEqual(parsed.entries[0].mediaRateInteger, 1)
@@ -322,7 +322,7 @@ describe('int64 option', function () {
 		assert.ok(parsed)
 		assert.ok(isIsoBoxType('elst', parsed))
 		assert.deepStrictEqual(
-			parsed.entries.map(entry => [entry.segmentDuration, entry.mediaTime]),
+			parsed.entries.map(entry => [entry.editDuration, entry.mediaTime]),
 			[
 				[BigInt(1), BigInt(-1)],
 				[BigInt(0xffffffff), BigInt(-2147483648)],

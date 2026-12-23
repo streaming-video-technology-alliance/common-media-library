@@ -11,14 +11,18 @@ import { readTerminatedUtf8 } from '../cursor/readTerminatedUtf8.ts'
  *
  * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `LabelBox`
+ * @returns A parsed `LabelBox`, or `undefined` for a box version other than 0
  *
  * @public
  */
-export function readLabl(cursor: IsoBoxReadCursor<IsoInt64>): LabelBox {
+export function readLabl(cursor: IsoBoxReadCursor<IsoInt64>): LabelBox | undefined {
+	if (readUint8(cursor)) {
+		return
+	}
+
 	return {
 		type: 'labl',
-		version: readUint8(cursor),
+		version: 0,
 		flags: readUint24(cursor),
 		labelId: readUint16(cursor),
 		language: readTerminatedUtf8(cursor),

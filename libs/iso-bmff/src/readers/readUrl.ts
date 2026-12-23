@@ -10,17 +10,21 @@ import { readTerminatedUtf8 } from '../cursor/readTerminatedUtf8.ts'
  *
  * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `DataEntryUrlBox`
+ * @returns A parsed `DataEntryUrlBox`, or `undefined` for a box version other than 0
  *
  * @example
  * {@includeCode ../../test/readers/readUrl.test.ts#example}
  *
  * @public
  */
-export function readUrl(cursor: IsoBoxReadCursor<IsoInt64>): DataEntryUrlBox {
+export function readUrl(cursor: IsoBoxReadCursor<IsoInt64>): DataEntryUrlBox | undefined {
+	if (readUint8(cursor)) {
+		return
+	}
+
 	return {
 		type: 'url ',
-		version: readUint8(cursor),
+		version: 0,
 		flags: readUint24(cursor),
 		location: cursor.pos < cursor.end ? readTerminatedUtf8(cursor) : undefined,
 	}

@@ -14,14 +14,18 @@ import { readWideUint } from '../cursor/readWideUint.ts'
  *
  * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `ProducerReferenceTimeBox`
+ * @returns A parsed `ProducerReferenceTimeBox`, or `undefined` for a box version above 1
  *
  * @public
  */
 export function readPrft<V extends IsoInt64>(
 	cursor: IsoBoxReadCursor<V>,
-): ProducerReferenceTimeBox<V> {
+): ProducerReferenceTimeBox<V> | undefined {
 	const version = readUint8(cursor)
+
+	if (version > 1) {
+		return
+	}
 
 	return {
 		type: 'prft',

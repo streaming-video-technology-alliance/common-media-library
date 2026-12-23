@@ -10,14 +10,18 @@ import { readUint32 } from '../cursor/readUint32.ts'
  *
  * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `MovieFragmentHeaderBox`
+ * @returns A parsed `MovieFragmentHeaderBox`, or `undefined` for a box version other than 0
  *
  * @public
  */
-export function readMfhd(cursor: IsoBoxReadCursor<IsoInt64>): MovieFragmentHeaderBox {
+export function readMfhd(cursor: IsoBoxReadCursor<IsoInt64>): MovieFragmentHeaderBox | undefined {
+	if (readUint8(cursor)) {
+		return
+	}
+
 	return {
 		type: 'mfhd',
-		version: readUint8(cursor),
+		version: 0,
 		flags: readUint24(cursor),
 		sequenceNumber: readUint32(cursor),
 	}

@@ -4,6 +4,7 @@ import type { IsoBoxType } from './IsoBoxType.ts'
  * A box with no reader, as its bytes.
  *
  * `readIsoBoxes` returns a raw box for a box with no reader and a type outside `CONTAINERS`.
+ * `readIsoBoxes` also returns a raw box if the reader of the box returns `undefined`.
  * `writeIsoBoxes` copies the bytes of a raw box unchanged.
  *
  * @public

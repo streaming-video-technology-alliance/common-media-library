@@ -23,7 +23,7 @@ export const ELST_V1: Uint8Array<ArrayBuffer> = new Uint8Array([
 	0x00,
 	0x00,
 	0x03,
-	0xe8, // entries[0].segmentDuration = 1000
+	0xe8, // entries[0].editDuration = 1000
 	0xff,
 	0xff,
 	0xff,
@@ -43,7 +43,7 @@ export const ELST_V1: Uint8Array<ArrayBuffer> = new Uint8Array([
 	0x00,
 	0x00,
 	0x03,
-	0xe8, // entries[1].segmentDuration = 1000
+	0xe8, // entries[1].editDuration = 1000
 	0x00,
 	0x00,
 	0x00,
@@ -63,7 +63,7 @@ export const ELST_V1: Uint8Array<ArrayBuffer> = new Uint8Array([
 	0x00,
 	0x00,
 	0x03,
-	0xe8, // entries[2].segmentDuration = 1000
+	0xe8, // entries[2].editDuration = 1000
 	0xff,
 	0xff,
 	0xff,
@@ -83,7 +83,7 @@ export const ELST_V1: Uint8Array<ArrayBuffer> = new Uint8Array([
 	0x00,
 	0x00,
 	0x03,
-	0xe8, // entries[3].segmentDuration = 1000
+	0xe8, // entries[3].editDuration = 1000
 	0x00,
 	0x00,
 	0x00,

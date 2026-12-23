@@ -22,16 +22,6 @@ describe('writeCtts', function () {
 		})
 	}
 
-	it('should write only entry_count after a read of a version 2 box', function () {
-		const [box] = readIsoBoxes(cttsBox(2), { readers: { ctts: readCtts } })
-
-		assert.ok(isIsoBoxType('ctts', box))
-		assert.deepStrictEqual(
-			new Uint8Array(writeWith(writeCtts, box).buffer),
-			boxBytes('ctts', [2, 1], [0, 3], [1, 4]),
-		)
-	})
-
 	it('should write no entries for a version 2 box', function () {
 		const writer = writeWith(writeCtts, {
 			type: 'ctts',

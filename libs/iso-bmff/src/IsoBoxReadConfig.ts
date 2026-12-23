@@ -22,7 +22,8 @@ export type IsoBoxReadConfig<V extends IsoInt64 = number> = {
 	 *
 	 * A box is truncated if the data ends inside the box, or if its size is below its header size.
 	 * So 1 to 7 bytes after the last box of a list are also a truncated box.
-	 * A box with `size` 0 extends to the end of its list and is not truncated.
+	 * In a top-level list, a box with `size` 0 extends to the end of the data and is not truncated.
+	 * In the child list of a box, a box with `size` 0 is a truncated box.
 	 *
 	 * The option applies to `readIsoBoxes`, `readChildBoxes`, `nextIsoBox`, `iterateChildBoxes`, `seekIsoBox`, and `seekIsoBoxes`.
 	 * Each cursor that these functions create has the option of its input.
