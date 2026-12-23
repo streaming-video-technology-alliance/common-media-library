@@ -8,7 +8,7 @@ status: draft
 |---|---|
 | **Author** | Casey Occhialini |
 | **Date** | 2026-10-01 |
-| **Package** | `@svta/cml-cmcd` |
+| **Packages** | `@svta/cml-cmcd`, `@svta/cml-utils` |
 | **Breaking change** | No. Version 3.0.0 removes `CmcdReporter`. |
 | **Supersedes** | RFC 455 (`rfc/cmcd-session-api.md`), when this RFC is accepted |
 
@@ -269,12 +269,16 @@ Without `enabledKeys`, the session reports every key. In the same case, `CmcdRep
 | `CmcdSession`, `CmcdSessionConfig`, `CmcdSessionRequestReportConfig`, `CmcdSessionEventReportConfig`, `CmcdSnapshot` | types |
 | `CmcdReportFilter`, `CmcdEventSender`, `CmcdEventSendResult` | types |
 | `CMCD_EVENT_HOSTNAME`, and `HOSTNAME` in `CmcdEventType` | constant |
+| `fetchRequester` in `@svta/cml-utils` | function |
+| `HttpRequester` in `@svta/cml-utils` | type |
 
-CTA-5004-B defines the `h` event for a change of the content host, and the package has no constant for it. The player records the event with the new host in the `h` key.
+CTA-5004-B defines the `h` event for a change of the content host, and `@svta/cml-cmcd` has no constant for it. The player records the event with the new host in the `h` key.
+
+`HttpRequester` is the type of a function that sends an `HttpRequest` and resolves with an `HttpResponse`. `fetchRequester` is such a function, and it sends with `fetch`. The response has the response text as `data`, every response header in `headers`, and the URL after redirects in `url`. `fetchRequester` ignores `responseType` and `timeout`. The session reads only `status` from a response, so its `requester` argument has a wider type than `HttpRequester`.
 
 The session has its own configuration types. `CmcdSessionRequestReportConfig` contains the settings for request mode, and `CmcdSessionEventReportConfig` describes an event target. Both derive from the types of `CmcdReporter` and reject `transform` with a `never` member. A value typed `CmcdReporterConfig` does not compile as a `CmcdSessionConfig`. The `CmcdReporter` types do not gain `filter`.
 
-The release that adds the session changes one existing type. `CmcdReportConfig.enabledKeys` accepts a read-only array, and the TSDoc names the default of each API.
+The release that adds the session changes two existing types. `CmcdReportConfig.enabledKeys` and `CmcdEventReportConfig.events` accept a read-only array. The TSDoc of `enabledKeys` names the default of each API.
 
 ### Types
 
@@ -296,7 +300,7 @@ type CmcdRequestReportConfig<C> = CmcdReportConfig & {
 type CmcdEventReportConfig<C> = CmcdReportConfig & {
 	version?: typeof CMCD_V2                    // event mode always uses version 2
 	url: string
-	events?: CmcdEventType[]
+	events?: readonly CmcdEventType[]           // now readonly
 	interval?: number                           // seconds. default CMCD_DEFAULT_TIME_INTERVAL (30). 0 turns t reports off
 	batchSize?: number                          // default 1
 	transform?: CmcdEventReportTransform<C>     // deprecated. CmcdReporter only
@@ -353,6 +357,10 @@ function createCmcdSession(config?: CmcdSessionConfig, requester?: (request: Htt
 // The parameter widens, so a send function can encode a report without a copy
 // An event report needs { reportingMode: CmcdReportingMode.EVENT }
 function encodeCmcd(cmcd: DeepReadonly<Cmcd>, options?: CmcdEncodeOptions): string
+
+// In @svta/cml-utils
+type HttpRequester = (request: HttpRequest) => Promise<HttpResponse>
+function fetchRequester(request: HttpRequest): Promise<HttpResponse>
 ```
 
 The names follow `CmcdReporter`: `createRequestReport`, `recordEvent`, `recordResponseReceived`, `enabledKeys`, `eventTargets`, `customHeaderMap`, and the `requester` argument. A configuration object without `transform` type-checks against both APIs. An event target with a `url` needs the requester. `fetchRequester` from `@svta/cml-utils` sends with `fetch`.
