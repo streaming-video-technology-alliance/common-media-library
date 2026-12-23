@@ -82,7 +82,7 @@ const zeros = (count: number): BoxField[] => Array.from({ length: count }, () =>
 const text = (value: string): Uint8Array =>
 	new Uint8Array([...value].map(char => char.charCodeAt(0)))
 
-/** The eleven built-in box types with 64-bit integer fields. */
+/** The twelve built-in box types with 64-bit integer fields. */
 export const WIDE_BOXES: WideBox[] = [
 	{
 		type: 'tfdt',
@@ -94,6 +94,11 @@ export const WIDE_BOXES: WideBox[] = [
 		paths: ['earliestPresentationTime', 'firstOffset'],
 		bytes: ([a, b], size) =>
 			boxBytes('sidx', ...full(size), [1, 4], [90000, 4], [a, size], [b, size], [0, 2], [0, 2]),
+	},
+	{
+		type: 'saio',
+		paths: ['offset.0', 'offset.1'],
+		bytes: ([a, b], size) => boxBytes('saio', ...full(size), [2, 4], [a, size], [b, size]),
 	},
 	{
 		type: 'tfra',

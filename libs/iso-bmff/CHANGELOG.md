@@ -8,6 +8,25 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Added
+
+- `readSaio` and `writeSaio` read and write the `saio` box. The type `SampleAuxiliaryInformationOffsetsBox` describes the box. With the `int64` option, each entry of `offset` has the type that the option returns ([#830](https://github.com/streaming-video-technology-alliance/common-media-library/issues/830)).
+- `readSaiz` and `writeSaiz` read and write the `saiz` box. The type `SampleAuxiliaryInformationSizesBox` describes the box ([#830](https://github.com/streaming-video-technology-alliance/common-media-library/issues/830)).
+- `readSenc` and `writeSenc` read and write the `senc` box. The type `SampleEncryptionBox` has the number of samples in `sampleCount` and their bytes in `data` ([#830](https://github.com/streaming-video-technology-alliance/common-media-library/issues/830)).
+- `decodeSencSamples` returns the initialization vector and the subsamples of each sample of a `senc` box. Pass `defaultPerSampleIvSize` of the `tenc` box as the size of the initialization vectors ([#830](https://github.com/streaming-video-technology-alliance/common-media-library/issues/830)).
+- `encodeSencSamples` creates a `senc` box from a list of samples ([#830](https://github.com/streaming-video-technology-alliance/common-media-library/issues/830)).
+- The types `SampleEncryptionSample` and `SampleEncryptionSubsample` describe a sample of a `senc` box ([#830](https://github.com/streaming-video-technology-alliance/common-media-library/issues/830)).
+- The guides [Reading boxes](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#reading-the-samples-of-a-senc-box) and [Writing boxes](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/writing-boxes.md#writing-the-boxes-of-an-encrypted-fragment) have new sections for the three boxes of an encrypted fragment ([#830](https://github.com/streaming-video-technology-alliance/common-media-library/issues/830)).
+- The guide [Migrating to version 2](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/migrating-to-v2.md) now states that version 3.0.0 has types for the `saio`, `saiz`, and `senc` boxes ([#830](https://github.com/streaming-video-technology-alliance/common-media-library/issues/830)).
+
+### Changed
+
+- `createDefaultReaderConfig` now has `readSaio`, `readSaiz`, and `readSenc`. A box of the three types is now a box object with no `bytes` field. To get a raw box, pass a `readers` map without the key ([#830](https://github.com/streaming-video-technology-alliance/common-media-library/issues/830)).
+- With the default readers, `readIsoBoxes` now throws a `RangeError` for a `saio`, `saiz`, or `senc` box that is shorter than its fields. Earlier releases return a raw box for that box ([#830](https://github.com/streaming-video-technology-alliance/common-media-library/issues/830)).
+- With the default configurations, a write of a `saio`, `saiz`, or `senc` box now omits the `largesize` field of the source box. The guide [Migrating to version 3](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/migrating-to-v3.md#the-saio-saiz-and-senc-boxes) describes the effect on offsets ([#830](https://github.com/streaming-video-technology-alliance/common-media-library/issues/830)).
+- `createDefaultWriterConfig` now has `writeSaio`, `writeSaiz`, and `writeSenc` ([#830](https://github.com/streaming-video-technology-alliance/common-media-library/issues/830)).
+- `IsoBoxMap` now has the keys `saio`, `saiz`, and `senc`. If your program declares one of these types in `IsoCustomBoxMap`, delete that declaration ([#830](https://github.com/streaming-video-technology-alliance/common-media-library/issues/830)).
+
 ## [3.0.0-rc.0] - 2026-12-10
 
 ### Added

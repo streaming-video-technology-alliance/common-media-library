@@ -126,6 +126,9 @@ export type DataReferenceBox<V extends IsoInt64 = number> = FullBox & {
 export function decodeSampleFlags(flags: number): SampleFlags;
 
 // @public
+export function decodeSencSamples(box: SampleEncryptionBox, perSampleIvSize: number): SampleEncryptionSample[];
+
+// @public
 export type EditBox<V extends IsoInt64 = number> = {
     type: "edts";
     boxes: ParsedIsoBox<V>[];
@@ -147,6 +150,9 @@ export type EditListEntry<V extends IsoInt64 = number> = {
 
 // @public
 export function encodeSampleFlags(flags: Partial<SampleFlags>): number;
+
+// @public
+export function encodeSencSamples(samples: readonly SampleEncryptionSample[]): SampleEncryptionBox;
 
 // @public
 export function endIsoBox(cursor: IsoBoxWriteCursor, start: number): void;
@@ -413,9 +419,12 @@ export type IsoBuiltInBoxMap<V extends IsoInt64 = number> = {
     prsl: PreselectionGroupBox<V>;
     pssh: ProtectionSystemSpecificHeaderBox;
     rinf: RestrictedSchemeInfoBox<V>;
+    saio: SampleAuxiliaryInformationOffsetsBox<V>;
+    saiz: SampleAuxiliaryInformationSizesBox;
     schi: SchemeInformationBox<V>;
     schm: SchemeTypeBox;
     sdtp: SampleDependencyTypeBox;
+    senc: SampleEncryptionBox;
     sidx: SegmentIndexBox<V>;
     sinf: ProtectionSchemeInfoBox<V>;
     skip: FreeSpaceBox<"skip">;
@@ -835,6 +844,12 @@ export function readPssh(cursor: IsoBoxReadCursor<IsoInt64>): ProtectionSystemSp
 export function readRinf<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): RestrictedSchemeInfoBox<V>;
 
 // @public
+export function readSaio<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): SampleAuxiliaryInformationOffsetsBox<V> | undefined;
+
+// @public
+export function readSaiz(cursor: IsoBoxReadCursor<IsoInt64>): SampleAuxiliaryInformationSizesBox | undefined;
+
+// @public
 export function readSchi<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): SchemeInformationBox<V>;
 
 // @public
@@ -842,6 +857,9 @@ export function readSchm(cursor: IsoBoxReadCursor<IsoInt64>): SchemeTypeBox | un
 
 // @public
 export function readSdtp(cursor: IsoBoxReadCursor<IsoInt64>): SampleDependencyTypeBox | undefined;
+
+// @public
+export function readSenc(cursor: IsoBoxReadCursor<IsoInt64>): SampleEncryptionBox | undefined;
 
 // @public
 export function readSidx<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): SegmentIndexBox<V> | undefined;
@@ -1028,6 +1046,28 @@ export type RestrictedSchemeInfoBox<V extends IsoInt64 = number> = {
 };
 
 // @public
+export type SampleAuxiliaryInformationOffsetsBox<V extends IsoInt64 = number> = FullBox & {
+    type: "saio";
+    auxInfoType?: string;
+    auxInfoTypeParameter?: number;
+    offset: V[];
+};
+
+// @public
+export type SampleAuxiliaryInformationSizesBox = FullBox & {
+    type: "saiz";
+    auxInfoType?: string;
+    auxInfoTypeParameter?: number;
+    defaultSampleInfoSize: number;
+} & ({
+    sampleCount?: undefined;
+    sampleInfoSize: number[];
+} | {
+    sampleCount: number;
+    sampleInfoSize?: undefined;
+});
+
+// @public
 export type SampleDependencyTypeBox = FullBox & {
     type: "sdtp";
     sampleDependencyTable: Uint8Array;
@@ -1037,6 +1077,25 @@ export type SampleDependencyTypeBox = FullBox & {
 export type SampleDescriptionBox<V extends IsoInt64 = number, E extends SampleEntry<IsoBoxType, V> | IsoRawBox = AudioSampleEntry<AudioSampleEntryType, V> | VisualSampleEntry<VisualSampleEntryType, V> | IsoRawBox> = FullBox & {
     type: "stsd";
     boxes: E[];
+};
+
+// @public
+export type SampleEncryptionBox = FullBox & {
+    type: "senc";
+    sampleCount: number;
+    data: Uint8Array;
+};
+
+// @public
+export type SampleEncryptionSample = {
+    initializationVector?: Uint8Array;
+    subsamples?: SampleEncryptionSubsample[];
+};
+
+// @public
+export type SampleEncryptionSubsample = {
+    bytesOfClearData: number;
+    bytesOfProtectedData: number;
 };
 
 // @public
@@ -1683,6 +1742,12 @@ export function writePssh(cursor: IsoBoxWriteCursor, box: ProtectionSystemSpecif
 export function writeRinf(cursor: IsoBoxWriteCursor, box: RestrictedSchemeInfoBox<IsoInt64>): void;
 
 // @public
+export function writeSaio(cursor: IsoBoxWriteCursor, box: SampleAuxiliaryInformationOffsetsBox<IsoInt64>): void;
+
+// @public
+export function writeSaiz(cursor: IsoBoxWriteCursor, box: SampleAuxiliaryInformationSizesBox): void;
+
+// @public
 export function writeSchi(cursor: IsoBoxWriteCursor, box: SchemeInformationBox<IsoInt64>): void;
 
 // @public
@@ -1690,6 +1755,9 @@ export function writeSchm(cursor: IsoBoxWriteCursor, box: SchemeTypeBox): void;
 
 // @public
 export function writeSdtp(cursor: IsoBoxWriteCursor, box: SampleDependencyTypeBox): void;
+
+// @public
+export function writeSenc(cursor: IsoBoxWriteCursor, box: SampleEncryptionBox): void;
 
 // @public
 export function writeSidx(cursor: IsoBoxWriteCursor, box: SegmentIndexBox<IsoInt64>): void;

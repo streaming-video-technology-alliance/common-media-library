@@ -164,6 +164,71 @@ console.log(pssh.length); // 52
 
 To find the `pssh` box of a key system in init data, use `@svta/cml-drm`.
 
+## Writing the boxes of an encrypted fragment
+
+If the samples have initialization vectors or subsample lists, an encrypted fragment has three boxes in its `traf` box:
+
+- The `senc` box has the initialization vector and the subsamples of each sample. `encodeSencSamples` creates that box from a list of samples.
+- The `saiz` box has the number of bytes of each sample in the `senc` box.
+- The `saio` box has the position of the first sample in the `senc` box.
+
+The position is known after the first write of the `moof` box. So write the `moof` box, set the offset, and write the box again. In the example, `moof` is a box object with one `traf` box, `traf` is that box, and `samples` is an array of `SampleEncryptionSample`:
+
+```typescript
+import {
+	createDefaultWriterConfig,
+	encodeSencSamples,
+	seekIsoBox,
+	writeIsoBox,
+	type SampleAuxiliaryInformationOffsetsBox,
+	type SampleAuxiliaryInformationSizesBox,
+} from "@svta/cml-iso-bmff";
+
+const saiz: SampleAuxiliaryInformationSizesBox = {
+	type: "saiz",
+	version: 0,
+	flags: 0,
+	defaultSampleInfoSize: 0,
+	sampleInfoSize: samples.map(
+		({ initializationVector, subsamples }) =>
+			(initializationVector?.length ?? 0) + (subsamples ? 2 + 6 * subsamples.length : 0),
+	),
+};
+const saio: SampleAuxiliaryInformationOffsetsBox = {
+	type: "saio",
+	version: 0,
+	flags: 0,
+	offset: [0],
+};
+
+traf.boxes.push(saiz, saio, encodeSencSamples(samples));
+
+const config = createDefaultWriterConfig();
+const senc = seekIsoBox(writeIsoBox(moof, config), ["moof", "traf", "senc"]);
+
+if (senc) {
+	// 16 is the size of the box header, the version, the flags, and sample_count.
+	saio.offset[0] = senc.start + 16;
+}
+
+const bytes = writeIsoBox(moof, config);
+```
+
+The offset is correct for a `tfhd` box with the `default-base-is-moof` flag and no `baseDataOffset`. The example does not change `dataOffset` of the `trun` box. Set that field too, because the `moof` box is now larger.
+
+Two cases need other code:
+
+- **More than one `traf` box.** Use `seekIsoBoxes`, because `seekIsoBox` returns the first match. Set the offset of each `saio` box from the `senc` box of the same `traf` box.
+- **A size above 255 bytes.** Version 0 of the `saiz` box has a limit of 255 bytes for each sample. With an initialization vector of 16 bytes, that limit is 39 subsamples. For a larger size, use version 1 with a limit of 65535 bytes, or version 2 with 32 bits. `writeSaiz` throws a `RangeError` for a size that does not fit.
+
+`encodeSencSamples` throws a `RangeError` in these cases:
+
+- The initialization vectors have different sizes, or a size is not 0, 8, or 16 bytes.
+- A subsample list is empty, or only some samples have a list. For a fully protected sample in a box with lists, pass one entry with 0 clear bytes and the size of the sample.
+- A value does not fit its field.
+
+With a constant initialization vector and no subsample lists, the fragment does not need the three boxes.
+
 ## Streaming boxes
 
 The `createIsoBoxReadableStream` function writes boxes to a readable stream. It supports both the default config and specific writers. The stream writes one box for each read and writes no box before the first read. An error of a box rejects the read. The function needs `ReadableStream`. On a runtime without `ReadableStream`, the function throws an error.
@@ -424,7 +489,7 @@ const tfdt = cursor.bytes.slice(0, cursor.pos);
 
 ## Writing a source box with a `largesize` field
 
-The write functions write no `largesize` field for a box object. For a box object from a source box with that field, the written header is 8 bytes shorter. A chunk offset to a position after the header of that box then addresses other bytes. To keep the header, write a raw box with the bytes of the complete source box, such as `{ type: "mdat", bytes }`.
+The write functions write no `largesize` field for a box object. For a box object from a source box with that field, the written header is 8 bytes shorter. An offset to a position after the header of that box then addresses other bytes. Examples are a chunk offset, an entry of `offset` in a `saio` box, and `dataOffset` of a `trun` box. To keep the header, write a raw box with the bytes of the complete source box, such as `{ type: "mdat", bytes }`.
 
 ## Writing a changed `mfra` box
 

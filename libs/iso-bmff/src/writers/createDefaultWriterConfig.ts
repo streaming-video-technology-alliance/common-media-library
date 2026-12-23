@@ -35,8 +35,11 @@ import { writePayl } from './writePayl.ts'
 import { writePrft } from './writePrft.ts'
 import { writePrsl } from './writePrsl.ts'
 import { writePssh } from './writePssh.ts'
+import { writeSaio } from './writeSaio.ts'
+import { writeSaiz } from './writeSaiz.ts'
 import { writeSchm } from './writeSchm.ts'
 import { writeSdtp } from './writeSdtp.ts'
+import { writeSenc } from './writeSenc.ts'
 import { writeSidx } from './writeSidx.ts'
 import { writeSkip } from './writeSkip.ts'
 import { writeSmhd } from './writeSmhd.ts'
@@ -128,8 +131,11 @@ export function createDefaultWriterConfig(): Required<IsoBoxWriteConfig> {
 			prft: writePrft,
 			prsl: writePrsl,
 			pssh: writePssh,
+			saio: writeSaio,
+			saiz: writeSaiz,
 			schm: writeSchm,
 			sdtp: writeSdtp,
+			senc: writeSenc,
 			sidx: writeSidx,
 			skip: writeSkip,
 			smhd: writeSmhd,

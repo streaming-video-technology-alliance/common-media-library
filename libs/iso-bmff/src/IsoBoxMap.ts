@@ -40,8 +40,11 @@ import type { PreselectionGroupBox } from './boxes/PreselectionGroupBox.ts'
 import type { ProducerReferenceTimeBox } from './boxes/ProducerReferenceTimeBox.ts'
 import type { ProtectionSchemeInfoBox } from './boxes/ProtectionSchemeInfoBox.ts'
 import type { ProtectionSystemSpecificHeaderBox } from './boxes/ProtectionSystemSpecificHeaderBox.ts'
+import type { SampleAuxiliaryInformationOffsetsBox } from './boxes/SampleAuxiliaryInformationOffsetsBox.ts'
+import type { SampleAuxiliaryInformationSizesBox } from './boxes/SampleAuxiliaryInformationSizesBox.ts'
 import type { SampleDependencyTypeBox } from './boxes/SampleDependencyTypeBox.ts'
 import type { SampleDescriptionBox } from './boxes/SampleDescriptionBox.ts'
+import type { SampleEncryptionBox } from './boxes/SampleEncryptionBox.ts'
 import type { SampleSizeBox } from './boxes/SampleSizeBox.ts'
 import type { SampleTableBox } from './boxes/SampleTableBox.ts'
 import type { SampleToChunkBox } from './boxes/SampleToChunkBox.ts'
@@ -155,9 +158,12 @@ export type IsoBuiltInBoxMap<V extends IsoInt64 = number> = {
 	prsl: PreselectionGroupBox<V>
 	pssh: ProtectionSystemSpecificHeaderBox
 	rinf: RestrictedSchemeInfoBox<V>
+	saio: SampleAuxiliaryInformationOffsetsBox<V>
+	saiz: SampleAuxiliaryInformationSizesBox
 	schi: SchemeInformationBox<V>
 	schm: SchemeTypeBox
 	sdtp: SampleDependencyTypeBox
+	senc: SampleEncryptionBox
 	sidx: SegmentIndexBox<V>
 	sinf: ProtectionSchemeInfoBox<V>
 	skip: FreeSpaceBox<'skip'>
