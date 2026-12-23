@@ -1,5 +1,5 @@
 ---
-status: draft
+status: accepted
 ---
 
 # RFC: CMCD session
@@ -10,7 +10,7 @@ status: draft
 | **Date** | 2026-10-01 |
 | **Packages** | `@svta/cml-cmcd`, `@svta/cml-utils` |
 | **Breaking change** | No. Version 3.0.0 removes `CmcdReporter`. |
-| **Supersedes** | RFC 455 (`rfc/cmcd-session-api.md`), when this RFC is accepted |
+| **Supersedes** | RFC 455 (`rfc/cmcd-session-api.md`) |
 
 ## Summary
 
@@ -538,7 +538,7 @@ The integrations in hls.js, dash.js, and shaka-player show which parts of `CmcdR
 
 ## Unresolved questions
 
-None. The review of the RFC PR can add questions.
+None.
 
 ## Future possibilities
 
@@ -551,7 +551,11 @@ None. The review of the RFC PR can add questions.
 
 ## Final Decision
 
-To be completed after review.
+Accepted on 2026-12-23. The RFC has no unresolved question. [Rationale and alternatives](#rationale-and-alternatives) records the design decisions and the alternatives.
+
+The player keeps its own state and passes it with each call. The session then keeps no player state. The state that `CmcdReporter` keeps causes the failures in [Motivation](#motivation). `CmcdReporter` stays in the package until version 3.0.0, so the release that adds the session has no breaking change.
+
+The implementation is in [#607](https://github.com/streaming-video-technology-alliance/common-media-library/pull/607). `fetchRequester` and `HttpRequester` are in [#609](https://github.com/streaming-video-technology-alliance/common-media-library/pull/609).
 
 ## Links
 
