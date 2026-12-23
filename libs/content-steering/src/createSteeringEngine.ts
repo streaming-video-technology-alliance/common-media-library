@@ -25,7 +25,7 @@ import { uniqueStrings } from './uniqueStrings.ts'
 
 const MAX_DELAY = 2147483647
 const MIN_TTL = 1
-const SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g
+const UNPAIRED_SURROGATE = /[\uD800-\uDFFF]/gu
 
 type SteeringRequestError = Exclude<SteeringError, { type: typeof STEERING_ERROR_TYPE_CALLBACK }>
 
@@ -747,7 +747,7 @@ function encodePathwayId(id: string): string {
 	try {
 		return encodeURIComponent(id)
 	} catch {
-		return encodeURIComponent(id.replace(SURROGATE, '\uFFFD'))
+		return encodeURIComponent(id.replace(UNPAIRED_SURROGATE, '\uFFFD'))
 	}
 }
 
