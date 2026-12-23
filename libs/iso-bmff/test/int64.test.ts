@@ -268,7 +268,7 @@ describe('int64 option', function () {
 		})
 	}
 
-	it('should cover the eleven box types with 64-bit fields', function () {
+	it('should cover the twelve box types with 64-bit fields', function () {
 		assert.deepStrictEqual(WIDE_BOXES.map(box => box.type).sort(), [
 			'elst',
 			'emsg',
@@ -276,6 +276,7 @@ describe('int64 option', function () {
 			'mehd',
 			'mvhd',
 			'prft',
+			'saio',
 			'sidx',
 			'tfdt',
 			'tfhd',

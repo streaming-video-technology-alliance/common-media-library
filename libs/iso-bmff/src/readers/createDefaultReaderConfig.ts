@@ -37,8 +37,11 @@ import { readPayl } from './readPayl.ts'
 import { readPrft } from './readPrft.ts'
 import { readPrsl } from './readPrsl.ts'
 import { readPssh } from './readPssh.ts'
+import { readSaio } from './readSaio.ts'
+import { readSaiz } from './readSaiz.ts'
 import { readSchm } from './readSchm.ts'
 import { readSdtp } from './readSdtp.ts'
+import { readSenc } from './readSenc.ts'
 import { readSidx } from './readSidx.ts'
 import { readSkip } from './readSkip.ts'
 import { readSmhd } from './readSmhd.ts'
@@ -142,8 +145,11 @@ export function createDefaultReaderConfig(options?: { int64?: IsoInt64Reader }):
 			prft: readPrft,
 			prsl: readPrsl,
 			pssh: readPssh,
+			saio: readSaio,
+			saiz: readSaiz,
 			schm: readSchm,
 			sdtp: readSdtp,
+			senc: readSenc,
 			sidx: readSidx,
 			skip: readSkip,
 			smhd: readSmhd,

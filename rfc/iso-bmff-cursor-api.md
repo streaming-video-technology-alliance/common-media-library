@@ -730,3 +730,10 @@ Amended on 2026-11-29, by the final check of [#756](https://github.com/streaming
 Amended on 2026-11-29, by the release prep of 2.0.0:
 
 - **Release candidate.** Version 2.0.0 has no release candidate. The statement on `2.0.0-rc.0` no longer applies. Two players tested the code of version 2 before the release.
+
+Amended on 2026-12-23, by the RFC for the `saio`, `saiz`, and `senc` boxes ([#831](https://github.com/streaming-video-technology-alliance/common-media-library/pull/831)):
+
+- **Count fields, `senc`.** `SampleEncryptionBox` has the fields `sampleCount` and `data`, and no `samples` field. The `senc` row and the `senc` item under rule 1 no longer apply. The box type is an exception to rule 1, because `data` does not give the number of samples.
+- **Samples of a `senc` box.** `decodeSencSamples(box, perSampleIvSize)` returns the samples, and `encodeSencSamples(samples)` creates the box from samples.
+- **Count fields, `saiz` and `saio`.** The two boxes follow the tables of rule 1 and rule 2. `SampleAuxiliaryInformationSizesBox` is a union of the two forms, as `SampleSizeBox` is. If `defaultSampleInfoSize` is 0 and the box has no `sampleInfoSize`, `writeSaiz` throws a `RangeError` and does not write a count of 0. In the other form, `sampleCount` is required. If the box has no `sampleCount`, `writeSaiz` throws a `RangeError` and does not write 0.
+- **Reason.** The `senc` box does not contain the size of its initialization vectors. A reader gets only the cursor and the box type, so the reader cannot split the samples.

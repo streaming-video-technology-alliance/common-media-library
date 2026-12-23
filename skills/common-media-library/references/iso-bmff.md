@@ -11,8 +11,8 @@ Documentation: [cml.svta.org/packages/iso-bmff](https://cml.svta.org/packages/is
 - Read the track timescale, the sample entry type (such as `avc1`), the duration, size, and flags of each sample, or the duration of a whole `trun` box from moov and moof: `readMdhd`, `readStsd`, `readTrex`, `readTfhd`, `readTrun`, `resolveTrunSamples`, `decodeSampleFlags`, `readTrunTotals`
 - Read the base media decode time, the segment index, or event messages, from one box or from every box at a path: `seekIsoBox`, `seekIsoBoxes`, `readTfdt`, `readSidx`, `readEmsg`
 - Read a 64-bit field, such as a tfdt time at a 10 MHz timescale, exactly or with an overflow report: `readInt64AsBigInt`, `createInt64OverflowReader`
-- Read the fields of a pssh box, or the scheme and the default key ID of an encrypted track: `readPssh`, `readStsd`, `readEncv`, `readEnca`, `readSchm`, `readTenc`
-- Write or patch boxes, such as inserting emsg, rewriting tfdt, or setting the flags of a sample, to a byte array or a ReadableStream: `writeIsoBoxes`, `writeIsoBox`, `writeEmsg`, `writeTfdt`, `encodeSampleFlags`, `createIsoBoxReadableStream`
+- Read the fields of a pssh box, the scheme and the default key ID of an encrypted track, or the initialization vector and the subsamples of each encrypted sample: `readPssh`, `readStsd`, `readEncv`, `readEnca`, `readSchm`, `readTenc`, `readSenc`, `decodeSencSamples`
+- Write or patch boxes, such as inserting emsg, rewriting tfdt, setting the flags of a sample, or adding senc, saiz, and saio to an encrypted fragment, to a byte array or a ReadableStream: `writeIsoBoxes`, `writeIsoBox`, `writeEmsg`, `writeTfdt`, `encodeSampleFlags`, `encodeSencSamples`, `writeSenc`, `writeSaiz`, `writeSaio`, `createIsoBoxReadableStream`
 - Read or write a container box, such as moov or moof, with an optional named function: `readMoov`, `writeMoov`
 - Read or write a box type that the package does not name: `createIsoBoxReadCursor`, `readUint32`, `readChildBoxes`, `beginIsoBox`, `writeUint32`, `writeChildBoxes`
 
@@ -323,7 +323,7 @@ A field rename changes the keys of a reader result. The compiler reports an old 
 | `TrackReferenceTypeBox` | A raw box. A child of a `tref` box is a raw box. |
 | The aliases `co64`, `stz2`, `url`, and `urn` | `ChunkLargeOffsetBox`, `CompactSampleSizeBox`, `DataEntryUrlBox`, `DataEntryUrnBox`, or a key of `IsoBoxMap` such as `IsoBoxMap['co64']` |
 | `SyncSample`, `Entity` | A `number` in `sampleNumber` and `entityId` |
-| The types of 16 boxes with no reader and no writer: `HintMediaHeaderBox` (`hmhd`), `ItemInfoBox` (`iinf`), `ItemLocationBox` (`iloc`), `IpmpInfoBox` (`imif`), `ItemInfoEntry` (`infe`), `ItemProtectionBox` (`ipro`), `ItemReferenceBox` (`iref`), `NullMediaHeaderBox` (`nmhd`), `PrimaryItemBox` (`pitm`), `SampleAuxiliaryInformationOffsetsBox` (`saio`), `SampleAuxiliaryInformationSizesBox` (`saiz`), `SampleToGroupBox` (`sbgp`), `SampleEncryptionBox` (`senc`), `SampleGroupDescriptionBox` (`sgpd`), `DegradationPriorityBox` (`stdp`), and `ShadowSyncSampleBox` (`stsh`) | A type that your code declares and adds to `IsoCustomBoxMap`, with a custom reader |
+| The types of 16 boxes with no reader and no writer: `HintMediaHeaderBox` (`hmhd`), `ItemInfoBox` (`iinf`), `ItemLocationBox` (`iloc`), `IpmpInfoBox` (`imif`), `ItemInfoEntry` (`infe`), `ItemProtectionBox` (`ipro`), `ItemReferenceBox` (`iref`), `NullMediaHeaderBox` (`nmhd`), `PrimaryItemBox` (`pitm`), `SampleAuxiliaryInformationOffsetsBox` (`saio`), `SampleAuxiliaryInformationSizesBox` (`saiz`), `SampleToGroupBox` (`sbgp`), `SampleEncryptionBox` (`senc`), `SampleGroupDescriptionBox` (`sgpd`), `DegradationPriorityBox` (`stdp`), and `ShadowSyncSampleBox` (`stsh`) | A type that your code declares and adds to `IsoCustomBoxMap`, with a custom reader. Version 3.0.0 has types for `saio`, `saiz`, and `senc` again. For a migration to version 3.0.0, use those types. See [The `saio`, `saiz`, and `senc` boxes](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/migrating-to-v3.md#the-saio-saiz-and-senc-boxes). |
 | The types that those 16 boxes use: `EncryptedSample`, `SubsampleEncryption`, `ItemExtent`, `ItemLocation`, `SampleToGroupEntry`, `ShadowSyncEntry`, and `SingleItemTypeReferenceBox` | A type that your code declares |
 
 ### Changed fields
@@ -405,6 +405,8 @@ Version 3.0.0 also makes the `subs` and `emsg` box types unions on `version`. Ve
 
 Version 3.0.0 also reads and writes the `ssrt` box of ISO/IEC 14496-12:2026.
 
+Version 3.0.0 also reads and writes three boxes of an encrypted fragment: `saio`, `saiz`, and `senc`. Code that finds a raw box of these types with the test `"bytes" in box` still compiles, and no longer finds the box.
+
 Version 3.0.0 also makes the `value` field of the `kind` box optional.
 
 Version 3.0.0 also uses the names of ISO/IEC 14496-12:2026. Version 2 uses the names of the 2015 edition. The compiler reports most of the changed names.
@@ -424,7 +426,7 @@ The guide uses two terms:
 
 ISO/IEC 14496-12:2026, clause 4.2.2, requires a reader to skip a full box if the reader does not know the version of the box. In version 2 of the package, every built-in reader reads a box of every version. A `tfdt` box with a `version` of 2 then gives a decode time from the layout of version 0. A read of some boxes with a version that the reader does not know then throws a `RangeError`.
 
-Version 3.0.0 changes 41 built-in readers. Each of the 41 readers now returns `undefined` for an unknown version. [Unknown box versions](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#unknown-box-versions) in the reading guide defines that term and lists each reader with its known versions. That table also lists `readSsrt`, a new reader with the same rule. `readPssh`, `readTenc`, and the writers do not change.
+Version 3.0.0 changes 41 built-in readers. Each of the 41 readers now returns `undefined` for an unknown version. [Unknown box versions](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#unknown-box-versions) in the reading guide defines that term and lists each reader with its known versions. That table also lists four new readers with the same rule: `readSaio`, `readSaiz`, `readSenc`, and `readSsrt`. `readPssh`, `readTenc`, and the writers do not change.
 
 The change has three effects:
 
@@ -528,6 +530,26 @@ Version 3.0.0 has `readSsrt`, `writeSsrt`, and the type `SubSampleReferenceTable
 |---|---|
 | An `ssrt` box with the default readers is a raw box | The box is a box object with `isShortRef` and `entries`. `createDefaultWriterConfig` has `writeSsrt` for that box object. To get a raw box, pass a `readers` map with no `ssrt` key. See [Using specific readers](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#using-specific-readers). |
 | A program declares `ssrt` in `IsoCustomBoxMap` | The declaration compiles. `IsoBoxMap["ssrt"]` then requires the fields of both types. The compiler reports your reader under the `ssrt` key. The compiler also reports a box object of your type. A read of one of your fields after `isIsoBoxType("ssrt", box)` compiles and returns `undefined`. Delete the declaration. See [Changes in a minor release](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#changes-in-a-minor-release). |
+
+## The `saio`, `saiz`, and `senc` boxes
+
+Version 3.0.0 has a reader, a writer, and a type for each of three boxes of an encrypted fragment:
+
+| Box | Reader and writer | Type |
+|---|---|---|
+| `saio` | `readSaio`, `writeSaio` | `SampleAuxiliaryInformationOffsetsBox` |
+| `saiz` | `readSaiz`, `writeSaiz` | `SampleAuxiliaryInformationSizesBox` |
+| `senc` | `readSenc`, `writeSenc` | `SampleEncryptionBox` |
+
+`decodeSencSamples` returns the samples of a `senc` box, and `encodeSencSamples` creates a `senc` box from samples. See [Reading the samples of a `senc` box](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#reading-the-samples-of-a-senc-box) and [Writing the boxes of an encrypted fragment](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/writing-boxes.md#writing-the-boxes-of-an-encrypted-fragment).
+
+| Package version 2 | Package version 3.0.0 |
+|---|---|
+| A `saio`, `saiz`, or `senc` box with the default readers is a raw box | The box is a box object with no `bytes` field. Read the fields of the box object. To get a raw box, pass a `readers` map without the key. See [Using specific readers](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#using-specific-readers). |
+| With the default readers, a box of the three types that is shorter than its fields is a raw box | `readIsoBoxes` throws a `RangeError` and returns no boxes. If your code does not need the three boxes, pass a `readers` map without the three keys. |
+| A program declares `saio`, `saiz`, or `senc` in `IsoCustomBoxMap` | The declaration compiles. The key of `IsoBoxMap` then requires the fields of both types, and the compiler reports your reader and a box object of your type. Delete the declaration. See [Changes in a minor release](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/reading-boxes.md#changes-in-a-minor-release). |
+
+Version 1 of the package has other types with the names of the three box types. The guide [Migrating to version 2](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/migrating-to-v2.md) tells you to declare a type of your own. For a migration from version 1 to version 3.0.0, use the types of the package.
 
 ## The `value` field of the `kind` box
 
@@ -686,7 +708,7 @@ The `readIsoBoxes` function reads boxes from a buffer and returns an array of bo
 - A **box object** has a `type` field and the fields of the box. A reader returns a box object.
 - A **raw box** is a box with no reader: `{ type, bytes, headerSize }`. `type` is the four-character code of the box. `bytes` is the complete box, with its header. The body of the box is `box.bytes.subarray(box.headerSize)`. A raw `uuid` box also has `userType`, the 16 bytes of the `usertype` field. No other raw box has that field.
 
-The bytes of a raw box share memory with the input. A box is also a raw box if its reader returns `undefined`. See [Unknown box versions](#unknown-box-versions), [Audio sample entries with no ISO layout](#audio-sample-entries-with-no-iso-layout), and [`meta` boxes with the QuickTime layout](#meta-boxes-with-the-quicktime-layout).
+The bytes of a raw box share memory with the input. A box is also a raw box if its reader returns `undefined`. See [Unknown box versions](#unknown-box-versions), [Audio sample entries with no ISO layout](#audio-sample-entries-with-no-iso-layout), [`meta` boxes with the QuickTime layout](#meta-boxes-with-the-quicktime-layout), and [Reading the samples of a `senc` box](#reading-the-samples-of-a-senc-box).
 
 Every box has its four-character code in `type`. A test such as `box.type === "tfdt"` matches a box object and a raw box, so the test does not narrow the box. Narrow a box with `isIsoBoxType`, which returns `false` for a raw box. A box with no reader is a raw box, so add the reader of a box type before you narrow to that type. The test `"bytes" in box` narrows a box to a raw box.
 
@@ -817,14 +839,14 @@ ISO/IEC 14496-12:2026, clause 4.2.2, requires a reader to skip a full box if the
 
 | Readers | Known versions |
 |---|---|
-| `readCtts`, `readElst`, `readEmsg`, `readMdhd`, `readMehd`, `readMvhd`, `readPrft`, `readSidx`, `readStsd`, `readTfdt`, `readTfra`, `readTkhd`, `readTrun` | 0 and 1 |
-| `readSubs` | 0, 1, and 2 |
-| `readArdi`, `readCo64`, `readDref`, `readElng`, `readHdlr`, `readKind`, `readLabl`, `readMeta`, `readMfhd`, `readMfro`, `readPrsl`, `readSchm`, `readSdtp`, `readSmhd`, `readSsix`, `readSsrt`, `readStco`, `readSthd`, `readStsc`, `readStss`, `readStsz`, `readStts`, `readStz2`, `readTfhd`, `readTrex`, `readUrl`, `readUrn`, `readVmhd` | 0 |
+| `readCtts`, `readElst`, `readEmsg`, `readMdhd`, `readMehd`, `readMvhd`, `readPrft`, `readSaio`, `readSidx`, `readStsd`, `readTfdt`, `readTfra`, `readTkhd`, `readTrun` | 0 and 1 |
+| `readSaiz`, `readSubs` | 0, 1, and 2 |
+| `readArdi`, `readCo64`, `readDref`, `readElng`, `readHdlr`, `readKind`, `readLabl`, `readMeta`, `readMfhd`, `readMfro`, `readPrsl`, `readSchm`, `readSdtp`, `readSenc`, `readSmhd`, `readSsix`, `readSsrt`, `readStco`, `readSthd`, `readStsc`, `readStss`, `readStsz`, `readStts`, `readStz2`, `readTfhd`, `readTrex`, `readUrl`, `readUrn`, `readVmhd` | 0 |
 | `readPssh`, `readTenc` | Every version. The syntax of these boxes defines a layout for each version. |
 
 A built-in reader of a box that is not a full box has no version to test. That reader returns a box object for every box, with two exceptions. A reader of an audio sample entry returns `undefined` for an entry with no ISO layout. See [Audio sample entries with no ISO layout](#audio-sample-entries-with-no-iso-layout). The reader of the `uuid` key returns `undefined` for a user type with no reader.
 
-`readMeta` has a second cause for a result of `undefined`, a `meta` box with the QuickTime layout. See [`meta` boxes with the QuickTime layout](#meta-boxes-with-the-quicktime-layout).
+`readMeta` has a second cause for a result of `undefined`, a `meta` box with the QuickTime layout. See [`meta` boxes with the QuickTime layout](#meta-boxes-with-the-quicktime-layout). `readSenc` also has a second cause, a `senc` box with the flag 0x000001. See [Reading the samples of a `senc` box](#reading-the-samples-of-a-senc-box).
 
 In a list of boxes, a box with an unknown version is a raw box. A write of the list returns the source bytes of the box. `isIsoBoxType` returns `false` for a raw box, so code that narrows with `isIsoBoxType` skips the box:
 
@@ -1605,6 +1627,56 @@ if (traf && fragmentDefaults && trackDefaults) {
 
 The total uses only the values of the sample records. `totalSampleDuration` is `undefined` for a box with no flag 0x000100. In that case, your code applies the default of the `tfhd` box. If the `tfhd` box has no default, your code applies the default of the `trex` box. The `trex` box is the one with the `trackId` of the `tfhd` box. `readTfhd` and `readTrex` return `undefined` for an unknown box version. The example then calculates no duration, because that box gives no default. `readTrunTotals` reads a `trun` box of every version, with the layout of versions 0 and 1. The result is not a box object, so the function is not a reader of the `readers` map. To read a field of one sample, use `readTrun` and `resolveTrunSamples`.
 
+## Reading the samples of a `senc` box
+
+The `senc` box of an encrypted fragment has the initialization vector and the subsamples of each sample. The box does not contain the size of the initialization vectors. So `readSenc` returns the number of samples in `sampleCount` and the bytes of the samples in `data`. `decodeSencSamples` returns the samples. Pass the size of the initialization vectors, which is `defaultPerSampleIvSize` of the `tenc` box of the track:
+
+```typescript
+import {
+	decodeSencSamples,
+	findIsoBox,
+	isIsoBoxType,
+	readEnca,
+	readEncv,
+	readIsoBoxes,
+	readSenc,
+	readStsd,
+	readTenc,
+} from "@svta/cml-iso-bmff";
+
+const init = readIsoBoxes(initSegment, {
+	readers: { stsd: readStsd, encv: readEncv, enca: readEnca, tenc: readTenc },
+});
+const segment = readIsoBoxes(buffer, { readers: { senc: readSenc } });
+
+const tenc = findIsoBox(init, (box) => isIsoBoxType("tenc", box));
+const senc = findIsoBox(segment, (box) => isIsoBoxType("senc", box));
+
+if (tenc && senc) {
+	for (const sample of decodeSencSamples(senc, tenc.defaultPerSampleIvSize)) {
+		const iv = sample.initializationVector ?? tenc.defaultConstantIv;
+		console.log(iv, sample.subsamples);
+	}
+}
+```
+
+The example is for an init segment with one track. The size applies to every sample of the track, unless a `seig` sample group gives another size. The package does not read sample groups.
+
+Each field of a sample can be `undefined`:
+
+- `initializationVector` is `undefined` if the size is 0. The samples are then not protected, or they use a constant initialization vector. That vector is in the `tenc` box or in a `seig` sample group.
+- `subsamples` is `undefined` if the box has no subsample lists. Each protected sample is then protected in full.
+
+Each `initializationVector` is a view of `senc.data`, and `senc.data` is a view of the input.
+
+`decodeSencSamples` throws a `RangeError` for a size other than 0, 8, and 16. The function also throws a `RangeError` if the samples do not end at the last byte of `data`. A wrong size gives that error in most cases. With a size of 0 and no subsample lists, a sample has 0 bytes. The size of the box then sets no limit on `sampleCount`. For data from the network, check `sampleCount` before the call.
+
+With a constant initialization vector and no subsample lists, a protected fragment can have no `senc` box. Each protected sample then uses the constant initialization vector and is protected in full.
+
+`readSenc` returns `undefined` for a box with the flag 0x000001. PIFF 1.1 uses that flag for a layout with three more fields. In a list of boxes, that box is a raw box.
+
+`readSaiz` reads the size of the information of each sample. A box with a `defaultSampleInfoSize` of 0 has `sampleInfoSize`. Any other box has `sampleCount`. `readSaio` reads the position of the information. In a `traf` box, that position is relative to the base data offset of the `tfhd` box.
+
 ## Reading 64-bit fields
 
 The built-in readers return every integer field as a `number`. A `number` holds integers up to 2^53 - 1 exactly. A 64-bit field can exceed that limit, and the reader then returns a rounded value. One example is `baseMediaDecodeTime` in a version 1 `tfdt` box with a 10 MHz timescale and a wall-clock origin.
@@ -1625,6 +1697,7 @@ The option applies to these fields:
 | `elst`                 | `editDuration` and `mediaTime` of each entry    |
 | `tfhd`                 | `baseDataOffset`                                |
 | `co64`                 | each entry of `chunkOffset`                     |
+| `saio`                 | each entry of `offset`                          |
 
 ### Exact values as `bigint`
 
@@ -2145,6 +2218,71 @@ console.log(pssh.length); // 52
 
 To find the `pssh` box of a key system in init data, use `@svta/cml-drm`.
 
+## Writing the boxes of an encrypted fragment
+
+If the samples have initialization vectors or subsample lists, an encrypted fragment has three boxes in its `traf` box:
+
+- The `senc` box has the initialization vector and the subsamples of each sample. `encodeSencSamples` creates that box from a list of samples.
+- The `saiz` box has the number of bytes of each sample in the `senc` box.
+- The `saio` box has the position of the first sample in the `senc` box.
+
+The position is known after the first write of the `moof` box. So write the `moof` box, set the offset, and write the box again. In the example, `moof` is a box object with one `traf` box, `traf` is that box, and `samples` is an array of `SampleEncryptionSample`:
+
+```typescript
+import {
+	createDefaultWriterConfig,
+	encodeSencSamples,
+	seekIsoBox,
+	writeIsoBox,
+	type SampleAuxiliaryInformationOffsetsBox,
+	type SampleAuxiliaryInformationSizesBox,
+} from "@svta/cml-iso-bmff";
+
+const saiz: SampleAuxiliaryInformationSizesBox = {
+	type: "saiz",
+	version: 0,
+	flags: 0,
+	defaultSampleInfoSize: 0,
+	sampleInfoSize: samples.map(
+		({ initializationVector, subsamples }) =>
+			(initializationVector?.length ?? 0) + (subsamples ? 2 + 6 * subsamples.length : 0),
+	),
+};
+const saio: SampleAuxiliaryInformationOffsetsBox = {
+	type: "saio",
+	version: 0,
+	flags: 0,
+	offset: [0],
+};
+
+traf.boxes.push(saiz, saio, encodeSencSamples(samples));
+
+const config = createDefaultWriterConfig();
+const senc = seekIsoBox(writeIsoBox(moof, config), ["moof", "traf", "senc"]);
+
+if (senc) {
+	// 16 is the size of the box header, the version, the flags, and sample_count.
+	saio.offset[0] = senc.start + 16;
+}
+
+const bytes = writeIsoBox(moof, config);
+```
+
+The offset is correct for a `tfhd` box with the `default-base-is-moof` flag and no `baseDataOffset`. The example does not change `dataOffset` of the `trun` box. Set that field too, because the `moof` box is now larger.
+
+Two cases need other code:
+
+- **More than one `traf` box.** Use `seekIsoBoxes`, because `seekIsoBox` returns the first match. Set the offset of each `saio` box from the `senc` box of the same `traf` box.
+- **A size above 255 bytes.** Version 0 of the `saiz` box has a limit of 255 bytes for each sample. With an initialization vector of 16 bytes, that limit is 39 subsamples. For a larger size, use version 1 with a limit of 65535 bytes, or version 2 with 32 bits. `writeSaiz` throws a `RangeError` for a size that does not fit.
+
+`encodeSencSamples` throws a `RangeError` in these cases:
+
+- The initialization vectors have different sizes, or a size is not 0, 8, or 16 bytes.
+- A subsample list is empty, or only some samples have a list. For a fully protected sample in a box with lists, pass one entry with 0 clear bytes and the size of the sample.
+- A value does not fit its field.
+
+With a constant initialization vector and no subsample lists, the fragment does not need the three boxes.
+
 ## Streaming boxes
 
 The `createIsoBoxReadableStream` function writes boxes to a readable stream. It supports both the default config and specific writers. The stream writes one box for each read and writes no box before the first read. An error of a box rejects the read. The function needs `ReadableStream`. On a runtime without `ReadableStream`, the function throws an error.
@@ -2608,6 +2746,9 @@ export type DataReferenceBox<V extends IsoInt64 = number> = FullBox & {
 export function decodeSampleFlags(flags: number): SampleFlags;
 
 // @public
+export function decodeSencSamples(box: SampleEncryptionBox, perSampleIvSize: number): SampleEncryptionSample[];
+
+// @public
 export type EditBox<V extends IsoInt64 = number> = {
     type: "edts";
     boxes: ParsedIsoBox<V>[];
@@ -2629,6 +2770,9 @@ export type EditListEntry<V extends IsoInt64 = number> = {
 
 // @public
 export function encodeSampleFlags(flags: Partial<SampleFlags>): number;
+
+// @public
+export function encodeSencSamples(samples: readonly SampleEncryptionSample[]): SampleEncryptionBox;
 
 // @public
 export function endIsoBox(cursor: IsoBoxWriteCursor, start: number): void;
@@ -2895,9 +3039,12 @@ export type IsoBuiltInBoxMap<V extends IsoInt64 = number> = {
     prsl: PreselectionGroupBox<V>;
     pssh: ProtectionSystemSpecificHeaderBox;
     rinf: RestrictedSchemeInfoBox<V>;
+    saio: SampleAuxiliaryInformationOffsetsBox<V>;
+    saiz: SampleAuxiliaryInformationSizesBox;
     schi: SchemeInformationBox<V>;
     schm: SchemeTypeBox;
     sdtp: SampleDependencyTypeBox;
+    senc: SampleEncryptionBox;
     sidx: SegmentIndexBox<V>;
     sinf: ProtectionSchemeInfoBox<V>;
     skip: FreeSpaceBox<"skip">;
@@ -3317,6 +3464,12 @@ export function readPssh(cursor: IsoBoxReadCursor<IsoInt64>): ProtectionSystemSp
 export function readRinf<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): RestrictedSchemeInfoBox<V>;
 
 // @public
+export function readSaio<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): SampleAuxiliaryInformationOffsetsBox<V> | undefined;
+
+// @public
+export function readSaiz(cursor: IsoBoxReadCursor<IsoInt64>): SampleAuxiliaryInformationSizesBox | undefined;
+
+// @public
 export function readSchi<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): SchemeInformationBox<V>;
 
 // @public
@@ -3324,6 +3477,9 @@ export function readSchm(cursor: IsoBoxReadCursor<IsoInt64>): SchemeTypeBox | un
 
 // @public
 export function readSdtp(cursor: IsoBoxReadCursor<IsoInt64>): SampleDependencyTypeBox | undefined;
+
+// @public
+export function readSenc(cursor: IsoBoxReadCursor<IsoInt64>): SampleEncryptionBox | undefined;
 
 // @public
 export function readSidx<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): SegmentIndexBox<V> | undefined;
@@ -3510,6 +3666,28 @@ export type RestrictedSchemeInfoBox<V extends IsoInt64 = number> = {
 };
 
 // @public
+export type SampleAuxiliaryInformationOffsetsBox<V extends IsoInt64 = number> = FullBox & {
+    type: "saio";
+    auxInfoType?: string;
+    auxInfoTypeParameter?: number;
+    offset: V[];
+};
+
+// @public
+export type SampleAuxiliaryInformationSizesBox = FullBox & {
+    type: "saiz";
+    auxInfoType?: string;
+    auxInfoTypeParameter?: number;
+    defaultSampleInfoSize: number;
+} & ({
+    sampleCount?: undefined;
+    sampleInfoSize: number[];
+} | {
+    sampleCount: number;
+    sampleInfoSize?: undefined;
+});
+
+// @public
 export type SampleDependencyTypeBox = FullBox & {
     type: "sdtp";
     sampleDependencyTable: Uint8Array;
@@ -3519,6 +3697,25 @@ export type SampleDependencyTypeBox = FullBox & {
 export type SampleDescriptionBox<V extends IsoInt64 = number, E extends SampleEntry<IsoBoxType, V> | IsoRawBox = AudioSampleEntry<AudioSampleEntryType, V> | VisualSampleEntry<VisualSampleEntryType, V> | IsoRawBox> = FullBox & {
     type: "stsd";
     boxes: E[];
+};
+
+// @public
+export type SampleEncryptionBox = FullBox & {
+    type: "senc";
+    sampleCount: number;
+    data: Uint8Array;
+};
+
+// @public
+export type SampleEncryptionSample = {
+    initializationVector?: Uint8Array;
+    subsamples?: SampleEncryptionSubsample[];
+};
+
+// @public
+export type SampleEncryptionSubsample = {
+    bytesOfClearData: number;
+    bytesOfProtectedData: number;
 };
 
 // @public
@@ -4165,6 +4362,12 @@ export function writePssh(cursor: IsoBoxWriteCursor, box: ProtectionSystemSpecif
 export function writeRinf(cursor: IsoBoxWriteCursor, box: RestrictedSchemeInfoBox<IsoInt64>): void;
 
 // @public
+export function writeSaio(cursor: IsoBoxWriteCursor, box: SampleAuxiliaryInformationOffsetsBox<IsoInt64>): void;
+
+// @public
+export function writeSaiz(cursor: IsoBoxWriteCursor, box: SampleAuxiliaryInformationSizesBox): void;
+
+// @public
 export function writeSchi(cursor: IsoBoxWriteCursor, box: SchemeInformationBox<IsoInt64>): void;
 
 // @public
@@ -4172,6 +4375,9 @@ export function writeSchm(cursor: IsoBoxWriteCursor, box: SchemeTypeBox): void;
 
 // @public
 export function writeSdtp(cursor: IsoBoxWriteCursor, box: SampleDependencyTypeBox): void;
+
+// @public
+export function writeSenc(cursor: IsoBoxWriteCursor, box: SampleEncryptionBox): void;
 
 // @public
 export function writeSidx(cursor: IsoBoxWriteCursor, box: SegmentIndexBox<IsoInt64>): void;

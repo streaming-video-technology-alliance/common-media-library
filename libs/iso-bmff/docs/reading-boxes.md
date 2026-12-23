@@ -10,7 +10,7 @@ The `readIsoBoxes` function reads boxes from a buffer and returns an array of bo
 - A **box object** has a `type` field and the fields of the box. A reader returns a box object.
 - A **raw box** is a box with no reader: `{ type, bytes, headerSize }`. `type` is the four-character code of the box. `bytes` is the complete box, with its header. The body of the box is `box.bytes.subarray(box.headerSize)`. A raw `uuid` box also has `userType`, the 16 bytes of the `usertype` field. No other raw box has that field.
 
-The bytes of a raw box share memory with the input. A box is also a raw box if its reader returns `undefined`. See [Unknown box versions](#unknown-box-versions), [Audio sample entries with no ISO layout](#audio-sample-entries-with-no-iso-layout), and [`meta` boxes with the QuickTime layout](#meta-boxes-with-the-quicktime-layout).
+The bytes of a raw box share memory with the input. A box is also a raw box if its reader returns `undefined`. See [Unknown box versions](#unknown-box-versions), [Audio sample entries with no ISO layout](#audio-sample-entries-with-no-iso-layout), [`meta` boxes with the QuickTime layout](#meta-boxes-with-the-quicktime-layout), and [Reading the samples of a `senc` box](#reading-the-samples-of-a-senc-box).
 
 Every box has its four-character code in `type`. A test such as `box.type === "tfdt"` matches a box object and a raw box, so the test does not narrow the box. Narrow a box with `isIsoBoxType`, which returns `false` for a raw box. A box with no reader is a raw box, so add the reader of a box type before you narrow to that type. The test `"bytes" in box` narrows a box to a raw box.
 
@@ -141,14 +141,14 @@ ISO/IEC 14496-12:2026, clause 4.2.2, requires a reader to skip a full box if the
 
 | Readers | Known versions |
 |---|---|
-| `readCtts`, `readElst`, `readEmsg`, `readMdhd`, `readMehd`, `readMvhd`, `readPrft`, `readSidx`, `readStsd`, `readTfdt`, `readTfra`, `readTkhd`, `readTrun` | 0 and 1 |
-| `readSubs` | 0, 1, and 2 |
-| `readArdi`, `readCo64`, `readDref`, `readElng`, `readHdlr`, `readKind`, `readLabl`, `readMeta`, `readMfhd`, `readMfro`, `readPrsl`, `readSchm`, `readSdtp`, `readSmhd`, `readSsix`, `readSsrt`, `readStco`, `readSthd`, `readStsc`, `readStss`, `readStsz`, `readStts`, `readStz2`, `readTfhd`, `readTrex`, `readUrl`, `readUrn`, `readVmhd` | 0 |
+| `readCtts`, `readElst`, `readEmsg`, `readMdhd`, `readMehd`, `readMvhd`, `readPrft`, `readSaio`, `readSidx`, `readStsd`, `readTfdt`, `readTfra`, `readTkhd`, `readTrun` | 0 and 1 |
+| `readSaiz`, `readSubs` | 0, 1, and 2 |
+| `readArdi`, `readCo64`, `readDref`, `readElng`, `readHdlr`, `readKind`, `readLabl`, `readMeta`, `readMfhd`, `readMfro`, `readPrsl`, `readSchm`, `readSdtp`, `readSenc`, `readSmhd`, `readSsix`, `readSsrt`, `readStco`, `readSthd`, `readStsc`, `readStss`, `readStsz`, `readStts`, `readStz2`, `readTfhd`, `readTrex`, `readUrl`, `readUrn`, `readVmhd` | 0 |
 | `readPssh`, `readTenc` | Every version. The syntax of these boxes defines a layout for each version. |
 
 A built-in reader of a box that is not a full box has no version to test. That reader returns a box object for every box, with two exceptions. A reader of an audio sample entry returns `undefined` for an entry with no ISO layout. See [Audio sample entries with no ISO layout](#audio-sample-entries-with-no-iso-layout). The reader of the `uuid` key returns `undefined` for a user type with no reader.
 
-`readMeta` has a second cause for a result of `undefined`, a `meta` box with the QuickTime layout. See [`meta` boxes with the QuickTime layout](#meta-boxes-with-the-quicktime-layout).
+`readMeta` has a second cause for a result of `undefined`, a `meta` box with the QuickTime layout. See [`meta` boxes with the QuickTime layout](#meta-boxes-with-the-quicktime-layout). `readSenc` also has a second cause, a `senc` box with the flag 0x000001. See [Reading the samples of a `senc` box](#reading-the-samples-of-a-senc-box).
 
 In a list of boxes, a box with an unknown version is a raw box. A write of the list returns the source bytes of the box. `isIsoBoxType` returns `false` for a raw box, so code that narrows with `isIsoBoxType` skips the box:
 
@@ -929,6 +929,56 @@ if (traf && fragmentDefaults && trackDefaults) {
 
 The total uses only the values of the sample records. `totalSampleDuration` is `undefined` for a box with no flag 0x000100. In that case, your code applies the default of the `tfhd` box. If the `tfhd` box has no default, your code applies the default of the `trex` box. The `trex` box is the one with the `trackId` of the `tfhd` box. `readTfhd` and `readTrex` return `undefined` for an unknown box version. The example then calculates no duration, because that box gives no default. `readTrunTotals` reads a `trun` box of every version, with the layout of versions 0 and 1. The result is not a box object, so the function is not a reader of the `readers` map. To read a field of one sample, use `readTrun` and `resolveTrunSamples`.
 
+## Reading the samples of a `senc` box
+
+The `senc` box of an encrypted fragment has the initialization vector and the subsamples of each sample. The box does not contain the size of the initialization vectors. So `readSenc` returns the number of samples in `sampleCount` and the bytes of the samples in `data`. `decodeSencSamples` returns the samples. Pass the size of the initialization vectors, which is `defaultPerSampleIvSize` of the `tenc` box of the track:
+
+```typescript
+import {
+	decodeSencSamples,
+	findIsoBox,
+	isIsoBoxType,
+	readEnca,
+	readEncv,
+	readIsoBoxes,
+	readSenc,
+	readStsd,
+	readTenc,
+} from "@svta/cml-iso-bmff";
+
+const init = readIsoBoxes(initSegment, {
+	readers: { stsd: readStsd, encv: readEncv, enca: readEnca, tenc: readTenc },
+});
+const segment = readIsoBoxes(buffer, { readers: { senc: readSenc } });
+
+const tenc = findIsoBox(init, (box) => isIsoBoxType("tenc", box));
+const senc = findIsoBox(segment, (box) => isIsoBoxType("senc", box));
+
+if (tenc && senc) {
+	for (const sample of decodeSencSamples(senc, tenc.defaultPerSampleIvSize)) {
+		const iv = sample.initializationVector ?? tenc.defaultConstantIv;
+		console.log(iv, sample.subsamples);
+	}
+}
+```
+
+The example is for an init segment with one track. The size applies to every sample of the track, unless a `seig` sample group gives another size. The package does not read sample groups.
+
+Each field of a sample can be `undefined`:
+
+- `initializationVector` is `undefined` if the size is 0. The samples are then not protected, or they use a constant initialization vector. That vector is in the `tenc` box or in a `seig` sample group.
+- `subsamples` is `undefined` if the box has no subsample lists. Each protected sample is then protected in full.
+
+Each `initializationVector` is a view of `senc.data`, and `senc.data` is a view of the input.
+
+`decodeSencSamples` throws a `RangeError` for a size other than 0, 8, and 16. The function also throws a `RangeError` if the samples do not end at the last byte of `data`. A wrong size gives that error in most cases. With a size of 0 and no subsample lists, a sample has 0 bytes. The size of the box then sets no limit on `sampleCount`. For data from the network, check `sampleCount` before the call.
+
+With a constant initialization vector and no subsample lists, a protected fragment can have no `senc` box. Each protected sample then uses the constant initialization vector and is protected in full.
+
+`readSenc` returns `undefined` for a box with the flag 0x000001. PIFF 1.1 uses that flag for a layout with three more fields. In a list of boxes, that box is a raw box.
+
+`readSaiz` reads the size of the information of each sample. A box with a `defaultSampleInfoSize` of 0 has `sampleInfoSize`. Any other box has `sampleCount`. `readSaio` reads the position of the information. In a `traf` box, that position is relative to the base data offset of the `tfhd` box.
+
 ## Reading 64-bit fields
 
 The built-in readers return every integer field as a `number`. A `number` holds integers up to 2^53 - 1 exactly. A 64-bit field can exceed that limit, and the reader then returns a rounded value. One example is `baseMediaDecodeTime` in a version 1 `tfdt` box with a 10 MHz timescale and a wall-clock origin.
@@ -949,6 +999,7 @@ The option applies to these fields:
 | `elst`                 | `editDuration` and `mediaTime` of each entry    |
 | `tfhd`                 | `baseDataOffset`                                |
 | `co64`                 | each entry of `chunkOffset`                     |
+| `saio`                 | each entry of `offset`                          |
 
 ### Exact values as `bigint`
 

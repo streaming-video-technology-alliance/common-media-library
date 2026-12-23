@@ -152,8 +152,22 @@ const ROWS: [type: string, body: Uint8Array, keys: string[]][] = [
 		],
 	],
 	['pssh', new Uint8Array(24), [...FULL, 'systemId', 'kid', 'data']],
+	['saio', new Uint8Array(8), [...FULL, 'auxInfoType', 'auxInfoTypeParameter', 'offset']],
+	[
+		'saiz',
+		new Uint8Array(9),
+		[
+			...FULL,
+			'auxInfoType',
+			'auxInfoTypeParameter',
+			'defaultSampleInfoSize',
+			'sampleCount',
+			'sampleInfoSize',
+		],
+	],
 	['schm', new Uint8Array(12), [...FULL, 'schemeType', 'schemeVersion', 'schemeUri']],
 	['sdtp', new Uint8Array(4), [...FULL, 'sampleDependencyTable']],
+	['senc', new Uint8Array(8), [...FULL, 'sampleCount', 'data']],
 	[
 		'sidx',
 		new Uint8Array(24),
