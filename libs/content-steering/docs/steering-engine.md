@@ -5,9 +5,9 @@ description: Integrate the content steering engine into an HLS or DASH player
 
 # Steering Engine
 
-`createSteeringEngine` runs the content steering client of a player. The engine requests the Steering Manifest, keeps the request schedule, and selects the pathway that the player applies. The player keeps its own model of the pathways and applies the selection. This guide covers the integration steps. The TSDoc of each export has the contract.
+`createSteeringEngine` runs the content steering client of a player. The engine requests the Steering Manifest, keeps the request schedule, and selects the pathway that the player applies. The player keeps its own model of the pathways and applies the selection. This guide covers each feature of the engine. To add the engine to a player step by step, start with the [tutorial](player-tutorial.md). The TSDoc of each export has the contract.
 
-The engine follows the HLS specification, section 7, and the DASH-IF content steering specification, ETSI TS 103 998, clause 7.
+The engine follows the HLS specification, section 7, and the DASH-IF content steering specification, ETSI TS 103 998, clause 7. The [spec rules](spec-rules.md) page lists each rule.
 
 ## Create the engine
 

@@ -51,7 +51,11 @@ engine.stop()
 
 The example uses a requester that returns a fixed Steering Manifest. `fetchRequester` from `@svta/cml-utils` is a requester that uses `fetch`.
 
-The [steering engine guide](docs/steering-engine.md) covers the player integration: when to start the requests, clones, penalties, errors, and stop and resume.
+Three pages describe the engine:
+
+- The [player tutorial](docs/player-tutorial.md) adds content steering to an HLS or DASH player, step by step.
+- The [steering engine guide](docs/steering-engine.md) covers the player integration: when to start the requests, clones, penalties, errors, and stop and resume.
+- The [spec rules](docs/spec-rules.md) page lists the rules of the specifications and the behavior of the engine for each rule.
 
 ### Pathway clones
 

@@ -52,7 +52,11 @@ engine.stop()
 
 The example uses a requester that returns a fixed Steering Manifest. `fetchRequester` from `@svta/cml-utils` is a requester that uses `fetch`.
 
-The [steering engine guide](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/content-steering/docs/steering-engine.md) covers the player integration: when to start the requests, clones, penalties, errors, and stop and resume.
+Three pages describe the engine:
+
+- The [player tutorial](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/content-steering/docs/player-tutorial.md) adds content steering to an HLS or DASH player, step by step.
+- The [steering engine guide](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/content-steering/docs/steering-engine.md) covers the player integration: when to start the requests, clones, penalties, errors, and stop and resume.
+- The [spec rules](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/content-steering/docs/spec-rules.md) page lists the rules of the specifications and the behavior of the engine for each rule.
 
 ### Pathway clones
 
@@ -95,6 +99,455 @@ console.log(isValidSteeringManifest(manifest)) // true
 console.log(isValidPathwayClone(pathwayClone)) // true
 ```
 
+<!-- libs/content-steering/docs/player-tutorial.md -->
+---
+title: Add Content Steering to a Player
+description: Add content steering to an HLS or DASH player, step by step
+---
+
+# Add Content Steering to a Player
+
+This tutorial adds content steering to a player that already plays HLS or DASH content. At the end, the player uses the CDN that the steering server prefers. When that CDN fails, the player changes to another CDN.
+
+Steps 1, 4, 6, and 7 apply to both protocols. Steps 2, 3, and 5 have one section for HLS and one for DASH. The [steering engine guide](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/content-steering/docs/steering-engine.md) describes each feature of the engine in detail.
+
+## Before you start
+
+The player must already do these tasks:
+
+- Read the tags of the HLS multivariant playlist, or the elements of the DASH MPD.
+- Send requests, with its own network code or with `fetch`.
+- Detect that a request failed after all its retries.
+
+Install the package:
+
+```bash
+npm i @svta/cml-content-steering
+```
+
+A **pathway** is one CDN of the content. In HLS, `PATHWAY-ID` names the pathway of a variant stream. In DASH, `@serviceLocation` names the pathway of a `BaseURL`.
+
+## Step 1: Write the requester
+
+The engine does not send requests itself. It calls a requester, which is a function that sends one request and returns a promise of the response. A player with its own network code writes a requester, so that its headers, credentials, and logs also apply to steering requests. This requester uses `XMLHttpRequest`:
+
+```typescript
+import type { HttpRequest, HttpResponse } from '@svta/cml-utils'
+
+let activeRequest: XMLHttpRequest | undefined
+
+function sendSteeringRequest(request: HttpRequest): Promise<HttpResponse> {
+	return new Promise((resolve, reject) => {
+		const xhr = new XMLHttpRequest()
+
+		xhr.onload = () =>
+			resolve({
+				request,
+				url: xhr.responseURL,
+				status: xhr.status,
+				headers: parseHeaders(xhr.getAllResponseHeaders()),
+				data: xhr.responseText,
+			})
+		xhr.onerror = () => reject(new Error('The steering request failed.'))
+		xhr.ontimeout = () => reject(new Error('The steering request timed out.'))
+		xhr.onabort = () => reject(new Error('The steering request was aborted.'))
+
+		xhr.open(request.method ?? 'GET', request.url)
+		xhr.timeout = 5000
+		xhr.send()
+		activeRequest = xhr
+	})
+}
+
+function parseHeaders(text: string): Record<string, string> {
+	const headers: Record<string, string> = {}
+
+	for (const line of text.trim().split('\r\n')) {
+		const colon = line.indexOf(':')
+
+		if (colon > 0) {
+			headers[line.slice(0, colon)] = line.slice(colon + 1).trim()
+		}
+	}
+
+	return headers
+}
+```
+
+A requester must follow these rules:
+
+- **Resolve for every HTTP status.** The engine has rules for 410 and 429. If the requester rejects for these statuses, the engine cannot apply the rules.
+- **Do not retry.** The engine schedules the next request. A retry in the network code sends a 410 or a 429 again before the engine sees it.
+- **Settle in every case.** Resolve or reject the promise also after a timeout and after an abort.
+- **Use a timeout below 10 seconds.** The engine waits at least 10 seconds for a response. With a shorter timeout, the player cancels the request before the engine sends the next one.
+- **Return the headers.** The engine reads `Retry-After` after a 429. For a steering server on another origin, the server must list `Retry-After` in `Access-Control-Expose-Headers`.
+- **Return the final URL.** The engine resolves a relative `RELOAD-URI` against the URL after redirects.
+
+If the player uses `fetch` and needs no changes to the request, use `fetchRequester` from `@svta/cml-utils` instead. That function has no timeout, so the first wait for a response can take 5 minutes.
+
+## Step 2: Read the steering values
+
+The engine needs the URI of the steering server, the pathway IDs, and the first pathway.
+
+### HLS
+
+The `EXT-X-CONTENT-STEERING` tag has the URI in `SERVER-URI` and the first pathway in `PATHWAY-ID`. In the next steps, `playlist` is the parsed multivariant playlist of the player. Its variant streams have this type:
+
+```typescript
+type Variant = {
+	/** The absolute URI of the media playlist. */
+	uri: string
+	/** The value of PATHWAY-ID, or '.' for a variant stream without one. */
+	pathwayId: string
+	/** The value of STABLE-VARIANT-ID. */
+	stableVariantId?: string
+}
+```
+
+### DASH
+
+The `ContentSteering` element has the URI as its text. `mpd` is the parsed MPD, and `mpdUri` is its URI.
+
+```typescript
+function readSteering(mpd: Document) {
+	const element = mpd.querySelector('ContentSteering')
+
+	if (!element) {
+		return undefined
+	}
+
+	const locations = mpd.querySelectorAll('BaseURL[serviceLocation], Location[serviceLocation]')
+	const ids = Array.from(locations, location => location.getAttribute('serviceLocation') ?? '')
+	const pathways = [...new Set(ids)]
+	const defaults = element.getAttribute('defaultServiceLocation')?.split(' ') ?? []
+
+	return {
+		uri: new URL(element.textContent?.trim() ?? '', mpdUri).href,
+		pathways,
+		pathway: defaults.find(id => pathways.includes(id)) ?? pathways[0],
+		queryBeforeStart: element.getAttribute('queryBeforeStart') === 'true',
+	}
+}
+```
+
+`@defaultServiceLocation` can have more than one value. The engine takes one pathway, so the function returns the first value that the MPD defines.
+
+## Step 3: Create the engine
+
+Create one engine when the player loads the content. If a value from the content is not valid, `createSteeringEngine` throws a `TypeError`. Catch the error and play the content without steering.
+
+### HLS
+
+`addClones` and `getVariants` are part of step 5.
+
+```typescript
+import { createSteeringEngine } from '@svta/cml-content-steering'
+
+let variants = playlist.variants
+
+const engine = createSteeringEngine({
+	protocol: 'hls',
+	uri: new URL(playlist.steering.serverUri, playlist.uri).href,
+	pathways: [...new Set(playlist.variants.map(variant => variant.pathwayId))],
+	pathway: playlist.steering.pathwayId ?? playlist.variants[0].pathwayId,
+	requester: sendSteeringRequest,
+	getThroughput: () => player.getThroughput(),
+	onManifest: (manifest, clones) => {
+		variants = addClones(playlist.variants, clones)
+	},
+	onPathwayChange: () => player.selectVariant(getVariants()),
+	onError: error => player.log(error.message),
+})
+```
+
+The engine calls `onPathwayChange` only when the selection changes. The player applies the first pathway itself.
+
+### DASH
+
+`steering` is the result of `readSteering(mpd)`.
+
+```typescript
+import { createSteeringEngine, type PathwayClone } from '@svta/cml-content-steering'
+
+let clones: readonly PathwayClone[] = []
+const usedPathways = new Set<string>()
+
+const engine = createSteeringEngine({
+	protocol: 'dash',
+	...steering,
+	requester: sendSteeringRequest,
+	getThroughput: () => player.getThroughput(),
+	getReportedPathways: () => {
+		const pathways = [...usedPathways]
+		usedPathways.clear()
+		return pathways
+	},
+	onManifest: (manifest, validClones) => {
+		clones = validClones
+	},
+	onError: error => player.log(error.message),
+})
+```
+
+A DASH player selects a `BaseURL` for each segment request. So the player reads the selection in step 5, and this example has no `onPathwayChange`. `getReportedPathways` returns the pathways that the player used since the previous steering request. The engine sends them to the steering server.
+
+## Step 4: Start the requests
+
+Call `start()` at the correct time for the protocol:
+
+| Content | When to call `start()` |
+|---|---|
+| HLS | after the multivariant playlist loads |
+| DASH with `@queryBeforeStart` set to `true` | before the first segment request. Wait for the promise |
+| Other DASH content | after playback starts and the buffer reaches its target level |
+
+```typescript
+await engine.start()
+```
+
+The promise never rejects. If the steering server does not respond, the promise resolves after the 5 seconds of step 1. Playback then starts on the first pathway.
+
+## Step 5: Select the URIs
+
+A steering server can also define **clones**. A clone is a new pathway that copies an existing pathway, with another host or with other query parameters. The engine checks the clones, and the player builds their URIs with `applyUriReplacement`.
+
+### HLS
+
+```typescript
+import { applyUriReplacement, type PathwayClone } from '@svta/cml-content-steering'
+
+function addClones(base: readonly Variant[], clones: readonly PathwayClone[]): Variant[] {
+	const result = [...base]
+
+	for (const clone of clones) {
+		for (const variant of result.filter(item => item.pathwayId === clone['BASE-ID'])) {
+			const { stableVariantId } = variant
+			const uri = applyUriReplacement(variant.uri, clone['URI-REPLACEMENT'], { stableVariantId })
+
+			result.push({ ...variant, pathwayId: clone.ID, uri })
+		}
+	}
+
+	return result
+}
+
+function getVariants(): Variant[] {
+	return variants.filter(variant => variant.pathwayId === engine.pathway)
+}
+```
+
+The player must use only the variant streams that `getVariants()` returns. Call the function for each selection, also when the bitrate changes. A clone can get new URIs in the next Steering Manifest, and the engine does not call `onPathwayChange` for that change.
+
+`addClones` starts from the variant streams of the playlist each time, because a clone exists only until the next Steering Manifest. Clone the I-frame variant streams in the same way. Clone the audio, video, and subtitle renditions with `stableRenditionId`.
+
+### DASH
+
+`baseUrls` are the `BaseURL` elements that apply to the segment. `path` is the segment URL, relative to the `BaseURL`.
+
+```typescript
+import { applyUriReplacement } from '@svta/cml-content-steering'
+
+type BaseUrl = { uri: string; serviceLocation: string }
+
+function resolveSegment(pathway: string, path: string, baseUrls: BaseUrl[]): string | undefined {
+	const clone = clones.find(item => item.ID === pathway)
+
+	if (clone) {
+		const uri = resolveSegment(clone['BASE-ID'], path, baseUrls)
+
+		return uri && applyUriReplacement(uri, clone['URI-REPLACEMENT'])
+	}
+
+	const baseUrl = baseUrls.find(item => item.serviceLocation === pathway)
+
+	return baseUrl && new URL(path, baseUrl.uri).href
+}
+
+function selectSegment(path: string, baseUrls: BaseUrl[]) {
+	for (const pathway of engine.priority) {
+		const uri = resolveSegment(pathway, path, baseUrls)
+
+		if (uri) {
+			usedPathways.add(pathway)
+			return { pathway, uri }
+		}
+	}
+
+	return undefined
+}
+```
+
+`engine.priority` has the selected pathway first. The other pathways follow, because a part of the MPD can have no `BaseURL` for the selected pathway.
+
+`resolveSegment` applies the replacement to the complete segment URL. If the player applies it to the `BaseURL`, the segment URL loses the query parameters of the clone.
+
+## Step 6: Change the pathway after a failure
+
+Keep the pathway ID of each media request. When all URIs of a pathway fail, pass that ID to `penalize()`. A player can also do this when a pathway is too slow for its lowest bitrate.
+
+```typescript
+function onPathwayFailed(pathway: string): void {
+	engine.penalize(pathway)
+
+	if (engine.pathway === pathway) {
+		player.fail() // no other pathway is available
+		return
+	}
+
+	player.retry()
+}
+```
+
+`penalize()` selects the next pathway before it returns, so the player can read `engine.pathway` at once. The engine does not select the failed pathway again until the penalty ends. Then the engine returns to the pathway that the steering server prefers.
+
+Use the pathway ID of the failed request, not `engine.pathway`. The selection can change while a request is in progress. `penalize()` also works before the first Steering Manifest arrives.
+
+## Step 7: Update and stop the engine
+
+A new MPD can change the service locations or the steering URI. For DASH, call `update()` after each MPD refresh:
+
+```typescript
+function onMpdUpdate(mpd: Document): void {
+	const steering = readSteering(mpd)
+
+	if (steering) {
+		engine.update({ uri: steering.uri, pathways: steering.pathways })
+	}
+}
+```
+
+Read the service locations from the MPD, not from a list that also has the clones. The engine ignores a clone whose ID is also in `pathways`.
+
+When the player unloads the content, stop the engine. The engine does not cancel a request in progress, so the player aborts it:
+
+```typescript
+function onUnload(): void {
+	engine.stop()
+	activeRequest?.abort()
+}
+```
+
+## Step 8: Test the player
+
+A requester that returns a fixed response replaces the steering server in a test:
+
+```typescript
+import type { HttpRequest, HttpResponse } from '@svta/cml-utils'
+
+const manifest = { VERSION: 1, TTL: 10, 'PATHWAY-PRIORITY': ['CDN-B', 'CDN-A'] }
+
+async function fixedRequester(request: HttpRequest): Promise<HttpResponse> {
+	return { request, status: 200, data: JSON.stringify(manifest) }
+}
+```
+
+Change the response and the media requests to test each case. The first pathway is `CDN-A`.
+
+| Test | Expected result |
+|---|---|
+| The Steering Manifest has `CDN-B` first | The player changes from `CDN-A` to `CDN-B` |
+| Every request to `CDN-B` fails | The player changes to `CDN-A`, and returns to `CDN-B` after the penalty |
+| Every pathway fails | The player reports its own error |
+| The response has status 410 | `onError` receives a `load` error without `retryDelay`. No steering request follows, and playback continues |
+| The response has status 429 and `Retry-After: 60` | The next steering request follows after 60 seconds |
+| The requester rejects | The next steering request follows after the TTL, and playback continues |
+| The player unloads the content | No steering request follows |
+
+## Next steps
+
+- The [steering engine guide](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/content-steering/docs/steering-engine.md) describes the penalty duration, the errors, and `stop()` for media that is ended or detached.
+- The [spec rules](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/content-steering/docs/spec-rules.md) page lists the rules of the HLS and DASH specifications and the behavior of the engine for each rule.
+
+<!-- libs/content-steering/docs/spec-rules.md -->
+---
+title: Spec Rules
+description: The rules of the content steering specifications and the behavior of the engine for each rule
+---
+
+# Spec Rules
+
+This page lists the client rules of the content steering specifications. For each rule, it gives the behavior of `createSteeringEngine` and `applyUriReplacement`. Three specifications define the rules:
+
+- The **base spec** is [draft-pantos-content-steering-05](https://datatracker.ietf.org/doc/html/draft-pantos-content-steering-05). It applies to both protocols.
+- The **HLS spec** is [draft-pantos-hls-rfc8216bis-22](https://datatracker.ietf.org/doc/html/draft-pantos-hls-rfc8216bis-22). It adds the rules for HLS.
+- The **DASH spec** is [ETSI TS 103 998 V1.1.1](https://www.etsi.org/deliver/etsi_ts/103900_103999/103998/01.01.01_60/ts_103998v010101p.pdf). It adds the rules for DASH. The step numbers are the steps of clause 7.
+
+To add the engine to a player, read the [tutorial](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/content-steering/docs/player-tutorial.md) first.
+
+## Requests
+
+| Rule | Source | Engine |
+|---|---|---|
+| Use the initial pathway until the first Steering Manifest arrives. | Base spec, section 7, step 1. HLS spec, section 4.4.6.6 | The first selection is the `pathway` option. |
+| Send no steering parameters in a request before playback starts. | DASH spec, steps 5 and 7 | `queryBeforeStart: true` removes them from the first request. |
+| Send the current pathway and its throughput. | Base spec, section 6. HLS spec, section 7.4 | `_HLS_pathway` and `_HLS_throughput`, in integer bits per second. |
+| Send every pathway since the previous request, with a throughput for each. | DASH spec, step 7 | `_DASH_pathway` and `_DASH_throughput`. The list has the selections of the engine, or the result of `getReportedPathways`. |
+| Wait TTL seconds after a Steering Manifest before the next request. | Base spec, section 4. DASH spec, step 9 | The wait starts when the response arrives. |
+| Use RELOAD-URI for the next request, or the previous URI without one. | Base spec, section 7, step 6 | The same. |
+| Resolve a relative RELOAD-URI against the URI of the Steering Manifest. | Base spec, section 4. DASH spec, step 10 | The base is the URI after redirects. |
+| A `data` URI cannot be the base of a relative RELOAD-URI. | Base spec, section 4 | The Steering Manifest is not valid. |
+
+## Responses
+
+| Rule | Source | Engine |
+|---|---|---|
+| Refuse a Steering Manifest when VERSION is missing or unknown. | Base spec, section 4 | For HLS, the engine reports a `parse` error and keeps its state. |
+| End steering when VERSION is not 1. | DASH spec, step 11 | For DASH, the engine sends no more requests and uses the fallback priority list. |
+| After a 410, send no more requests to that URI. Continue with the last priority list. | Base spec, section 7, step 7A. DASH spec, step 17 | The same. A new `uri` through `update()` starts the requests again. |
+| After a 410 without a priority list, build one from the content. | Base spec, section 7, step 7A | The fallback priority list has the selected pathway first, then `pathways` in their order. |
+| After a 429 with Retry-After, wait until that time. | Base spec, section 7, step 7B | The value can be a number of seconds or an HTTP date. |
+| Replace the TTL with the Retry-After value. | DASH spec, step 18 | The same, for DASH only. |
+| After any other failure, keep the previous values and wait for the previous TTL. | Base spec, section 7, step 7C | The same. |
+| Without a valid Steering Manifest, use a TTL of 5 minutes. | Base spec, section 7, step 7C | `DEFAULT_TTL` is 300 seconds. |
+
+## Selection and penalties
+
+| Rule | Source | Engine |
+|---|---|---|
+| Select the first pathway of the list that is not penalized. | Base spec, section 7, step 5. DASH spec, steps 12 to 15 | The same, after each Steering Manifest and each penalty. |
+| If no pathway is available, keep the current pathway. | Base spec, section 7, step 5 | The same. |
+| Ignore an unknown pathway ID. | Base spec, section 4 | A pathway is known when `pathways` or an accepted clone has its ID. |
+| Penalize a pathway when all its URIs fail. | Base spec, section 7, step 3 | The player calls `penalize()`. |
+| Penalize a pathway for the last TTL. | DASH spec, step 19 | The DASH default. |
+| Penalize a pathway for about two minutes. | HLS spec, section 7.5 | The HLS default is 5 minutes, `DEFAULT_PATHWAY_PENALTY`. The `penalty` option changes the value. |
+| When a penalty ends, select a pathway again. | Base spec, section 7, step 4 | The same. |
+
+## Pathway clones
+
+| Rule | Source | Engine |
+|---|---|---|
+| Ignore a clone when its BASE-ID is unknown. | Base spec, section 5 | The same. |
+| A clone can copy an earlier clone. | Base spec, section 5 | The same. If `acceptClone` refuses the earlier clone, the engine ignores both. |
+| The ID of a clone must not be the ID of another pathway. | Base spec, section 5 | The engine ignores the clone. |
+| A clone exists only in the current Steering Manifest. | Base spec, section 5 | The same. |
+| Replace the hostname with HOST. | Base spec, section 5. DASH spec, step 13 | `applyUriReplacement` keeps the port. The engine ignores a clone with a HOST that is not a hostname. |
+| Add PARAMS in the UTF-8 order of the names. Replace a parameter of the same name. | Base spec, section 5. DASH spec, step 13 | The same. The function does not encode the values again. |
+| PER-VARIANT-URIS and PER-RENDITION-URIS replace the result of HOST and PARAMS. | HLS spec, section 7.3 | The same, with `stableVariantId` or `stableRenditionId`. A DASH player passes neither, because the DASH spec ignores both keys (step 13). |
+
+## Rules of the engine
+
+The specifications do not define these cases:
+
+- **No response.** The engine waits for the current TTL, and for at least 10 seconds. Then it reports a `load` error and sends the next request.
+- **A TTL below 1 second.** The engine uses 1 second. A TTL of 0 or less makes the Steering Manifest not valid.
+- **The same ID twice in PATHWAY-PRIORITY.** The engine uses the first position.
+- **A Retry-After of 0, or a date in the past.** The engine ignores the header and waits for the previous TTL.
+
+## Differences from the specifications
+
+- **Quotes.** The HLS spec, section 7.4, and the DASH spec, step 7, show the pathway IDs in quotes. The engine sends no quotes. Most examples of the DASH spec have none, and hls.js, Shaka Player, and VHS send none.
+- **The end of steering in DASH.** The DASH spec tells the player to continue without steering after a VERSION other than 1 (step 11). It says the same for a 410 response to the first request (step 17). In both cases, the engine continues to select from the fallback priority list, so `penalize()` still works.
+- **An empty PATHWAY-CLONES array.** The base spec requires at least one element. The engine accepts the empty array, because the DASH spec gives `[]` as the default.
+
+## Conflicts in the DASH specification
+
+The DASH spec has different text for the same rule in these places:
+
+- **Quotes in `_DASH_pathway`.** Step 7 and the example in clause A.2 have quotes. The examples in clauses 8.1, 8.2.2, A.1, and A.3 have none. The engine sends none.
+- **PATHWAY-PRIORITY.** Clause 6.2 requires it. Table 6.3-1 lists it as optional. The engine requires it.
+- **A missing VERSION.** Table 6.3-1 requires VERSION, but step 11 gives a rule only for a value other than 1. The engine ends steering in both cases.
+- **`@defaultServiceLocation`.** Clause 5.1 defines a list. The schema of ISO/IEC 23009-1, 6th edition, defines one value. The player passes one value as `pathway`.
+
 <!-- libs/content-steering/docs/steering-engine.md -->
 ---
 title: Steering Engine
@@ -103,9 +556,9 @@ description: Integrate the content steering engine into an HLS or DASH player
 
 # Steering Engine
 
-`createSteeringEngine` runs the content steering client of a player. The engine requests the Steering Manifest, keeps the request schedule, and selects the pathway that the player applies. The player keeps its own model of the pathways and applies the selection. This guide covers the integration steps. The TSDoc of each export has the contract.
+`createSteeringEngine` runs the content steering client of a player. The engine requests the Steering Manifest, keeps the request schedule, and selects the pathway that the player applies. The player keeps its own model of the pathways and applies the selection. This guide covers each feature of the engine. To add the engine to a player step by step, start with the [tutorial](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/content-steering/docs/player-tutorial.md). The TSDoc of each export has the contract.
 
-The engine follows the HLS specification, section 7, and the DASH-IF content steering specification, ETSI TS 103 998, clause 7.
+The engine follows the HLS specification, section 7, and the DASH-IF content steering specification, ETSI TS 103 998, clause 7. The [spec rules](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/content-steering/docs/spec-rules.md) page lists each rule.
 
 ## Create the engine
 

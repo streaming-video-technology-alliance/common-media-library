@@ -13,6 +13,8 @@ and this project adheres to
 - `applyUriReplacement`, which builds a URI of a pathway clone from a URI of its base pathway ([#61](https://github.com/streaming-video-technology-alliance/common-media-library/issues/61))
 - `createSteeringEngine`, a content steering engine for HLS and DASH players ([#61](https://github.com/streaming-video-technology-alliance/common-media-library/issues/61))
 - The guide `docs/steering-engine.md`, which covers the player integration of the engine ([#608](https://github.com/streaming-video-technology-alliance/common-media-library/pull/608))
+- The tutorial `docs/player-tutorial.md`, which adds content steering to an HLS or DASH player step by step ([#608](https://github.com/streaming-video-technology-alliance/common-media-library/pull/608))
+- The page `docs/spec-rules.md`, which lists the rules of the content steering specifications and the behavior of the engine for each rule ([#608](https://github.com/streaming-video-technology-alliance/common-media-library/pull/608))
 - `SteeringProtocol`, `STEERING_PROTOCOL_HLS`, and `STEERING_PROTOCOL_DASH` ([#61](https://github.com/streaming-video-technology-alliance/common-media-library/issues/61))
 - `SteeringErrorType`, `STEERING_ERROR_TYPE_LOAD`, `STEERING_ERROR_TYPE_PARSE`, and `STEERING_ERROR_TYPE_CALLBACK` ([#61](https://github.com/streaming-video-technology-alliance/common-media-library/issues/61))
 - `code` on a `load` or `parse` `SteeringError`. The value is the SVTA2070 code from `@svta/cml-error-codes` ([#471](https://github.com/streaming-video-technology-alliance/common-media-library/pull/471))
