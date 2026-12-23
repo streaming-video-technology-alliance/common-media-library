@@ -20,8 +20,8 @@ export type SteeringEngine = {
 	 * Sends the first request, or resumes the requests after `stop()`.
 	 *
 	 * @returns A promise that resolves when the engine has processed the
-	 * response. The promise resolves at once when no request is due yet.
-	 * The promise never rejects.
+	 * response, or when no response arrives in time. The promise resolves at
+	 * once when no request is due yet. The promise never rejects.
 	 */
 	start(): Promise<void>
 

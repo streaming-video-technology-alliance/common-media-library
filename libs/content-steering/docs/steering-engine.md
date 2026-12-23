@@ -53,7 +53,7 @@ The engine sends no request until `start()`. The protocol decides when to call `
 await engine.start()
 ```
 
-The promise of `start()` resolves when the engine has processed the response. The promise never rejects. The engine adds the steering query parameters to each request: `_HLS_pathway` and `_HLS_throughput` for HLS, `_DASH_pathway` and `_DASH_throughput` for DASH. After a response, the engine waits TTL seconds before the next request.
+The promise of `start()` resolves when the engine has processed the response, or when no response arrives in time (see [Handle errors](#handle-errors)). The promise never rejects. The engine adds the steering query parameters to each request: `_HLS_pathway` and `_HLS_throughput` for HLS, `_DASH_pathway` and `_DASH_throughput` for DASH. After a response, the engine waits TTL seconds before the next request.
 
 ## Apply the selected pathway
 
@@ -144,6 +144,8 @@ function onError(error: SteeringError): void {
 ```
 
 The engine ends the requests after a 410 response, and after a DASH Steering Manifest with a VERSION other than 1. The message of that error ends with "No request follows." A new `uri` through `update()` starts the requests again.
+
+The engine waits for each response for the TTL of the last Steering Manifest, and for at least 10 seconds. Before the first Steering Manifest, the engine waits 5 minutes. If no response arrives in that time, the engine reports a `load` error and sends the next request at once. The engine ignores a response that arrives later. If the player waits for the promise of `start()`, use a requester with a shorter timeout.
 
 ## Stop and resume
 

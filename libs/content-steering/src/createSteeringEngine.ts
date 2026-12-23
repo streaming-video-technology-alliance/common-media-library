@@ -25,6 +25,7 @@ import { uniqueStrings } from './uniqueStrings.ts'
 
 const MAX_DELAY = 2147483647
 const MIN_TTL = 1
+const MIN_RESPONSE_WAIT = 10000
 const UNPAIRED_SURROGATE = /[\uD800-\uDFFF]/gu
 
 type SteeringRequestError = Exclude<SteeringError, { type: typeof STEERING_ERROR_TYPE_CALLBACK }>
@@ -301,6 +302,22 @@ export function createSteeringEngine(config: SteeringEngineConfig): SteeringEngi
 	function load(): Promise<void> {
 		const token = session
 		const requestGeneration = generation
+		const wait = Math.min(Math.max(ttl * 1000, MIN_RESPONSE_WAIT), MAX_DELAY)
+
+		requestTimer = setTimeout(() => {
+			session++
+			release()
+			retry(
+				{
+					type: STEERING_ERROR_TYPE_LOAD,
+					code: SVTA_CONTENT_STEERING_MANIFEST_LOAD_ERROR,
+					url,
+					message: `The Steering Manifest request had no response after ${wait / 1000} seconds.`,
+				},
+				0,
+			)
+		}, wait)
+
 		const url = buildSteeringUri(uri, prefix, queryParams())
 
 		sent = true
