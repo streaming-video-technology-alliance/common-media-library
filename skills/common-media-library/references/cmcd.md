@@ -658,7 +658,7 @@ console.log(next.headers['CMCD-Request'])
 | `url` | The request URL without the `CMCD` parameter |
 | `rc` | `status` |
 | `ts` | The time origin plus `resourceTiming.startTime` |
-| `ttfb` | `responseStart` minus `startTime`, when `responseStart` is above 0 and not earlier than `startTime` |
+| `ttfb` | `responseStart` minus `startTime`, when `responseStart` is from `startTime` to `startTime` plus `duration` |
 | `ttlb` | `duration`, when it is above 0 |
 
 Resource Timing reports 0 for the `responseStart` of a cross-origin response without the `Timing-Allow-Origin` header. The session then omits `ttfb`.
