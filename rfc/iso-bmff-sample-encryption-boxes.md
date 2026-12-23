@@ -1,5 +1,5 @@
 ---
-status: draft
+status: accepted
 ---
 
 # RFC: Readers and writers for the `saio`, `saiz`, and `senc` boxes
@@ -354,4 +354,6 @@ The Smooth Streaming `uuid` boxes of dash.js stay in the player. `createUuidRead
 
 ## Final Decision
 
-Pending review.
+Accepted on 2026-12-23. The maintainer decided the six [unresolved questions](#unresolved-questions) on the same day.
+
+The `senc` box does not contain the size of its initialization vectors. `readSenc` therefore returns the bytes of the samples, and `decodeSencSamples` returns the samples for a size from the caller. The default configurations change for the three boxes, so the change is part of version 3.0.0.
