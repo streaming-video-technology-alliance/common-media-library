@@ -9,7 +9,7 @@ status: draft
 | **Author** | Casey Occhialini |
 | **Date** | 2026-12-23 |
 | **Package** | `@svta/cml-iso-bmff` |
-| **Breaking change** | Yes, in release 3.0.0, for code that reads the raw boxes of a default configuration. See [Compatibility](#compatibility). |
+| **Breaking change** | Yes, in release 3.0.0, for code that uses a default configuration. See [Compatibility](#compatibility). |
 | **Issue** | [#830](https://github.com/streaming-video-technology-alliance/common-media-library/issues/830) |
 
 ## Summary
@@ -65,12 +65,14 @@ A caller can add the boxes with `IsoCustomBoxMap` today. Each caller then writes
 
 The two fields of a sample can be `undefined`:
 
-- `initializationVector` is `undefined` if the size is 0. The track then has a constant initialization vector in the `tenc` box.
-- `subsamples` is `undefined` if the box has no subsample lists. The full sample is then protected.
+- `initializationVector` is `undefined` if the size is 0. The samples are then not protected, or they use a constant initialization vector. That vector is in the `tenc` box or in a `seig` sample group.
+- `subsamples` is `undefined` if the box has no subsample lists. Each protected sample is then protected in full.
+
+With a constant initialization vector and no subsample lists, a protected fragment can have no `senc` box. The auxiliary information of each sample is then empty. Clause 7.1 of ISO/IEC 23001-7:2016 recommends that the file omits empty auxiliary information. Each protected sample then uses the constant initialization vector and is protected in full.
 
 ### Write the three boxes
 
-The `saiz` box has the number of bytes of each sample in the `senc` box. The `saio` box has the position of the first sample. The position is known after the first write of the `moof` box:
+The `saiz` box has the number of bytes of each sample in the `senc` box. The `saio` box has the position of the first sample. The position is known after the first write of the `moof` box. The example is for a `moof` box with one `traf` box:
 
 ```ts
 import {
@@ -121,6 +123,13 @@ export const bytes = writeIsoBox(moof, config)
 
 The offset is correct for a `tfhd` box with the `default-base-is-moof` flag. The example does not change `dataOffset` of the `trun` box. The caller must set that field too, because the `moof` box is now larger.
 
+Two cases need other code:
+
+- **More than one `traf` box.** Use `seekIsoBoxes`, because `seekIsoBox` returns the first match. Set the offset of each `saio` box from the `senc` box of the same `traf` box.
+- **A size above 255 bytes.** Version 0 of `saiz` has a limit of 255 bytes for each sample. With an initialization vector of 16 bytes, that limit is 39 subsamples. A larger size needs version 1 or 2.
+
+With a constant initialization vector and no subsample lists, the fragment does not need the three boxes. See [Read the samples](#read-the-samples).
+
 ## Reference-level explanation
 
 ### Exports
@@ -138,7 +147,7 @@ The offset is correct for a `tfhd` box with the `default-base-is-moof` flag. The
 ### Types
 
 ```ts
-import type { FullBox, IsoInt64 } from '@svta/cml-iso-bmff'
+import type { FullBox, IsoBoxReadCursor, IsoInt64 } from '@svta/cml-iso-bmff'
 
 type SampleAuxiliaryInformationOffsetsBox<V extends IsoInt64 = number> = FullBox & {
 	type: 'saio'
@@ -172,11 +181,24 @@ type SampleEncryptionSubsample = {
 	bytesOfClearData: number
 	bytesOfProtectedData: number
 }
+
+declare function readSaio<V extends IsoInt64>(
+	cursor: IsoBoxReadCursor<V>,
+): SampleAuxiliaryInformationOffsetsBox<V> | undefined
+
+declare function decodeSencSamples(
+	box: SampleEncryptionBox,
+	perSampleIvSize: number,
+): SampleEncryptionSample[]
+
+declare function encodeSencSamples(samples: readonly SampleEncryptionSample[]): SampleEncryptionBox
 ```
+
+The other readers and writers have the signatures of the existing readers and writers.
 
 The field names are the names of the specifications. `auxInfoType` is a four-character code, as `schemeType` of the `schm` box is. A missing `aux_info_type` of protected content means the scheme type of the track.
 
-The [cursor RFC](iso-bmff-cursor-api.md) lists the count fields of `saiz`, `saio`, and `senc`. This RFC follows the list for `saiz` and `saio`. For `senc`, it replaces the `samples` field of that list with `sampleCount` and `data`.
+The [cursor RFC](iso-bmff-cursor-api.md) lists the count fields of `saiz`, `saio`, and `senc`. This RFC follows the list for `saiz` and `saio`. For `senc`, it replaces the `samples` field of that list with `sampleCount` and `data`. `SampleEncryptionBox` is an exception to rule 1 of [Count fields](iso-bmff-cursor-api.md#count-fields), because `data` does not give the number of samples. The implementation amends the cursor RFC.
 
 ### `saio`
 
@@ -203,21 +225,21 @@ The source is clause 7.2 of ISO/IEC 23001-7:2016.
 1. `data` contains every byte after `sample_count`. The reader returns a view of the input and copies no bytes.
 2. `readSenc` returns `undefined` for a version other than 0. GPAC reads version 1 with a different layout, for samples with more than one key.
 3. `readSenc` returns `undefined` for a box with flag 0x000001. PIFF 1.1 defines that flag for its `uuid` form of the box. The box then has three more fields before `sample_count`. ISO/IEC 23001-7:2016 does not define the flag.
-4. `writeSenc` does not compare `sampleCount` with `data`.
+4. `writeSenc` does not compare `sampleCount` with `data`. It also does not check the version or flag 0x000001, and it always writes the layout of version 0. To write a box with another layout, pass a raw box.
 
 ### `decodeSencSamples(box, perSampleIvSize)`
 
 1. The function throws a `RangeError` if `perSampleIvSize` is not 0, 8, or 16. The specification has no other value.
-2. The function throws a `RangeError` if the samples do not end at the last byte of `data`. A wrong size then gives an error in most cases, not wrong samples.
+2. The function throws a `RangeError` if the samples do not end at the last byte of `data`. A wrong size then gives an error in most cases, not wrong samples. If the box has no subsample lists, the function checks the length before it creates the samples.
 3. Each `initializationVector` is a view of `data`.
-4. If flag 0x000002 is set, every sample has a `subsamples` array. The array can be empty.
+4. If flag 0x000002 is set, every sample has a `subsamples` array. The function accepts an empty list, which `encodeSencSamples` rejects.
 5. The size applies to every sample of the box. A box whose samples have two sizes is out of scope. Such a box needs a `seig` sample group, and the package does not read sample groups.
 6. A sample can have 0 bytes: a size of 0, and no subsample lists. The size of the box then sets no limit on `sampleCount`. The TSDoc states this fact, as the TSDoc of `resolveTrunSamples` does. One test file of Shaka Player has such a box with 281 samples.
 
 ### `encodeSencSamples(samples)`
 
 1. The function returns a complete box of version 0 with the correct `flags`, `sampleCount`, and `data`.
-2. If a sample has `subsamples`, the box has flag 0x000002. A sample with no `subsamples` then gets an empty list.
+2. If the samples have `subsamples`, the box has flag 0x000002. Clause 9.1 of ISO/IEC 23001-7:2016 requires at least one entry in each list. The function throws a `RangeError` if a list is empty, or if only some samples have a list. For a fully protected sample in such a box, pass one entry with 0 clear bytes and the size of the sample.
 3. The function throws a `RangeError` if two initialization vectors have different sizes, or a size is not 0, 8, or 16.
 4. The function throws a `RangeError` for a value that does not fit its field.
 
@@ -228,6 +250,7 @@ The source is clause 7.2 of ISO/IEC 23001-7:2016.
 ### Compatibility
 
 - A default configuration returned a raw box for the three types. It now returns a box with fields. Code that reads `bytes` of such a box breaks. Release 3.0.0 has this change.
+- With a default configuration, a box of the three types that is shorter than its fields was a raw box. `readIsoBoxes` now throws a `RangeError` for that box and returns no boxes. If your code does not need the three boxes, pass a `readers` map without them. See [Using specific readers](../libs/iso-bmff/docs/reading-boxes.md#using-specific-readers).
 - A program that declares one of the three types in `IsoCustomBoxMap` can get a compile error. The guide [Changes in a minor release](../libs/iso-bmff/docs/reading-boxes.md#changes-in-a-minor-release) has the migration.
 
 ### Prototype
@@ -237,7 +260,7 @@ A prototype implements this RFC. The prototype is not part of the RFC. It read 1
 - In each file, `encodeSencSamples` returned the `data` and the `flags` that `decodeSencSamples` read.
 - For each `senc` box, exactly one of the sizes 0, 8, and 16 decoded with no error.
 - Each `saiz` box has the sizes of the decoded samples. Each `saio` box has the position of the first sample.
-- 16 of the 17 files have the same bytes after a read and a write with the default configurations. The other file also differs with the current release candidate.
+- 16 of the 17 files have the same bytes after a read and a write with the default configurations. The other file is `hls-sample-aes/video.mp4` of Shaka Player. The write adds one byte to the `hdlr` box in its `meta` box. Release 3.0.0-rc.0 has the same result.
 
 ### Costs
 
@@ -248,8 +271,8 @@ Sizes in bytes, in a bundle with `@svta/cml-utils`:
 | `createDefaultReaderConfig` | 15,692 | 16,443 | 5,351 | 5,544 |
 | `createDefaultWriterConfig` | 15,907 | 16,512 | 5,175 | 5,318 |
 | `readIsoBoxes` | 2,037 | 2,037 | 1,109 | 1,109 |
-| `readSaio`, `readSaiz`, `readSenc`, `decodeSencSamples` | | 2,329 | | 1,124 |
-| `writeSaio`, `writeSaiz`, `writeSenc`, `encodeSencSamples` | | 3,937 | | 1,656 |
+| `readSaio`, `readSaiz`, `readSenc`, `decodeSencSamples` | | 2,356 | | 1,140 |
+| `writeSaio`, `writeSaiz`, `writeSenc`, `encodeSencSamples` | | 4,066 | | 1,699 |
 
 Median time in microseconds, in Node.js 24 on an Apple computer, for two test files of Shaka Player:
 
@@ -257,8 +280,8 @@ Median time in microseconds, in Node.js 24 on an Apple computer, for two test fi
 |---|---|---|
 | `readIsoBoxes`, before | 2.3 | 3.2 |
 | `readIsoBoxes`, after | 2.8 | 3.0 |
-| `decodeSencSamples` | 9.6 | 15.4 |
-| `encodeSencSamples` | 4.9 | 10.3 |
+| `decodeSencSamples` | 9.7 | 15.0 |
+| `encodeSencSamples` | 5.4 | 9.2 |
 
 No measurement on a TV exists.
 
@@ -267,6 +290,7 @@ No measurement on a TV exists.
 - **A read of the samples has two steps.** The reader alone does not return the initialization vectors.
 - **The default configurations grow.** Every caller of a default configuration gets the code, also with no encrypted content.
 - **`sampleCount` and `data` can disagree.** A caller that writes `data` with its own code must set the correct count.
+- **`encodeSencSamples` rejects an empty subsample list.** A decoded box with such a list cannot be encoded again. The box that `readSenc` returns can still be written. moq-playa reads and writes a count of 0 today, so that player must handle the case.
 - **The current edition is not read.** The current edition of ISO/IEC 23001-7 is the fourth, from 2023. The author has the 2016 edition only. Question 5 of [Unresolved questions](#unresolved-questions) has the open check.
 
 ## Rationale and alternatives
@@ -297,7 +321,7 @@ The design has three more results:
 | No `encodeSencSamples` | moq-playa creates the box from samples. Each caller must then set the flag, the count, and the bytes. |
 | `auxInfoType` as a number | A caller compares the value with a code such as `cenc`. The `schm` box has a string. |
 | The writer of `saiz` selects the version | Every other writer writes the version of the box object. |
-| Constants for the flag bits | `encodeSencSamples` sets the flag of `senc`. The specification gives no name to the bit of `saio` and `saiz`. |
+| Constants for the flag bits | `encodeSencSamples` sets the flag of `senc`, which ISO/IEC 23001-7:2016 names `UseSubSampleEncryption`. ISO/IEC 14496-12:2026 gives no name to the bit of `saio` and `saiz`. |
 
 ## Prior art
 
@@ -310,13 +334,14 @@ The design has three more results:
 
 ## Unresolved questions
 
-The maintainer decided the five questions on 2026-12-23.
+The maintainer decided the six questions on 2026-12-23.
 
 1. **Does `readSenc` return the bytes, with a separate function for the samples?** **Decision:** yes. `decodeSencSamples` returns the samples.
 2. **Do the default configurations get the readers and writers?** The [segment writers RFC](https://github.com/streaming-video-technology-alliance/common-media-library/pull/827) has the same question for `avcC` and `esds`. **Decision:** yes.
-3. **Which release has the exports?** **Decision:** 3.0.0, because the default configurations change.
+3. **Which release has the exports?** **Decision:** 3.0.0. A minor release can also add default readers and writers. Release 3.0.0 is not published yet, so the change is part of that release.
 4. **Is a box with flag 0x000001 a raw box?** The alternatives are a reader that ignores the flag, and a reader of the PIFF fields. The first returns a wrong `sampleCount` for a PIFF layout. The second adds a layout that the specification does not have. **Decision:** yes.
 5. **Does the RFC wait for a reader of the 2023 edition of ISO/IEC 23001-7?** Issue 830 requires a check of the current edition. **Decision:** no. The check remains open. A person with the edition can confirm that version 0 of clause 7.2 did not change. `readSenc` keeps every other version as a raw box.
+6. **Does `encodeSencSamples` accept an empty subsample list?** The alternative keeps the bytes of a box that does not conform. **Decision:** no. Rule 2 of [`encodeSencSamples`](#encodesencsamplessamples) has the reason.
 
 ## Future possibilities
 
@@ -326,3 +351,7 @@ The maintainer decided the five questions on 2026-12-23.
 - The three boxes in `writeMediaSegment` of the segment writers RFC.
 
 The Smooth Streaming `uuid` boxes of dash.js stay in the player. `createUuidReader` and `createUuidWriter` cover them.
+
+## Final Decision
+
+Pending review.
