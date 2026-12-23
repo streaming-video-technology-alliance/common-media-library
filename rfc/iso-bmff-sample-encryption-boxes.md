@@ -291,7 +291,7 @@ No measurement on a TV exists.
 - **The default configurations grow.** Every caller of a default configuration gets the code, also with no encrypted content.
 - **`sampleCount` and `data` can disagree.** A caller that writes `data` with its own code must set the correct count.
 - **`encodeSencSamples` rejects an empty subsample list.** A decoded box with such a list cannot be encoded again. The box that `readSenc` returns can still be written. moq-playa reads and writes a count of 0 today, so that player must handle the case.
-- **The current edition is not read.** The current edition of ISO/IEC 23001-7 is the fourth, from 2023. The author has the 2016 edition only. Question 5 of [Unresolved questions](#unresolved-questions) has the open check.
+- **The current edition is read only in part.** The current edition of ISO/IEC 23001-7 is the fourth, from 2023. The author has read clause 7.2 of that edition, but not clause 9.1. Question 5 of [Unresolved questions](#unresolved-questions) has the result.
 
 ## Rationale and alternatives
 
@@ -340,12 +340,12 @@ The maintainer decided the six questions on 2026-12-23.
 2. **Do the default configurations get the readers and writers?** The [segment writers RFC](https://github.com/streaming-video-technology-alliance/common-media-library/pull/827) has the same question for `avcC` and `esds`. **Decision:** yes.
 3. **Which release has the exports?** **Decision:** 3.0.0. A minor release can also add default readers and writers. Release 3.0.0 is not published yet, so the change is part of that release.
 4. **Is a box with flag 0x000001 a raw box?** The alternatives are a reader that ignores the flag, and a reader of the PIFF fields. The first returns a wrong `sampleCount` for a PIFF layout. The second adds a layout that the specification does not have. **Decision:** yes.
-5. **Does the RFC wait for a reader of the 2023 edition of ISO/IEC 23001-7?** Issue 830 requires a check of the current edition. **Decision:** no. The check remains open. A person with the edition can confirm that version 0 of clause 7.2 did not change. `readSenc` keeps every other version as a raw box.
+5. **Does the RFC wait for a reader of the 2023 edition of ISO/IEC 23001-7?** Issue 830 requires a check of the current edition. **Decision:** no. A check on 2026-12-23 used the [public preview](https://standards.iteh.ai/catalog/standards/iso/4f56daec-c2c7-4ecd-a8c4-3f94f4575b97/iso-iec-23001-7-2023) of the 2023 edition, which has clause 7.2. Version 0 has the layout and the flag 0x000002 of this RFC. Versions 1 and 2 have other rules, and `readSenc` keeps them as raw boxes. The preview does not have clause 9.1, so the rule for an empty subsample list still has the 2016 edition as its only source.
 6. **Does `encodeSencSamples` accept an empty subsample list?** The alternative keeps the bytes of a box that does not conform. **Decision:** no. Rule 2 of [`encodeSencSamples`](#encodesencsamplessamples) has the reason.
 
 ## Future possibilities
 
-- Version 1 of the `senc` box, after a read of the 2023 edition.
+- Versions 1 and 2 of the `senc` box, which clause 7.2 of ISO/IEC 23001-7:2023 defines.
 - The `sgpd` and `sbgp` boxes, with the `seig` sample group. `decodeSencSamples` can then accept a size for each sample with no breaking change.
 - A function that creates the `saiz` box from the samples.
 - The three boxes in `writeMediaSegment` of the segment writers RFC.
