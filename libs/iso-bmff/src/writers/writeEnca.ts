@@ -1,21 +1,19 @@
-import type { AudioSampleEntryBox } from '../boxes/AudioSampleEntryBox.ts'
-import { IsoBoxWriteView } from '../IsoBoxWriteView.ts'
-import type { IsoBoxWriteViewConfig } from '../IsoBoxWriteViewConfig.ts'
-import { writeAudioSampleEntryBox } from './writeAudioSampleEntryBox.ts'
+import type { IsoInt64 } from '../IsoInt64.ts'
+import type { IsoBoxWriteCursor } from '../IsoBoxWriteCursor.ts'
+import type { AudioSampleEntry } from '../boxes/AudioSampleEntry.ts'
+import { writeAudioSampleEntry } from './writeAudioSampleEntry.ts'
 
 /**
- * Write an `AudioSampleEntryBox` (enca) to an `IsoBoxWriteView`.
+ * Write the `enca` box (`AudioSampleEntry`).
  *
- * @param box - The `AudioSampleEntryBox` fields to write
- * @param config - The `IsoBoxWriteViewConfig` to use
- *
- * @returns An `IsoBoxWriteView` containing the encoded box
+ * @param cursor - The write cursor
+ * @param box - The `AudioSampleEntry` fields to write
  *
  * @public
  */
 export function writeEnca(
-	box: AudioSampleEntryBox<'enca'>,
-	config: IsoBoxWriteViewConfig,
-): IsoBoxWriteView {
-	return writeAudioSampleEntryBox(box, config)
+	cursor: IsoBoxWriteCursor,
+	box: AudioSampleEntry<'enca', IsoInt64>,
+): void {
+	writeAudioSampleEntry(cursor, box)
 }

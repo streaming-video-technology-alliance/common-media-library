@@ -1,29 +1,44 @@
+import type { DecodeUtf8Options } from './DecodeUtf8Options.ts'
+
+function replacement(fatal: boolean): string {
+	if (fatal) {
+		throw new TypeError('The encoded data was not valid.')
+	}
+	return '\ufffd'
+}
+
 /**
- * Converts UTF-8 bytes to a string without `TextDecoder`. The result keeps a
- * leading byte order mark.
+ * Converts UTF-8 bytes to a string without `TextDecoder`.
  *
  * @param bytes - The bytes to decode.
+ * @param options - The options for the decoding.
  * @returns The decoded string.
  *
  * @internal
  */
-export function decodeUtf8Bytes(bytes: Uint8Array): string {
+export function decodeUtf8Bytes(bytes: Uint8Array, options: DecodeUtf8Options = {}): string {
 	// WHATWG Encoding Standard, UTF-8 decoder
 	const { length } = bytes
+	const fatal = options.fatal === true
 	let str = ''
 	let codePoint = 0
 	let needed = 0
 	let lower = 0x80
 	let upper = 0xbf
 
-	for (let i = 0; i < length; i++) {
+	let i =
+		options.ignoreBom !== true && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf
+			? 3
+			: 0
+
+	for (; i < length; i++) {
 		const byte = bytes[i]
 
 		if (needed !== 0) {
 			if (byte < lower || byte > upper) {
 				// Read the byte again as the start of a new sequence
 				needed = 0
-				str += '\ufffd'
+				str += replacement(fatal)
 				i--
 			} else {
 				codePoint = (codePoint << 6) | (byte & 0x3f)
@@ -37,7 +52,7 @@ export function decodeUtf8Bytes(bytes: Uint8Array): string {
 		} else if (byte < 0x80) {
 			str += String.fromCharCode(byte)
 		} else if (byte < 0xc2 || byte > 0xf4) {
-			str += '\ufffd'
+			str += replacement(fatal)
 		} else {
 			needed = byte < 0xe0 ? 1 : byte < 0xf0 ? 2 : 3
 			codePoint = byte & (0x3f >> needed)
@@ -55,7 +70,7 @@ export function decodeUtf8Bytes(bytes: Uint8Array): string {
 	}
 
 	if (needed !== 0) {
-		str += '\ufffd'
+		str += replacement(fatal)
 	}
 
 	return str

@@ -17,5 +17,8 @@
       "vertical": ""
     }
   ],
-  "regions": []
+  "regions": [],
+  "errors": [
+    "WebVttParsingError: Malformed time stamp.-->"
+  ]
 }

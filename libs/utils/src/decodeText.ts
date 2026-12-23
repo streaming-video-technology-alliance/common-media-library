@@ -1,9 +1,12 @@
 import type { DecodeTextOptions } from './DecodeTextOptions.ts'
+import type { Encoding } from './Encoding.ts'
 import { decodeUtf8Bytes } from './decodeUtf8Bytes.ts'
 import { isArrayBufferLike } from './isArrayBufferLike.ts'
 import { UTF_16_BE } from './UTF_16_BE.ts'
 import { UTF_16_LE } from './UTF_16_LE.ts'
 import { UTF_8 } from './UTF_8.ts'
+
+const DECODERS = /* @__PURE__ */ Object.create(null) as Partial<Record<Encoding, TextDecoder>>
 
 /**
  * Converts an ArrayBuffer or ArrayBufferView to a string. The function works like
@@ -43,7 +46,6 @@ export function decodeText(
 		// UTF-8 BOM
 		if (first == 0xef && second == 0xbb && view.getUint8(2) == 0xbf) {
 			encoding = UTF_8
-			byteOffset = 3
 		}
 		// UTF-16 BE BOM
 		else if (first == 0xfe && second == 0xff) {
@@ -59,16 +61,22 @@ export function decodeText(
 		}
 	}
 
-	if (typeof TextDecoder !== 'undefined') {
-		return new TextDecoder(encoding).decode(view)
+	const decoder = DECODERS[encoding]
+
+	if (decoder !== undefined) {
+		return decoder.decode(view)
 	}
 
+	return typeof TextDecoder !== 'undefined'
+		? (DECODERS[encoding] = new TextDecoder(encoding)).decode(view)
+		: decodeTextBytes(view, encoding, byteOffset)
+}
+
+function decodeTextBytes(view: DataView, encoding: Encoding, byteOffset: number): string {
 	const { buffer, byteLength } = view
 
 	if (encoding === UTF_8) {
-		return decodeUtf8Bytes(
-			new Uint8Array(buffer, view.byteOffset + byteOffset, byteLength - byteOffset),
-		)
+		return decodeUtf8Bytes(new Uint8Array(buffer, view.byteOffset, byteLength))
 	}
 
 	const endian = encoding !== UTF_16_BE

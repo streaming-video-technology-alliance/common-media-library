@@ -1,31 +1,31 @@
+import type { IsoBoxWriteCursor } from '../IsoBoxWriteCursor.ts'
 import type { TrackFragmentBaseMediaDecodeTimeBox } from '../boxes/TrackFragmentBaseMediaDecodeTimeBox.ts'
 import type { IsoInt64 } from '../IsoInt64.ts'
-import { IsoBoxWriteView } from '../IsoBoxWriteView.ts'
+import { beginIsoFullBox } from '../beginIsoFullBox.ts'
+import { writeWideUint } from '../cursor/writeWideUint.ts'
+import { endIsoBox } from '../endIsoBox.ts'
 
 /**
- * Write a `TrackFragmentBaseMediaDecodeTimeBox` to an `IsoBoxWriteView`.
+ * Write the `tfdt` box (`TrackFragmentBaseMediaDecodeTimeBox`).
  *
- * ISO/IEC 14496-12:2012 - 8.8.12 Track Fragment Base Media Decode Time Box
+ * ISO/IEC 14496-12:2015 - 8.8.12
  *
  * Each 64-bit integer field of the box is a `number` or a `bigint`.
  * The writer throws a `RangeError` for a `bigint` that does not fit the field.
  *
+ * @param cursor - The write cursor
  * @param box - The `TrackFragmentBaseMediaDecodeTimeBox` fields to write
  *
- * @returns An `IsoBoxWriteView` containing the encoded box
+ * @throws RangeError if a value of the box does not fit its field.
  *
  * @public
  */
-export function writeTfdt(box: TrackFragmentBaseMediaDecodeTimeBox<IsoInt64>): IsoBoxWriteView {
-	const size = box.version === 1 ? 8 : 4
-	const headerSize = 8
-	const fullBoxSize = 4
-	const baseMediaDecodeTimeSize = size
-	const totalSize = headerSize + fullBoxSize + baseMediaDecodeTimeSize
+export function writeTfdt(
+	cursor: IsoBoxWriteCursor,
+	box: TrackFragmentBaseMediaDecodeTimeBox<IsoInt64>,
+): void {
+	const start = beginIsoFullBox(cursor, 'tfdt', box.version, box.flags)
 
-	const writer = new IsoBoxWriteView('tfdt', totalSize)
-	writer.writeFullBox(box.version, box.flags)
-	writer.writeWideUint(box.baseMediaDecodeTime, size)
-
-	return writer
+	writeWideUint(cursor, box.baseMediaDecodeTime, box.version === 1 ? 8 : 4)
+	endIsoBox(cursor, start)
 }

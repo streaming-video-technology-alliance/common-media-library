@@ -1,18 +1,14 @@
-import type { TrackEncryptionBox } from './TrackEncryptionBox.ts'
+import type { IsoInt64 } from '../IsoInt64.ts'
+import type { ParsedIsoBox } from '../ParsedIsoBox.ts'
 
 /**
- * Child boxes of Scheme Information Box
+ * Scheme Information Box (`schi`).
+ *
+ * ISO/IEC 14496-12:2015 - 8.12.6
  *
  * @public
  */
-export type SchemeInformationBoxChild = TrackEncryptionBox
-
-/**
- * Scheme Information Box - 'schi' - Container
- *
- * @public
- */
-export type SchemeInformationBox = {
+export type SchemeInformationBox<V extends IsoInt64 = number> = {
 	type: 'schi'
-	boxes: SchemeInformationBoxChild[]
+	boxes: ParsedIsoBox<V>[]
 }

@@ -1,12 +1,15 @@
 import type { FullBox } from './FullBox.ts'
 
 /**
- * ISO/IEC 14496-12:2012 - 8.4.5.2 Video Media Header Box
+ * Video Media Header Box (`vmhd`).
+ *
+ * ISO/IEC 14496-12:2015 - 12.1.2
  *
  * @public
  */
 export type VideoMediaHeaderBox = FullBox & {
 	type: 'vmhd'
-	graphicsmode: number
-	opcolor: number[]
+	graphicsMode: number
+	/** The red, green, and blue values of the color for the graphics mode. */
+	opColor: [red: number, green: number, blue: number]
 }

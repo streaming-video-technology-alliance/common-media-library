@@ -2,11 +2,17 @@ import type { IsoInt64 } from '../IsoInt64.ts'
 import type { FullBox } from './FullBox.ts'
 
 /**
- * Common fields shared by all EMSG box versions (ISO/IEC 23009-1:2014 - 5.10.3.3).
+ * Event Message Box (`emsg`).
+ *
+ * ISO/IEC 23009-1:2022 - 5.10.3.3
+ *
+ * The type is a union on `version`.
+ * A box of version 0 has `presentationTimeDelta`, and a box of version 1 has `presentationTime`.
+ * A test of `version` selects the time field.
  *
  * @public
  */
-export type EventMessageBoxBase = FullBox & {
+export type EventMessageBox<V extends IsoInt64 = number> = {
 	type: 'emsg'
 	/** The URI that identifies the message scheme. The box stores a null-terminated UTF-8 string. */
 	schemeIdUri: string
@@ -15,67 +21,17 @@ export type EventMessageBoxBase = FullBox & {
 	timescale: number
 	eventDuration: number
 	id: number
+	/** The message bytes. The bytes are a view over the input buffer. */
 	messageData: Uint8Array
-}
-
-/**
- * A parsed EMSG (Event Message) box, version 0 (ISO/IEC 23009-1:2014 - 5.10.3.3).
- *
- * @public
- */
-export type EventMessageBoxV0 = EventMessageBoxBase & {
-	version: 0
-	presentationTimeDelta: number
-}
-
-/**
- * A parsed EMSG (Event Message) box, version 1 (ISO/IEC 23009-1:2014 - 5.10.3.3).
- *
- * Version 1 uses a 64-bit absolute presentation time instead of a delta.
- *
- * @public
- */
-export type EventMessageBoxV1<V extends IsoInt64 = number> = EventMessageBoxBase & {
-	version: 1
-	presentationTime: V
-}
-
-/**
- * The values of the `version` field of an EMSG box other than 0 or 1. The field has 8 bits, so the values are 2 to 255.
- *
- * @typeParam A - The list of versions that the type builds. Do not set this parameter.
- *
- * @public
- */
-export type EventMessageBoxUnrecognizedVersionNumber<A extends number[] = [0, 1]> =
-	A['length'] extends 256
-		? Exclude<A[number], 0 | 1>
-		: EventMessageBoxUnrecognizedVersionNumber<[...A, A['length']]>
-
-/**
- * A parsed EMSG (Event Message) box of a version other than 0 or 1 (ISO/IEC 23009-1:2014 - 5.10.3.3).
- *
- * The syntax defines no fields for such a version except `message_data`.
- * `messageData` holds all bytes after the full box fields.
- * The strings are empty and the numbers are 0.
- *
- * @public
- */
-export type EventMessageBoxUnrecognizedVersion = EventMessageBoxBase & {
-	version: EventMessageBoxUnrecognizedVersionNumber
-	presentationTimeDelta: number
-	presentationTime: number
-}
-
-/**
- * ISO/IEC 23009-1:2014 - 5.10.3.3 Event Message Box
- *
- * Use the `version` discriminant to access version-specific fields
- * ({@link EventMessageBoxV0} or {@link EventMessageBoxV1}).
- *
- * @public
- */
-export type EventMessageBox<V extends IsoInt64 = number> =
-	| EventMessageBoxV0
-	| EventMessageBoxV1<V>
-	| EventMessageBoxUnrecognizedVersion
+} & (
+	| (FullBox<0> & {
+			/** The presentation time relative to the earliest presentation time of the segment. Only a box of version 0 has the field. */
+			presentationTimeDelta: number
+			presentationTime?: undefined
+	  })
+	| (FullBox<1> & {
+			presentationTimeDelta?: undefined
+			/** The 64-bit absolute presentation time. Only a box of version 1 has the field. */
+			presentationTime: V
+	  })
+)

@@ -1,25 +1,26 @@
-import type { MovieExtendsBox, MovieExtendsBoxChild } from '../boxes/MovieExtendsBox.ts'
-import type { IsoBoxReadView } from '../IsoBoxReadView.ts'
+import type { MovieExtendsBox } from '../boxes/MovieExtendsBox.ts'
+import type { IsoBoxReadCursor } from '../IsoBoxReadCursor.ts'
+import { readChildBoxes } from '../readChildBoxes.ts'
 import type { IsoInt64 } from '../IsoInt64.ts'
 
 /**
- * Parse a `MovieExtendsBox` from an `IsoBoxReadView`.
+ * Read the `mvex` box (`MovieExtendsBox`).
  *
  * The `readers` map does not need an entry for the `mvex` box type.
  * `readIsoBoxes` returns the same box with this reader and without this reader.
  *
- * The 64-bit integer fields of the child boxes have the type that the `int64` option of the view returns.
+ * The 64-bit integer fields of the child boxes have the type that the `int64` function of the cursor returns.
  * With no option, they are numbers.
  *
- * @param view - The `IsoBoxReadView` to read data from
+ * @param cursor - The read cursor at the first byte after the box header
  *
  * @returns A parsed `MovieExtendsBox`
  *
  * @public
  */
-export function readMvex<V extends IsoInt64>(view: IsoBoxReadView<V>): MovieExtendsBox<V> {
+export function readMvex<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): MovieExtendsBox<V> {
 	return {
 		type: 'mvex',
-		boxes: view.readBoxes<MovieExtendsBoxChild<V>>(),
+		boxes: readChildBoxes(cursor),
 	}
 }

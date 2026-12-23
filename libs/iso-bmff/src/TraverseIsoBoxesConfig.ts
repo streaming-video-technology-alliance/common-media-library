@@ -13,6 +13,7 @@ export type TraverseIsoBoxesConfig = {
 
 	/**
 	 * The maximum depth to traverse. A value of 0 will only traverse the root boxes.
+	 * A negative value or `NaN` visits no box.
 	 *
 	 * @defaultValue Infinity
 	 */

@@ -1,28 +1,32 @@
-import type { DataEntryUrlBox } from '../boxes/DataEntryUrlBox.ts'
-import type { DataEntryUrnBox } from '../boxes/DataEntryUrnBox.ts'
 import type { DataReferenceBox } from '../boxes/DataReferenceBox.ts'
-import type { IsoBoxReadView } from '../IsoBoxReadView.ts'
+import type { IsoBoxReadCursor } from '../IsoBoxReadCursor.ts'
 import type { IsoInt64 } from '../IsoInt64.ts'
+import { readUint8 } from '../cursor/readUint8.ts'
+import { readUint24 } from '../cursor/readUint24.ts'
+import { readEntryBoxes } from '../cursor/readEntryBoxes.ts'
 
 /**
- * Parse a `DataReferenceBox` from an `IsoBoxReadView`.
+ * Read the `dref` box (`DataReferenceBox`).
  *
- * @param view - The `IsoBoxReadView` to read data from
+ * @param cursor - The read cursor at the first byte after the box header
  *
- * @returns A parsed `DataReferenceBox`
+ * @returns A parsed `DataReferenceBox`, or `undefined` for a box version other than 0
+ *
+ * @throws RangeError if the box has fewer complete child boxes than `entry_count`.
  *
  * @public
  */
-export function readDref(view: IsoBoxReadView<IsoInt64>): DataReferenceBox {
-	const { version, flags } = view.readFullBox()
-	const entryCount = view.readUint(4)
-	const entries = view.readBoxes<DataEntryUrlBox | DataEntryUrnBox>(entryCount)
+export function readDref<V extends IsoInt64>(
+	cursor: IsoBoxReadCursor<V>,
+): DataReferenceBox<V> | undefined {
+	if (readUint8(cursor)) {
+		return
+	}
 
 	return {
 		type: 'dref',
-		version,
-		flags,
-		entryCount,
-		entries,
+		version: 0,
+		flags: readUint24(cursor),
+		boxes: readEntryBoxes(cursor, 'dref'),
 	}
 }

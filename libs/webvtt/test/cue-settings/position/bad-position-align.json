@@ -7,7 +7,7 @@
       "line": "auto",
       "lineAlign": "start",
       "pauseOnExit": false,
-      "position": 42,
+      "position": "auto",
       "positionAlign": "auto",
       "region": null,
       "size": 100,

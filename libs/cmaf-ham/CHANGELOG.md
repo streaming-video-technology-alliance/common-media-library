@@ -12,6 +12,12 @@ and this project adheres to
 
 - The README and the `homepage` field of `package.json` now link to the package page on the website, [cml.svta.org/packages/cmaf-ham](https://cml.svta.org/packages/cmaf-ham/).
 
+## [0.25.1-rc.0] - 2026-12-10
+
+### Changed
+
+- Update `@svta/cml-drm` to 1.3.0-rc.0
+
 ## [0.25.0] - 2026-10-26
 
 ### Changed
@@ -116,7 +122,8 @@ and this project adheres to
 - Convert to mono-repo ([#238](https://github.com/streaming-video-technology-alliance/common-media-library/issues/238))
 - Produce single bundled export for each package ([#260](https://github.com/streaming-video-technology-alliance/common-media-library/issues/260))
 
-[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/cmaf-ham-v0.25.0...HEAD
+[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/cmaf-ham-v0.25.1-rc.0...HEAD
+[0.25.1-rc.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/cmaf-ham-v0.25.0...cmaf-ham-v0.25.1-rc.0
 [0.25.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/cmaf-ham-v0.24.8...cmaf-ham-v0.25.0
 [0.24.8]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/cmaf-ham-v0.24.7...cmaf-ham-v0.24.8
 [0.24.7]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/cmaf-ham-v0.24.6...cmaf-ham-v0.24.7

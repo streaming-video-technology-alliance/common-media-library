@@ -1,19 +1,14 @@
-import type { IsoBox } from '../IsoBox.ts'
+import type { ParsedIsoBox } from '../ParsedIsoBox.ts'
 import type { IsoInt64 } from '../IsoInt64.ts'
 
 /**
- * Child boxes of Sub Track Box
+ * Sub Track Box (`strk`).
  *
- * @public
- */
-export type SubTrackBoxChild<V extends IsoInt64 = number> = IsoBox<V>
-
-/**
- * Sub track box - 'strk'
+ * ISO/IEC 14496-12:2026 - 8.13.3
  *
  * @public
  */
 export type SubTrackBox<V extends IsoInt64 = number> = {
 	type: 'strk'
-	boxes: SubTrackBoxChild<V>[]
+	boxes: ParsedIsoBox<V>[]
 }
