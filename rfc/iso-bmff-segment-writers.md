@@ -8,7 +8,7 @@ status: draft
 |---|---|
 | **Author** | Casey Occhialini |
 | **Date** | 2026-12-18 |
-| **Revised** | 2026-12-23, with the rulings of questions 31 to 46 |
+| **Revised** | 2026-12-23, with the rulings of questions 31 to 46 and the trial of a protected stream |
 | **Package** | `@svta/cml-iso-bmff` |
 | **Breaking change** | No function or type changes. `IsoBoxMap` gets three keys. See [Compatibility](#compatibility). |
 
@@ -90,7 +90,7 @@ The decision for each use case is "first release", "designed for, later release"
 | 3 | MoQ publisher, WebCodecs frames to CMAF chunks | Designed for, later release | The listed code has no caller. `writeMediaSegment` writes the chunk. The trial has no test with an encoder. |
 | 4 | dash.js Smooth Streaming, initialization segment from manifest fields | First release | `writeAvcC` and `writeEsds` take the manifest fields. A protected track has a `sinf` box in `boxes` of the track, and its `pssh` boxes in `boxes` of the segment. |
 | 5 | Edit of an existing segment | Out of scope | An edit reads, changes, and writes boxes. `readIsoBoxes` and `writeIsoBoxes` do that today. |
-| 6 | Encrypted output | First release, for a segment with one protection state | `writeInitSegment` writes the `pssh` boxes. `writeMediaSegment` writes `senc`, `saiz`, and `saio` from two values of each sample. No trial has a protected segment yet. |
+| 6 | Encrypted output | First release, for a segment with one protection state | `writeInitSegment` writes the `pssh` boxes. `writeMediaSegment` writes `senc`, `saiz`, and `saio` from two values of each sample. In the trial, four of the five targets play a protected stream. See [What a playback target requires](#what-a-playback-target-requires). |
 | 7 | More codecs | Designed for, later release | The first release takes the configuration box of any codec as bytes. A type for each box comes later. |
 | 8 | Timed metadata and text | Designed for, later release | No caller writes `emsg`, `wvtt`, or `stpp`. The corpus has 5, 2, and 6 of them. |
 | 9 | Silent audio frames | Out of scope | A silent frame is codec data. That data belongs to the transmuxer. |
@@ -182,13 +182,38 @@ On the TV, the first video of an app launch sometimes does not start. The append
 
 Fisher's exact test gives p = 0.30 for the two rows. The trial does not show that the box changes the rate, and it does not exclude that. The cause is not known.
 
-The trial is older than five rulings of 2026-12-22 and 2026-12-23. No target ran a segment with one of these parts:
+After the rulings of 2026-12-22 and 2026-12-23, the trial ran a third time, with a protected stream. The prototype of the third run has each ruling to question 46. The targets were the five targets of the second run. Question 44 requires this run.
 
-- A `pssh` box, or the boxes `senc`, `saiz`, and `saio`.
-- The field `nalUnits`. The bytes are those of a list in `data`, which the trial ran.
-- The input `trunVersion`. The trial ran both versions of the `trun` box.
+The stream has the `cenc` scheme of CENC, clause 10.1. The video is AVC, and each sample has one subsample or more. The audio is AAC with no subsamples. The writers do not encrypt, so the script of the trial encrypts the samples. The key system is Clear Key of Encrypted Media Extensions. Each of the five targets accepts the name of that key system.
 
-A trial of a protected segment is a condition for the acceptance of this RFC. See question 44.
+Safari decodes no protected video sample, so the table has the other four targets: Chrome 159, Firefox 162, Chrome 53, and the TV.
+
+| Item | Result of the third run |
+|---|---|
+| The protected video, with `saiz`, `saio`, and `senc` | Plays to the end on the four targets |
+| The same video with `trunVersion: 0` | Plays to the end on the four targets |
+| The same video with an initialization vector of 16 bytes | Plays to the end on the four targets |
+| The same video with a `saiz` box that has the size of each sample | Plays to the end on the four targets |
+| The same video with one sample for each segment | Plays to the end on the four targets |
+| The protected audio, with an initialization vector of 8 bytes and of 16 bytes | Plays to the end on the four targets |
+| A `pssh` box in `boxes` of the segment | On the four targets, the `encrypted` event has the bytes of the box. |
+| No `pssh` box | The four targets give no `encrypted` event. They play with a key ID from the page. |
+| Control: `senc` before `saiz` and `saio` | Plays to the end on the four targets |
+| Control: `senc` with no `saiz` box and no `saio` box | Chrome 53 gives an append error. Chrome 159, Firefox 162, and the TV play to the end. |
+| Control: a `saio` offset that is 8 bytes too large | Chrome 53 gives an append error. Chrome 159, Firefox 162, and the TV play to the end. |
+| Control: the encrypted samples with none of the three boxes, for a track with `default_Per_Sample_IV_Size` 8 | The four targets give an append error. |
+| Control: no key | The four targets stop at the start. |
+| Control: another key than the key of the samples | Chrome 159 and Firefox 162 give a decode error. Chrome 53 and the TV play to the end. |
+
+A call with `nalUnits` gives the bytes of a call with `data`, for each segment of the protected video.
+
+Safari 27.3 accepts the key, and the key status is `usable`. Safari accepts each append and buffers the range of the other targets. The video element stays at `readyState` 1, and the cause is not known. The clear video of the same stream reaches `readyState` 4. The `encrypted` event of Safari has data of the type `sinf`, and not the `pssh` box. A test of Safari with FairPlay Streaming needs a key server and the `cbcs` scheme. The trial has neither.
+
+The third run has three limits:
+
+- Proof that the samples decrypt exists for video on Chrome 159, Firefox 162, and Chrome 53. It exists for audio on Chrome 159 and Firefox 162. The proof is a decode error for another key, or a picture that is equal to the clear picture.
+- On the TV, a stream with another key also plays to the end, and a canvas gets no picture. The run shows that the TV accepts the boxes. It does not show that the TV decrypts the samples.
+- No target ran the `cbcs` scheme. That scheme has the two forms with no initialization vector in a sample: `subsamples` alone, and none of the three boxes.
 
 ### What the corpus has
 
@@ -429,7 +454,7 @@ const media = writeMediaSegment({
 })
 ```
 
-The section [The sample auxiliary information](#the-sample-auxiliary-information) has the rules. No prototype and no playback test has this part yet.
+The section [The sample auxiliary information](#the-sample-auxiliary-information) has the rules. The section [What a playback target requires](#what-a-playback-target-requires) has the playback results, also for the `pssh` box.
 
 ### The codec configuration of an initialization segment
 
@@ -706,9 +731,9 @@ The writer writes no default in `tfhd` for a value that is equal to the default 
 
 The trial wrote the samples of 1,686 `traf` boxes of the corpus with the prototype and `sync`. A read of each result gives the duration, the size, the composition offset, the sync flag, and the data of the source. The `moof` bytes are 26 percent less than the source. In 46 of those `traf` boxes, each sample flags value is also equal to the source. A caller with another flags value sets `flags`.
 
-The LOCMAF reference set has 37 chunks of Eyevinn, with the MIT license, in the copy of moq-playa. Its rules are those of draft-einarsson-moq-locmaf-01, clause 15. With `flags`, `defaults`, and `before`, the prototype gives the bytes of 33 of the 37 chunks. Three chunks have `senc`, `saiz`, and `saio`, which the prototype does not write. One chunk has two samples with one composition time, and the writer throws for that input. With `sync` and no other input, the writer gives the bytes of 0 of the 37 chunks.
+The LOCMAF reference set has 37 chunks of Eyevinn, with the MIT license, in the copy of moq-playa. Its rules are those of draft-einarsson-moq-locmaf-01, clause 15. With `flags`, `defaults`, `before`, `trunVersion`, `initializationVector`, and `subsamples`, the prototype gives the bytes of 36 of the 37 chunks. Three of those chunks have `senc`, `saiz`, and `saio`. One chunk has two samples with one composition time, and the writer throws for that input. With `sync` and no other input, the writer gives the bytes of 0 of the 37 chunks.
 
-The prototype selected the `trun` version from the offsets: version 1 for a segment with a negative offset, else version 0. The 33 chunks with equal bytes follow that rule. With this design, the LOCMAF caller sets `trunVersion` by the same rule.
+An earlier prototype selected the `trun` version from the offsets: version 1 for a segment with a negative offset, else version 0. The 36 chunks with equal bytes follow that rule. With this design, the LOCMAF caller sets `trunVersion` by the same rule, as the script of the trial does.
 
 ### The sample auxiliary information
 
@@ -736,10 +761,15 @@ The rules:
 2. Each initialization vector of a segment has one length: 8 or 16 bytes. CENC, clause 9.1, has those two sizes, and clause 7.2.3 permits one size in a file. A segment can have no initialization vector, which is the form for a constant initialization vector.
 3. Each sample of a segment has an initialization vector, or no sample has one. Each sample has a list of one subsample or more, or no sample has `subsamples`. With the flag 0x000002, each sample of the `senc` box has a count, and CENC, clause 9.1, requires a count of more than 0. The writer therefore writes one protection state for a segment. A segment with clear and protected samples needs a sample group, which this RFC does not have. See question 42.
 4. The byte counts of the subsamples of a sample give the size of that sample. No subsample has 0 for both counts. CENC, clause 9.1, requires both rules.
-5. The `saiz` box has version 0, so the size of the values of one sample is at most 255. See question 43.
+5. The `saiz` box has version 0, so the size of the values of one sample is at most 255. See question 43. That size gives the largest count of subsamples for a sample:
+   - 42 with no initialization vector
+   - 40 with an initialization vector of 8 bytes
+   - 39 with an initialization vector of 16 bytes
 6. The writer does not read the `tenc` box of the track. It cannot check that the length of an initialization vector is the `default_Per_Sample_IV_Size` of that box.
 
-The order of the three boxes, and each fixed value of `saiz` and `saio`, is the layout of draft-einarsson-moq-locmaf-01, clauses 15.2 and 15.8. The three protected chunks of the LOCMAF reference set have that layout. Each chunk has 2 samples, and each sample has an initialization vector of 8 bytes and 1 subsample. The `default_sample_info_size` is 16. ISO/IEC 14496-12 and CMAF give no order for the three boxes. No code of this design wrote these chunks yet.
+The order of the three boxes, and each fixed value of `saiz` and `saio`, is the layout of draft-einarsson-moq-locmaf-01, clauses 15.2 and 15.8. The three protected chunks of the LOCMAF reference set have that layout. Each chunk has 2 samples, and each sample has an initialization vector of 8 bytes and 1 subsample. The `default_sample_info_size` is 16. ISO/IEC 14496-12 and CMAF give no order for the three boxes. The prototype writes the bytes of the three chunks.
+
+The trial has two results for this layout. No target needs the order of the three boxes. The Chrome 53 engine needs `saiz` and `saio`, and the other targets read `senc`. The section [What a playback target requires](#what-a-playback-target-requires) has the cases.
 
 The package gets no type, no reader, and no writer for the three boxes in this RFC. `writeMediaSegment` writes their bytes, as it writes the bytes of `tfhd` and `trun`. Issue 830 has the proposal for the box types. See question 45.
 
@@ -819,6 +849,7 @@ A check with the result "Error" throws a `RangeError`. The message names the fie
 | `writeMediaSegment` | With version 1, `compositionTimeOffset` is an integer from -2^31 to 2^31 - 1 | 12: 8.8.8.2 | Error |
 | `writeMediaSegment` | With version 0, `compositionTimeOffset` is an integer from 0 to 2^32 - 1 | 12: 8.8.8.2 | Error |
 | `writeMediaSegment` | A sample has `data` or `nalUnits`, and not both | | Error. The type of a sample also rejects both fields. |
+| `writeMediaSegment` | `data` is a `Uint8Array` | | Open. The type of a sample rejects another value. The prototype has no check for a caller with no compiler check. See question 47. |
 | `writeMediaSegment` | `flags` is an integer from 0 to 2^32 - 1 | 12: 8.8.3.1 | Error |
 | `writeMediaSegment` | Each value of `defaults` is an integer from 0 to 2^32 - 1 | 12: 8.8.3.3 | Error |
 | `writeMediaSegment` | The `mdat` box has at most 2^32 - 1 bytes | 12: 4.2 | Error. The writer writes no `largesize`. |
@@ -836,11 +867,10 @@ A check with the result "Error" throws a `RangeError`. The message names the fie
 | `writeMediaSegment` | Each initialization vector of the segment has one length | CENC: 7.2.3 | Error |
 | `writeMediaSegment` | Each sample has `initializationVector`, or no sample has it | CENC: 7.2.3 | Error. See question 42. |
 | `writeMediaSegment` | Each sample has `subsamples` with one item or more, or no sample has it | CENC: 9.1 | Error. See question 42. |
-| `writeMediaSegment` | A sample has at most 65535 subsamples | CENC: 7.2.2 | Error |
 | `writeMediaSegment` | `bytesOfClearData` is an integer from 0 to 65535, and `bytesOfProtectedData` from 0 to 2^32 - 1 | CENC: 7.2.2 | Error |
 | `writeMediaSegment` | No subsample has 0 for both counts | CENC: 9.1 | Error |
 | `writeMediaSegment` | The counts of the subsamples of a sample give the size of the sample | CENC: 9.1 | Error |
-| `writeMediaSegment` | The size of the values of one sample is at most 255 | 12: 8.7.8.2 | Error. See question 43. |
+| `writeMediaSegment` | The size of the values of one sample is at most 255 | 12: 8.7.8.2 | Error. See question 43. CENC, clause 7.2.2, has a limit of 65535 subsamples. That limit is larger, so it has no check of its own. |
 | `writeMediaSegment` | The length of an initialization vector is the value of the `tenc` box | CENC: 9.1 | Accepted. The writer does not have the initialization segment. |
 | `writeMediaSegment` | The sample bytes are encrypted | | Accepted. The writer does not read the sample data. |
 | `writeAvcC` | `configurationVersion` is 1 | 14496-15: 5.2.4.1 | Error |
@@ -936,19 +966,23 @@ The release is 3.0.0, which has a release candidate and no final release. The re
 
 ## Costs
 
-The numbers come from the prototype build of the package, on the branch of the trial. The prototype has each ruling to 2026-12-21, which is questions 1 to 30.
+The numbers come from two prototype builds of the package, on branches that are not for a merge. The sizes come from the prototype of the third run, which has each ruling to question 46. The times come from the prototype of the second run, which has the rulings of questions 1 to 30. No run has the time of the later prototype, and no run has the time of a call with protected samples.
 
-The prototype does not have the rulings of 2026-12-22 and 2026-12-23. The table has what is known for each one:
+The next table has the size of each part of the rulings of 2026-12-22 and 2026-12-23. Each row is the difference between two builds, in bytes of the function. The method is the method of [Bundle size](#bundle-size).
 
-| Part | Cost |
-|---|---|
-| `nalUnits` in place of a list in `data` | 74 more minified bytes and 30 more gzip bytes in `writeMediaSegment`. In Node, the times differ by about 1 percent, and the ranges of five runs overlap for most rows. |
-| `trunVersion` | Not measured |
-| `boxes` of the initialization segment | Not measured. The code is one more call of `writeChildBoxes`. |
-| `saiz`, `saio`, and `senc` | Not measured. No code exists. |
-| The limits of `trackId` and `timescale`, and the `readonly` lists | No code. Each one changes a limit or a type. |
+| Part | Function | Minified, bytes | gzip, bytes |
+|---|---|---|---|
+| The limits of `trackId` and `timescale` | `writeInitSegment` | -3 | -3 |
+| `nalUnits` in place of a list in `data` | `writeMediaSegment` | +130 | +55 |
+| `trunVersion` in place of a rule for the version | `writeMediaSegment` | -79 | -33 |
+| `boxes` of the initialization segment | `writeInitSegment` | +17 | +11 |
+| The bytes of `saiz`, `saio`, and `senc` | `writeMediaSegment` | +566 | +261 |
+| The input checks of `initializationVector` and `subsamples` | `writeMediaSegment` | +713 | +236 |
 
-The `nalUnits` row comes from a copy of the prototype with that one change, with the methods of this section.
+- The `readonly` lists change the types only.
+- The `nalUnits` row includes the two errors of the input check for `data` and `nalUnits`.
+- A copy of the earlier prototype with `nalUnits` had 74 more minified bytes. In Node, the times of that copy differ by about 1 percent, and the ranges of five runs overlap for most rows.
+- A caller with no protected track also gets the bytes of the last two rows, because both parts are inside `writeMediaSegment`.
 
 ### Bundle size
 
@@ -962,11 +996,11 @@ Method: an entry file exports the names of the row. `vp pack` bundles the entry 
 | `writeEsds` | 2,928 | 1,371 |
 | `readPasp` | 315 | 248 |
 | `writePasp` | 1,403 | 760 |
-| `writeInitSegment` | 5,867 | 2,567 |
-| `writeMediaSegment` | 3,196 | 1,625 |
-| `writeInitSegment` and `writeMediaSegment` | 8,802 | 3,772 |
-| The two segment writers, `writeAvcC`, and `writeEsds` | 11,641 | 4,850 |
-| All 8 functions | 13,649 | 5,488 |
+| `writeInitSegment` | 5,881 | 2,575 |
+| `writeMediaSegment` | 4,526 | 2,144 |
+| `writeInitSegment` and `writeMediaSegment` | 10,146 | 4,292 |
+| The two segment writers, `writeAvcC`, and `writeEsds` | 12,985 | 5,354 |
+| All 8 functions | 14,993 | 6,015 |
 | Today: `writeTrun` | 2,006 | 982 |
 | Today: `writeIsoBoxes` and `createDefaultWriterConfig` | 16,502 | 5,434 |
 | `writeIsoBoxes` and `createDefaultWriterConfig` with the three boxes | 19,475 | 6,522 |
@@ -1047,7 +1081,7 @@ On the TV, the runs of the copy row with 1 sample differ by 3,390 ns. That range
 - The writer does not check a `flags` value. A wrong number in `flags` gives a segment that Safari and Chrome 53 do not buffer.
 - The writer of a protected segment has no check against the `tenc` box. An initialization vector of another size than `default_Per_Sample_IV_Size` gives a segment that does not decrypt, with no error.
 - The writer writes one protection state for a segment. A caller with clear and protected samples in one segment waits for a later release.
-- The part for a protected track has no prototype, no measurement, and no playback test.
+- The trial of the protected part has no proof of decryption on Safari and on the TV. It has no test of the `cbcs` scheme, and no time of a call with protected samples.
 
 ## Rationale and alternatives
 
@@ -1077,9 +1111,9 @@ The corpus has `lengthSizeMinusOne` 3 in 77 of 77 `avcC` boxes. The first releas
 
 ### A list of NAL units in `data`
 
-The prototype has one field for the bytes: `data` is one byte array or a list, and a list gets the lengths. The type of the value then selects the meaning.
+An earlier prototype had one field for the bytes: `data` is one byte array or a list, and a list gets the lengths. The type of the value then selects the meaning.
 
-The first caller has one sample type with a list of byte arrays. An audio sample of that type is a list with its one frame. A call with that list as `data` compiles. On the prototype, 94 audio frames then get 376 more bytes, with no error. With `nalUnits`, that call is a compile error. The field adds 74 minified bytes.
+The first caller has one sample type with a list of byte arrays. An audio sample of that type is a list with its one frame. A call with that list as `data` compiles. On that prototype, 94 audio frames then get 376 more bytes, with no error. With `nalUnits`, that call is a compile error. The field adds 130 minified bytes, with the two errors of its input check.
 
 A second alternative has `nalUnits`, and also joins a list in `data` with no length. It adds 189 minified bytes, for a case with no caller. See question 37.
 
@@ -1095,7 +1129,7 @@ A complete sample entry exists only in an ISO BMFF source, and no caller of the 
 
 Two alternatives have no input. The first always writes version 1. A chunk of draft-einarsson-moq-locmaf-01 with version 0 then differs in one byte.
 
-The second selects the version from the offsets, as the prototype does. A video track with no negative offset then has version 0. CMAF, clause 9.2.5, permits that version only with an offset edit list, and draft-einarsson-moq-locmaf-02 requires version 1 for that track. See question 32.
+The second selects the version from the offsets, as an earlier prototype did. A video track with no negative offset then has version 0. CMAF, clause 9.2.5, permits that version only with an offset edit list, and draft-einarsson-moq-locmaf-02 requires version 1 for that track. See question 32.
 
 ### `sync` as the only input for the sample flags
 
@@ -1208,7 +1242,7 @@ Each question has the recommendation of this RFC. The maintainer decides each on
 31. **The form of the sample entry.** Resolved on 2026-12-22: flat fields of the track. The rejected alternative is [a box object](#a-box-object-for-the-sample-entry), which an earlier text of this pull request had.
 32. **The version of the `trun` box.** Resolved on 2026-12-22: the input `trunVersion`, with the default 1. The writer throws for version 0 with a negative offset. The rejected alternatives are [two rules with no input](#another-rule-for-the-trun-version).
 33. **The `pssh` boxes.** Resolved on 2026-12-22: the first release has `boxes` on the initialization segment. A protected Smooth Streaming track of dash.js needs the boxes. The rejected alternative is a later release.
-34. **The sample auxiliary information.** Resolved on 2026-12-22: the first release writes `senc`, `saiz`, and `saio`. Three of the 37 LOCMAF reference chunks have the boxes. The rejected alternative is a later release. This ruling is newer than the prototype and the trial. The section [The sample auxiliary information](#the-sample-auxiliary-information) therefore has no measurement.
+34. **The sample auxiliary information.** Resolved on 2026-12-22: the first release writes `senc`, `saiz`, and `saio`. Three of the 37 LOCMAF reference chunks have the boxes. The rejected alternative is a later release. The prototype of the third run has this part. The section [Costs](#costs) has the size, and the section [What a playback target requires](#what-a-playback-target-requires) has the playback results.
 35. **The field names of `avcC` and `esds`.** Resolved on 2026-12-22: the names of the specification, by rules 3 and 4 of the box types RFC. The rejected alternative has `sequenceParameterSets`, `pictureParameterSets`, `decoderSpecificInfo`, and `descriptorLengthSize`.
 36. **The length of a NAL unit.** Resolved on 2026-12-22: 4 bytes, with no input. The rejected alternative is [an input for 1, 2, or 4 bytes](#a-caller-that-adds-the-length-of-each-nal-unit).
 37. **The field for a list of NAL units.** Resolved on 2026-12-23: `nalUnits`, and `data` is one byte array. The rejected alternatives are [two forms of a list in `data`](#a-list-of-nal-units-in-data).
@@ -1218,9 +1252,10 @@ Each question has the recommendation of this RFC. The maintainer decides each on
 41. **A `timescale` of 0.** Resolved on 2026-12-22: `writeInitSegment` throws. Clause 8.4.2.3 defines the timescale as the number of time units in one second. No test wrote a timescale of 0. The rejected alternative accepts the value, because no clause forbids it.
 42. **One protection state for a segment.** Resolved on 2026-12-23: `writeMediaSegment` throws for a segment where only some samples have `initializationVector`, or only some have `subsamples`. CENC, clause 9.1, requires a subsample count of more than 0. draft-einarsson-moq-locmaf-02, clause 15.8, writes a count of 0 for a sample with no subsample. Draft 01 has the same text. The reference set has no such chunk. A caller can pass one subsample with 0 clear bytes for the complete sample, if the protection scheme permits that subsample. The values of that sample are then 6 bytes longer than in the layout of the draft. A later release can accept a count of 0 with no breaking change. The rejected alternative follows the draft and writes a count of 0. The maintainer ruled the same error for `encodeSencSamples` of the RFC of issue 830.
 43. **A sample with more than 255 bytes of values.** Resolved on 2026-12-23: `writeMediaSegment` throws for that sample in the first release. The `saiz` box of version 0 has 8 bits for each size. With an initialization vector of 8 bytes, a sample then has at most 40 subsamples. The LOCMAF draft requires the same error. Clause 8.7.8.2 of ISO/IEC 14496-12:2026 has versions 1 and 2 with more bits. The 2015 edition, which CMAF names, has version 0 only. A later release can write the two versions with no breaking change. No target test has those versions. The rejected alternative writes version 1 for a size above 255.
-44. **The trial of a protected segment.** Resolved on 2026-12-23: a prototype of this part and a run on the five targets come before the Final Decision. The trial is not done yet. The run needs a key system on each target. The Clear Key system of Encrypted Media Extensions is a candidate. Its support on the Chrome 53 engine and on the TV is not checked. The rejected alternative runs the trial with the implementation.
+44. **The trial of a protected segment.** Resolved on 2026-12-23: a prototype of this part and a run on the five targets come before the Final Decision. The run was the third run of the trial, on 2026-12-23, with the Clear Key system of Encrypted Media Extensions. Each of the five targets accepts that key system. Four targets play each protected case, and Safari decodes no protected video sample. The section [What a playback target requires](#what-a-playback-target-requires) has the results and the limits. The rejected alternative runs the trial with the implementation.
 45. **Box types for `senc`, `saiz`, and `saio`.** Resolved on 2026-12-23: not in this RFC. `writeMediaSegment` needs no box type to write the three boxes. The RFC of issue 830 has the types, the readers, and the writers. See [pull request 831](https://github.com/streaming-video-technology-alliance/common-media-library/pull/831). A reader of `senc` needs the size of the initialization vector, which is in the `tenc` box and not in `senc`. That RFC has the decision for the size. The fields `initializationVector` and `subsamples` of a sample have the names of that RFC. The rejected alternative adds the types to this RFC.
 46. **The names of two inputs.** Resolved on 2026-12-23: `trunVersion` on the track of a media segment, and `boxes` on the initialization segment. The rejected names for the first input are `trackRunVersion` and `version`. The rejected names for the second input are `pssh` and `moovBoxes`. An earlier text of this pull request had `pssh` on the track, a list for `pssh` boxes only.
+47. **A list in `data` from a caller with no compiler check.** Open. The type of a sample permits one `Uint8Array` in `data`. An earlier prototype accepted a list of NAL units in `data`, and a JavaScript caller can still pass one. The prototype of the third run gives no error for that call. The sample then has one byte of 0 for each item of the list. The recommendation is an error for a `data` value that is not a `Uint8Array`. That check adds 65 minified bytes and 32 gzip bytes to `writeMediaSegment`. Questions 28 and 30 rule an error for an input that the type also rejects. The alternative is no check.
 
 ## Future possibilities
 
