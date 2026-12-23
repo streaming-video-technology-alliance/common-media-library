@@ -53,7 +53,7 @@ The base spec defines one client algorithm. The HLS spec and the DASH spec add r
 | PARAMS values arrive percent-encoded | encoded again | encoded again | PARAMS ignored | encoded again |
 | HLS per-variant URIs replace HOST and PARAMS | yes | not applicable | ignored | not supported |
 
-The design record, [`plans/content-steering-engine/architecture.md`](../plans/content-steering-engine/architecture.md), has the full comparison with source links. The integration map, [`plans/content-steering-engine/integration.md`](../plans/content-steering-engine/integration.md), shows how each of the four players would adopt the engine. Revision v2 of this RFC applies its findings.
+The [design record](https://github.com/streaming-video-technology-alliance/common-media-library/blob/5d66a182815af38161d25b1aeac75f5928ce05d0/plans/content-steering-engine/architecture.md) has the full comparison with source links. The [integration map](https://github.com/streaming-video-technology-alliance/common-media-library/blob/5d66a182815af38161d25b1aeac75f5928ce05d0/plans/content-steering-engine/integration.md) shows how each of the four players would adopt the engine. Revision v2 of this RFC applies its findings.
 
 Issue #61 asks for one module that every player can use. The package has had the Steering Manifest types and validators since its first release. The request loop and the pathway selection are the parts that each player still implements.
 
