@@ -684,13 +684,12 @@ describe('writeMediaSegment', function () {
 	})
 
 	it('should throw a RangeError for a moof box that is too large for the signed field data_offset', function () {
-		// The senc box has 254 bytes for each sample.
+		// The senc box has 254 bytes for each sample. The list has the length 42 and gives one item.
+		const items = [{ bytesOfClearData: 42, bytesOfProtectedData: 0 }]
+		const subsamples = { length: 42, [Symbol.iterator]: () => items.values() }
 		const protectedSample = sample({
 			data: new Uint8Array(42),
-			subsamples: Array.from({ length: 42 }, () => ({
-				bytesOfClearData: 1,
-				bytesOfProtectedData: 0,
-			})),
+			subsamples: subsamples as unknown as SampleEncryptionSubsample[],
 		})
 		const samples = Array<MediaSegmentSample>(8_500_000).fill(protectedSample)
 
