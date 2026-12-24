@@ -125,8 +125,8 @@ export function writeAvcC(cursor: IsoBoxWriteCursor, box: AvcConfigurationBox): 
 		const units = ext ?? []
 
 		writeUint8(cursor, 0xfc | checkUint('chromaFormat', chromaFormat, 3))
-		writeUint8(cursor, 0xf8 | checkUint('bitDepthLumaMinus8', bitDepthLumaMinus8, 4))
-		writeUint8(cursor, 0xf8 | checkUint('bitDepthChromaMinus8', bitDepthChromaMinus8, 4))
+		writeUint8(cursor, 0xf8 | checkUint('bitDepthLumaMinus8', bitDepthLumaMinus8, 6))
+		writeUint8(cursor, 0xf8 | checkUint('bitDepthChromaMinus8', bitDepthChromaMinus8, 6))
 		writeUint8(cursor, checkUint('sequenceParameterSetExtNalUnit.length', units.length, 0xff))
 		writeNalUnits(cursor, 'sequenceParameterSetExtNalUnit', units)
 	}

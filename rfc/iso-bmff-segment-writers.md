@@ -8,7 +8,7 @@ status: accepted
 |---|---|
 | **Author** | Casey Occhialini |
 | **Date** | 2026-12-18 |
-| **Revised** | 2026-12-23, with the rulings of questions 31 to 47, the trial of a protected stream, and the merge of [pull request 832](https://github.com/streaming-video-technology-alliance/common-media-library/pull/832) |
+| **Revised** | 2026-12-24, with the limit of the bit depth fields in `avcC`. 2026-12-23, with the rulings of questions 31 to 47, the trial of a protected stream, and the merge of [pull request 832](https://github.com/streaming-video-technology-alliance/common-media-library/pull/832) |
 | **Package** | `@svta/cml-iso-bmff` |
 | **Breaking change** | No function or type changes. `IsoBoxMap` gets three keys. See [Compatibility](#compatibility). |
 
@@ -784,11 +784,13 @@ The fields after the list of PPS come from a later text. ISO/IEC 14496-15:2010, 
 | Reserved | 6 | Each bit is 1 |
 | `chromaFormat` | 2 | `chroma_format` |
 | Reserved | 5 | Each bit is 1 |
-| `bitDepthLumaMinus8` | 3 | 0 to 4 |
+| `bitDepthLumaMinus8` | 3 | 0 to 6 |
 | Reserved | 5 | Each bit is 1 |
-| `bitDepthChromaMinus8` | 3 | 0 to 4 |
+| `bitDepthChromaMinus8` | 3 | 0 to 6 |
 | Count of `sequenceParameterSetExtNalUnit` | 8 | The length of the list |
 | For each NAL unit: its length, then its bytes | 16, then 8 for each byte | |
+
+The two drafts limit both bit depth fields to 0 to 4. H.264, clause 7.4.2.1.1, permits 0 to 6, and clause A.2.7 permits each of these values for profile 244. `writeAvcC` accepts profile 244, so it uses the limit of H.264.
 
 A record has the four fields for each profile except 66, 77, and 88. The check uses `avcProfileIndication`, because the functions do not read an SPS. This rule follows the field definition `avc_decoder_configuration_record.ksy` of the MPEG repository `isobmff-kaitai-experiment`, of 2020. Two drafts of 2014 have the fields for profiles 100, 110, 122, and 144 only. The corpus has no box of a profile where the two rules differ. The reader sets the four fields if the box has them. A box with no byte after the list of PPS has none of the four fields. The writer accepts a box of such a profile with none of the four fields. It then writes no byte after the list of PPS. See question 19.
 
@@ -878,7 +880,8 @@ A check with the result "Error" throws a `RangeError`. The message names the fie
 | `writeAvcC` | At most 31 sequence parameter sets and 255 picture parameter sets, each of at most 65535 bytes | 14496-15: 5.2.4.1.1 | Error |
 | `writeAvcC` | No parameter set has an identifier below the identifier of the set before it | 14496-15: 5.2.4.1.2 | Error. Two sets with one identifier are accepted. |
 | `writeAvcC` | `chromaFormat`, `bitDepthLumaMinus8`, and `bitDepthChromaMinus8` are all present or all missing | N14837: 5.3.3.1.2, a draft | Error |
-| `writeAvcC` | `chromaFormat` is 0 to 3, and each bit depth field is 0 to 4 | N14837: 5.3.3.1.2, a draft | Error |
+| `writeAvcC` | `chromaFormat` is 0 to 3 | N14837: 5.3.3.1.2, a draft | Error |
+| `writeAvcC` | `bitDepthLumaMinus8` and `bitDepthChromaMinus8` are 0 to 6 | H.264: 7.4.2.1.1 | Error |
 | `writeAvcC` | At most 255 SPS extension NAL units, each of at most 65535 bytes | N14837: 5.3.3.1.2, a draft | Error |
 | `writeAvcC` | `sequenceParameterSetExtNalUnit` is present and `chromaFormat` is missing | N14837: 5.3.3.1.2, a draft | Error |
 | `writeAvcC` | The four fields are missing for profile 66, 77, and 88 | The field definition of MPEG | Error |

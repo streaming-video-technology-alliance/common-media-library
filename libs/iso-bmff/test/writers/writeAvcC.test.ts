@@ -155,16 +155,17 @@ describe('writeAvcC', function () {
 	it('should write the last four fields if chromaFormat is not undefined', function () {
 		const bytes = write(
 			avcC({
+				avcProfileIndication: 244,
 				chromaFormat: 3,
-				bitDepthLumaMinus8: 4,
-				bitDepthChromaMinus8: 4,
+				bitDepthLumaMinus8: 6,
+				bitDepthChromaMinus8: 5,
 				sequenceParameterSetExtNalUnit: [new Uint8Array(SPS_EXT)],
 			}),
 		)
 
 		assert.deepStrictEqual(
 			bytes,
-			avcCBox(...avcCBody(100), 0xff, 0xfc, 0xfc, 1, 0, SPS_EXT.length, ...SPS_EXT),
+			avcCBox(...avcCBody(244), 0xff, 0xfe, 0xfd, 1, 0, SPS_EXT.length, ...SPS_EXT),
 		)
 	})
 
@@ -351,13 +352,13 @@ describe('writeAvcC', function () {
 		],
 		[
 			'bitDepthLumaMinus8',
-			{ chromaFormat: 1, bitDepthLumaMinus8: 5, bitDepthChromaMinus8: 0 },
-			'bitDepthLumaMinus8 must be an integer from 0 to 4, received 5',
+			{ chromaFormat: 1, bitDepthLumaMinus8: 7, bitDepthChromaMinus8: 0 },
+			'bitDepthLumaMinus8 must be an integer from 0 to 6, received 7',
 		],
 		[
 			'bitDepthChromaMinus8',
-			{ chromaFormat: 1, bitDepthLumaMinus8: 0, bitDepthChromaMinus8: 5 },
-			'bitDepthChromaMinus8 must be an integer from 0 to 4, received 5',
+			{ chromaFormat: 1, bitDepthLumaMinus8: 0, bitDepthChromaMinus8: 7 },
+			'bitDepthChromaMinus8 must be an integer from 0 to 6, received 7',
 		],
 	]
 

@@ -42,10 +42,10 @@ export type AvcConfigurationBox = {
 	/** The chroma format, from 0 to 3. `undefined` for a box that ends after the picture parameter sets. */
 	chromaFormat?: number
 
-	/** The bit depth of the luma samples minus 8. `writeAvcC` takes 0 to 4. */
+	/** The bit depth of the luma samples minus 8. `writeAvcC` takes 0 to 6. */
 	bitDepthLumaMinus8?: number
 
-	/** The bit depth of the chroma samples minus 8. `writeAvcC` takes 0 to 4. */
+	/** The bit depth of the chroma samples minus 8. `writeAvcC` takes 0 to 6. */
 	bitDepthChromaMinus8?: number
 
 	/** The sequence parameter set extensions. At most 255 NAL units of at most 65535 bytes each. `writeAvcC` writes a count of 0 for a missing value. */
