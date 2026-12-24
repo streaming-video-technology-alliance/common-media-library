@@ -37,7 +37,7 @@ function config(
 
 describe('createSteeringEngine lifecycle', () => {
 	beforeEach(() => {
-		vi.useFakeTimers({ now: 0, toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] })
+		vi.useFakeTimers({ now: 1e12, toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] })
 	})
 
 	it('resolves the promise of start() after onManifest', async () => {

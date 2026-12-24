@@ -54,7 +54,7 @@ function createDeferred(overrides: Partial<SteeringEngineConfig> = {}) {
 
 describe('createSteeringEngine update', () => {
 	beforeEach(() => {
-		vi.useFakeTimers({ now: 0, toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] })
+		vi.useFakeTimers({ now: 1e12, toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] })
 	})
 
 	it('selects a pathway that update() adds', async () => {

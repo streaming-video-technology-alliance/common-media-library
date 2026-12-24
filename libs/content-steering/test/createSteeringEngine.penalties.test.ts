@@ -40,7 +40,7 @@ async function started(overrides: Partial<SteeringEngineConfig>, ...responses: S
 
 describe('createSteeringEngine penalties', () => {
 	beforeEach(() => {
-		vi.useFakeTimers({ now: 0, toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] })
+		vi.useFakeTimers({ now: 1e12, toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] })
 	})
 
 	it('selects the next pathway when the selected pathway is penalized', async () => {

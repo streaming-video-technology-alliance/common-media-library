@@ -36,7 +36,7 @@ function config(
 
 describe('createSteeringEngine without a response', () => {
 	beforeEach(() => {
-		vi.useFakeTimers({ now: 0, toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] })
+		vi.useFakeTimers({ now: 1e12, toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] })
 	})
 
 	afterEach(() => {
