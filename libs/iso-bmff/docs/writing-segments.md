@@ -88,7 +88,7 @@ const init = writeInitSegment(
 );
 ```
 
-An item of `boxes` is a byte array, a raw box, or a box object. A box object needs its writer in the second argument. A byte array and a raw box need no writer.
+An item of `boxes` is a byte array, a raw box, or a box object. A box object needs its writer in the second argument. A container box, such as `sinf`, needs only the writers of its child boxes. A byte array and a raw box need no writer.
 
 The sample entry types `avc1` and `avc3` need an `avcC` box, and the type `mp4a` needs an `esds` box. The function throws a `RangeError` if `boxes` does not have that box. For any other type, your code adds the configuration box of the codec. The function does not test for that box.
 
@@ -197,7 +197,9 @@ The function keeps no state. Pass `sequenceNumber` and `baseMediaDecodeTime` for
 
 `compositionTimeOffset` is the composition time minus the decode time. The value can be negative, and the default is 0. Two samples of a segment cannot have one composition time.
 
-A media segment has one track. For a presentation with two tracks, write one media segment for each track.
+A media segment has one track. For a segment in a variable, declare the type: `const segment: MediaSegment`. If not, the compiler infers a list of tracks of any length and reports an error.
+
+For a presentation with two tracks, write one media segment for each track.
 
 ### Sample flags
 
@@ -254,7 +256,7 @@ const media = writeMediaSegment({
 });
 ```
 
-The function reads the size of each box, and it throws a `RangeError` for an incomplete box. It does not test the type or the order of the boxes.
+The function reads the size of each box, and it throws a `RangeError` for an incomplete box and for a box with a `size` of 0. It does not test the type or the order of the boxes.
 
 ### The boxes of a media segment
 
@@ -273,7 +275,7 @@ The function writes no value in the `tfhd` box that is equal to the default of t
 
 The `trun` box has version 1, which holds a negative composition time offset. To write version 0, pass a `trunVersion` of 0. The function then throws a `RangeError` for a negative offset.
 
-An empty `samples` list is valid. The `trun` box then has a `sample_count` of 0, and the `mdat` box has no payload.
+An empty `samples` list is valid. The `trun` box then has a `sample_count` of 0, and the `mdat` box has no payload. Safari 27 gives an append error for such a segment.
 
 ## Writing a protected track
 
@@ -334,7 +336,8 @@ The samples of a segment follow these rules:
 - An initialization vector has 8 or 16 bytes. Every vector of a segment has the same size. Use the `defaultPerSampleIvSize` of the `tenc` box.
 - Each sample has an initialization vector, or no sample has one.
 - Each sample has subsamples, or no sample has them. If the protection scheme permits it, pass one subsample with 0 clear bytes for a sample that is protected in full.
-- The byte counts of the subsamples have the sum of the sample size. With `nalUnits`, that size includes the length fields.
+- A list has one subsample or more, and a subsample has more than 0 bytes in total. A sample with 0 bytes therefore cannot have subsamples.
+- The sum of the byte counts of the subsamples is the size of the sample. With `nalUnits`, that size includes the length fields.
 - A sample has at most 42 subsamples. The limit is 40 with an initialization vector of 8 bytes, and 39 with one of 16 bytes.
 
 With a constant initialization vector and no subsamples, omit both fields. The segment then has none of the three boxes.
@@ -353,6 +356,8 @@ Each function throws a `RangeError` for a value that its field cannot hold. The 
 - A track has both `pixelAspectRatio` and a `pasp` box in `boxes`.
 - A byte array in `boxes` of a track is not a list of complete boxes.
 - `sampleRate` is above 65535.
+- `pixelAspectRatio` gives a width of the `tkhd` box above 65535.
+- `handlerType` is not `vide` or `soun`. The compiler also reports this value.
 
 The function throws an `Error` for a box object with no writer.
 

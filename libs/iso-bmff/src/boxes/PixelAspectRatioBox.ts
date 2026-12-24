@@ -10,9 +10,9 @@
 export type PixelAspectRatioBox = {
 	type: 'pasp'
 
-	/** The relative width of a pixel. The value is above 0. */
+	/** The relative width of a pixel. `writePasp` takes a value above 0. */
 	hSpacing: number
 
-	/** The relative height of a pixel. The value is above 0. */
+	/** The relative height of a pixel. `writePasp` takes a value above 0. */
 	vSpacing: number
 }

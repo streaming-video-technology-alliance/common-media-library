@@ -538,9 +538,7 @@ describe('writeInitSegment', function () {
 		it(`should throw a RangeError for the sampleEntryType "${type}"`, function () {
 			assert.throws(
 				() => write(video({ sampleEntryType: type as 'avc1' })),
-				new RangeError(
-					`A four-character code must have 4 characters of 1 byte each, received "${type}"`,
-				),
+				new RangeError(`sampleEntryType must be 4 characters of 1 byte each, received ${type}`),
 			)
 		})
 	}

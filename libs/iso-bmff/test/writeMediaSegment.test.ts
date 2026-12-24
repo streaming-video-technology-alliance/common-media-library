@@ -831,6 +831,9 @@ describe('writeMediaSegment with protected samples', function () {
 	})
 
 	it('should write none of the three boxes for samples with neither value', function () {
+		const subsamples = null as unknown as undefined
+
+		assert.deepStrictEqual(write([sample({ subsamples })]), write([sample()]))
 		assert.deepStrictEqual(trafTypes(write([sample()])), ['tfhd', 'tfdt', 'trun'])
 	})
 

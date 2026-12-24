@@ -16,23 +16,9 @@ function writeNalUnits(cursor: IsoBoxWriteCursor, name: string, units: Uint8Arra
 	}
 }
 
-// Returns the `ue(v)` value at the byte `skip` of a NAL unit, with no emulation prevention byte.
+// Returns the `ue(v)` value at the byte `skip` of a NAL unit, or -1 for a value above 510.
 function readParameterSetId(unit: Uint8Array, skip: number): number {
-	const bytes: number[] = []
-	let zeros = 0
-
-	for (let i = 0; i < unit.length && bytes.length < skip + 3; i++) {
-		const byte = unit[i]
-
-		if (zeros >= 2 && byte === 3) {
-			zeros = 0
-		} else {
-			zeros = byte ? 0 : zeros + 1
-			bytes.push(byte)
-		}
-	}
-
-	const bits = ((bytes[skip] ?? 0) << 16) | ((bytes[skip + 1] ?? 0) << 8) | (bytes[skip + 2] ?? 0)
+	const bits = ((unit[skip] ?? 0) << 16) | ((unit[skip + 1] ?? 0) << 8) | (unit[skip + 2] ?? 0)
 	const lead = Math.clz32(bits) - 8
 
 	return lead > 8 ? -1 : (bits >>> (23 - 2 * lead)) - 1

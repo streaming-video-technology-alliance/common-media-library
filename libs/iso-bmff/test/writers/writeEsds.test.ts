@@ -249,11 +249,11 @@ describe('writeEsds', function () {
 	}
 
 	it('should throw a RangeError for a decSpecificInfo that the ES_Descriptor length cannot hold', function () {
-		const info = { length: 0x0fffffff - 30 } as unknown as Uint8Array
+		const info = { length: 0x0fffffff - 31 } as unknown as Uint8Array
 
 		assert.throws(() => write(esds({ decSpecificInfo: info })), {
 			name: 'RangeError',
-			message: 'decSpecificInfo.length must be an integer from 0 to 268435424, received 268435425',
+			message: 'decSpecificInfo.length must be an integer from 0 to 268435423, received 268435424',
 		})
 	})
 

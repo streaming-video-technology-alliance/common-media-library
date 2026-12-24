@@ -58,7 +58,7 @@ Some exports need a runtime API:
 | API | Exports | Fallback |
 | --- | --- | --- |
 | `TextEncoder` | Every writer of a UTF-8 string field, such as `writeHdlr` and `writeEmsg` | None |
-| `BigInt` | `readInt64AsBigInt`, `readUint64`, `writeUint64`, and the boxes with `bigint` fields | None, and no check |
+| `BigInt` | `readInt64AsBigInt`, `readUint64`, `writeUint64`, the boxes with `bigint` fields, and `writeMediaSegment` with a `bigint` time | None, and no check |
 | `DataView` methods `getBigUint64`, `setBigUint64`, and `setBigInt64` | `readInt64AsBigInt`, `readUint64`, `writeUint64`, `writeWideUint` and `writeWideInt` with a `bigint` of 8 bytes, and `writeMediaSegment` with a `bigint` time | None, and no check |
 | `ReadableStream` | `createIsoBoxReadableStream` | None. The function throws an `Error` with the message "ReadableStream is not available in this environment" |
 

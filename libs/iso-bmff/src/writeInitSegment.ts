@@ -8,6 +8,7 @@ import { beginIsoFullBox } from './beginIsoFullBox.ts'
 import { createIsoBoxWriteCursor } from './createIsoBoxWriteCursor.ts'
 import { checkInteger } from './cursor/checkInteger.ts'
 import { failRange } from './cursor/failRange.ts'
+import { writeFourCc } from './cursor/writeFourCc.ts'
 import { writeInt16 } from './cursor/writeInt16.ts'
 import { writeTemplate32 } from './cursor/writeTemplate32.ts'
 import { writeUint16 } from './cursor/writeUint16.ts'
@@ -16,12 +17,14 @@ import { writeUint8 } from './cursor/writeUint8.ts'
 import { endIsoBox } from './endIsoBox.ts'
 import { checkBoxes } from './utils/checkBoxes.ts'
 import { fourCcToUint32 } from './utils/fourCcToUint32.ts'
+import {
+	TKHD_TRACK_ENABLED,
+	TKHD_TRACK_IN_MOVIE,
+	TKHD_TRACK_IN_PREVIEW,
+} from './utils/tkhdFlags.ts'
 import { writeChildBoxes } from './writeChildBoxes.ts'
 
 const MAX_UINT32 = 0xffffffff
-
-// 'iso6'
-const ISO6 = 0x69736f36
 
 function writeZeros(cursor: IsoBoxWriteCursor, words: number): void {
 	for (let i = 0; i < words; i++) {
@@ -30,8 +33,8 @@ function writeZeros(cursor: IsoBoxWriteCursor, words: number): void {
 }
 
 function writeUnityMatrix(cursor: IsoBoxWriteCursor): void {
-	for (let i = 0; i < 9; i++) {
-		writeUint32(cursor, i === 8 ? 0x40000000 : i % 4 ? 0 : 0x00010000)
+	for (const value of [0x00010000, 0, 0, 0, 0x00010000, 0, 0, 0, 0x40000000]) {
+		writeUint32(cursor, value)
 	}
 }
 
@@ -74,16 +77,14 @@ function checkConfigurationBox({ sampleEntryType, boxes }: InitSegmentTrack): vo
 
 // Returns the 15 bits of the `language` field of the `mdhd` box.
 function packLanguage(language: string): number {
+	if (!/^[a-z]{3}$/.test(language)) {
+		failRange('language', '3 letters from a to z', language)
+	}
+
 	let packed = 0
 
 	for (let i = 0; i < 3; i++) {
-		const code = language.charCodeAt(i) - 0x60
-
-		if (language.length !== 3 || !(code > 0 && code < 0x1b)) {
-			failRange('language', '3 letters from a to z', language)
-		}
-
-		packed = (packed << 5) | code
+		packed = (packed << 5) | (language.charCodeAt(i) - 0x60)
 	}
 
 	return packed
@@ -111,6 +112,10 @@ function writeTrak(cursor: IsoBoxWriteCursor, track: InitSegmentTrack): void {
 		failRange('handlerType', "'vide' or 'soun'", handlerType)
 	}
 
+	if (!/^[^\u0100-\uffff]{4}$/.test(track.sampleEntryType)) {
+		failRange('sampleEntryType', '4 characters of 1 byte each', track.sampleEntryType)
+	}
+
 	const ratio = video ? track.pixelAspectRatio : undefined
 	const hasPasp = hasBox(track.boxes, 'pasp')
 
@@ -123,8 +128,12 @@ function writeTrak(cursor: IsoBoxWriteCursor, track: InitSegmentTrack): void {
 	const language = packLanguage(track.language ?? 'und')
 	const trak = beginIsoBox(cursor, 'trak')
 
-	// The flags are `track_enabled`, `track_in_movie`, and `track_in_preview`.
-	const tkhd = beginIsoFullBox(cursor, 'tkhd', 0, 7)
+	const tkhd = beginIsoFullBox(
+		cursor,
+		'tkhd',
+		0,
+		TKHD_TRACK_ENABLED | TKHD_TRACK_IN_MOVIE | TKHD_TRACK_IN_PREVIEW,
+	)
 
 	writeZeros(cursor, 2) // creation_time, modification_time
 	writeUint32(cursor, track.trackId)
@@ -161,7 +170,7 @@ function writeTrak(cursor: IsoBoxWriteCursor, track: InitSegmentTrack): void {
 	const hdlr = beginIsoFullBox(cursor, 'hdlr', 0, 0)
 
 	writeUint32(cursor, 0) // pre_defined
-	writeUint32(cursor, fourCcToUint32(handlerType))
+	writeFourCc(cursor, handlerType)
 	writeZeros(cursor, 3) // reserved
 	writeUint8(cursor, 0) // name
 	endIsoBox(cursor, hdlr)
@@ -196,8 +205,8 @@ function writeTrak(cursor: IsoBoxWriteCursor, track: InitSegmentTrack): void {
 		writeZeros(cursor, 4) // pre_defined, reserved, pre_defined[3]
 		writeUint16(cursor, track.width)
 		writeUint16(cursor, track.height)
-		writeUint32(cursor, 0x00480000) // horizresolution
-		writeUint32(cursor, 0x00480000) // vertresolution
+		writeTemplate32(cursor, 72) // horizresolution
+		writeTemplate32(cursor, 72) // vertresolution
 		writeUint32(cursor, 0) // reserved
 		writeUint16(cursor, 1) // frame_count
 		writeZeros(cursor, 8) // compressorname
@@ -208,7 +217,7 @@ function writeTrak(cursor: IsoBoxWriteCursor, track: InitSegmentTrack): void {
 		writeUint16(cursor, checkInteger('channelCount', track.channelCount, 0, 0xffff))
 		writeUint16(cursor, 16) // samplesize
 		writeUint32(cursor, 0) // pre_defined, reserved
-		writeUint32(cursor, checkInteger('sampleRate', track.sampleRate, 0, 0xffff) * 0x10000)
+		writeTemplate32(cursor, checkInteger('sampleRate', track.sampleRate, 0, 0xffff))
 	}
 
 	writeChildBoxes(cursor, track.boxes)
@@ -259,9 +268,10 @@ function writeTrex(cursor: IsoBoxWriteCursor, { trackId, defaults }: InitSegment
  * Write an initialization segment for fragmented MP4: an `ftyp` box, then a `moov` box with one `trak` box for each track.
  *
  * The function writes the header boxes and the sample entry of each track. The caller supplies the child boxes of the sample entry in `boxes`.
- * The brand is `iso6`. Each time and each duration is 0. A `vide` track has an empty `stss` box.
+ * The brand is `iso6`. Each time and each duration of the header boxes is 0. A `vide` track has an empty `stss` box.
  *
  * An item of `boxes` is a byte array, a raw box, or a box object. A byte array and a raw box need no writer.
+ * A container box, such as `sinf`, needs only the writers of its child boxes.
  * The function does not encrypt. A protected track has the entry type `encv` or `enca`, and a `sinf` box in `boxes`.
  *
  * @param init - The tracks, and the boxes after the `mvex` box
@@ -270,6 +280,7 @@ function writeTrex(cursor: IsoBoxWriteCursor, { trackId, defaults }: InitSegment
  * @returns The bytes of the segment. The result owns its buffer and shares no memory with the input.
  *
  * @throws RangeError if a value of the input does not fit its field, or `tracks` is empty.
+ * @throws RangeError if `handlerType` is not `vide` or `soun`, or `pixelAspectRatio` gives a `tkhd` width above 65535.
  * @throws RangeError if two tracks have one `trackId`, or `language` is not three letters from `a` to `z`.
  * @throws RangeError if `boxes` of an `avc1` or `avc3` track has no `avcC` box, or `boxes` of an `mp4a` track has no `esds` box.
  * @throws RangeError if a track has `pixelAspectRatio` and a `pasp` box in `boxes`.
@@ -287,7 +298,6 @@ export function writeInitSegment(
 ): Uint8Array<ArrayBuffer> {
 	const { tracks } = init
 	const ids = new Set<number>()
-	let highest = 0
 
 	if (!tracks.length) {
 		failRange('tracks', 'a list of 1 or more tracks', 'an empty list')
@@ -300,15 +310,14 @@ export function writeInitSegment(
 		}
 
 		ids.add(trackId)
-		highest = Math.max(highest, trackId)
 	}
 
 	const cursor = createIsoBoxWriteCursor(config)
 	const ftyp = beginIsoBox(cursor, 'ftyp')
 
-	writeUint32(cursor, ISO6) // major_brand
+	writeFourCc(cursor, 'iso6') // major_brand
 	writeUint32(cursor, 0) // minor_version
-	writeUint32(cursor, ISO6) // compatible_brands
+	writeFourCc(cursor, 'iso6') // compatible_brands
 	endIsoBox(cursor, ftyp)
 
 	const moov = beginIsoBox(cursor, 'moov')
@@ -322,7 +331,7 @@ export function writeInitSegment(
 	writeZeros(cursor, 2) // reserved
 	writeUnityMatrix(cursor)
 	writeZeros(cursor, 6) // pre_defined
-	writeUint32(cursor, highest + 1) // next_track_ID
+	writeUint32(cursor, Math.max(...ids) + 1) // next_track_ID
 	endIsoBox(cursor, mvhd)
 
 	for (const track of tracks) {

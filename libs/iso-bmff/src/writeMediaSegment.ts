@@ -211,14 +211,16 @@ function checkCompositionTimes(samples: readonly MediaSegmentSample[]): void {
 /**
  * Write a media segment for fragmented MP4: the boxes of `before`, then a `moof` box with one `traf` box, then an `mdat` box.
  *
- * The function writes a value that is equal in every sample one time, in the `tfhd` box. It writes other values for each sample, in the `trun` box.
+ * If every sample has the same duration, size, or flags, the function writes that value one time, in the `tfhd` box.
+ * It writes no `tfhd` value that is equal to the value in `defaults`. Any other value is in the `trun` box.
  * The `tfdt` box has version 1, and the `tfhd` box has the flag `default-base-is-moof`.
  *
- * The function allocates one buffer and copies each byte of a sample one time.
+ * The function allocates one buffer for the segment and copies each byte of a sample one time.
  * It keeps no state, so the caller supplies `sequenceNumber` and `baseMediaDecodeTime` for each segment.
  *
  * The function does not encrypt. For samples with `initializationVector` or `subsamples`, it writes the boxes `saiz`, `saio`, and `senc`.
- * The samples of a segment have one protection state: each sample has the two values that the first sample has.
+ * The samples of a segment have one protection state. If the first sample has `initializationVector`, each sample has one of the same length.
+ * If the first sample has `subsamples`, each sample has a list.
  *
  * @param segment - The media segment
  *
@@ -230,6 +232,7 @@ function checkCompositionTimes(samples: readonly MediaSegmentSample[]): void {
  * @throws RangeError if a sample before the last one has a `duration` of 0, or two samples have one composition time.
  * @throws RangeError if an item of `before` is not a list of complete boxes.
  * @throws RangeError if the samples have different protection states, or the byte counts of `subsamples` do not give the size of the sample.
+ * @throws RangeError if a list of `subsamples` is empty or too long, or a subsample has 0 for both byte counts.
  *
  * @example
  * {@includeCode ../test/writeMediaSegment.test.ts#example}
@@ -265,7 +268,7 @@ export function writeMediaSegment(segment: MediaSegment): Uint8Array<ArrayBuffer
 	const flags = new Uint32Array(count)
 	const infoSizes = new Uint8Array(count)
 	const ivSize = samples[0]?.initializationVector?.length ?? 0
-	const hasSubsamples = samples[0]?.subsamples !== undefined
+	const hasSubsamples = !!samples[0]?.subsamples
 	let payloadSize = 0
 	let sencSize = 16
 	let sameDuration = true
@@ -325,7 +328,7 @@ export function writeMediaSegment(segment: MediaSegment): Uint8Array<ArrayBuffer
 			tfhdSize += 4
 		}
 
-		if (!sameFlags && !hasFirstFlags) {
+		if (!sameFlagsAfterFirst) {
 			trunFlags |= TRUN_SAMPLE_FLAGS_PRESENT
 			fields++
 		} else if (flags[count - 1] !== defaultFlags) {
@@ -428,7 +431,7 @@ export function writeMediaSegment(segment: MediaSegment): Uint8Array<ArrayBuffer
 				write32(sizes[i])
 			}
 
-			if (trunFlags & TRUN_SAMPLE_FLAGS_PRESENT) {
+			if (!sameFlagsAfterFirst) {
 				write32(flags[i])
 			}
 

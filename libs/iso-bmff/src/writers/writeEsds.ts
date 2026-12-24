@@ -14,7 +14,7 @@ import { descriptorSizeLength } from '../utils/descriptorSizeLength.ts'
 /**
  * Write the `esds` box (`EsdBox`).
  *
- * ISO/IEC 14496-14:2020 - 6.7.2, with the descriptors of ISO/IEC 14496-1:2010 - 7.2.6.5 to 7.2.6.7
+ * ISO/IEC 14496-14:2020 - 6.7.2, with the descriptors of ISO/IEC 14496-1:2010 - 7.2.6.5 to 7.2.6.8
  *
  * The writer writes an `ES_Descriptor` with a `DecoderConfigDescriptor` and an `SLConfigDescriptor` with the `predefined` value 2.
  * With `decSpecificInfo`, the writer also writes a `DecoderSpecificInfo`. It does not read the content of that descriptor.
@@ -61,7 +61,7 @@ export function writeEsds(cursor: IsoBoxWriteCursor, box: EsdBox): void {
 	}
 
 	// The size of an `ES_Descriptor` has 28 bits. The other fields of the descriptor use at most 32 bytes.
-	const infoLength = checkUint('decSpecificInfo.length', decSpecificInfo?.length ?? 0, 0xfffffe0)
+	const infoLength = checkUint('decSpecificInfo.length', decSpecificInfo?.length ?? 0, 0xfffffdf)
 	const infoSize = decSpecificInfo ? 1 + lengthOf(infoLength) + infoLength : 0
 	const configSize = 13 + infoSize
 	const start = beginIsoFullBox(cursor, 'esds', 0, box.flags)

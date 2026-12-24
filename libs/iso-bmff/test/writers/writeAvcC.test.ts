@@ -264,8 +264,8 @@ describe('writeAvcC', function () {
 		assert.ok(write(avcC({ pictureParameterSetNalUnit: [pps(1, 0xfe), pps(0, 0x80, 0)] })))
 	})
 
-	it('should read the identifier of a picture parameter set with an emulation prevention byte', function () {
-		// The bytes 0, 0, 3 and 0x80 after the header are 0, 0, and 0x80: 16 zeros, so the value is above 255.
+	it('should accept a picture parameter set with an identifier above 255 before any identifier', function () {
+		// The bytes after the header start with 16 zeros, so the value is above 255.
 		const long = new Uint8Array([0x68, 0, 0, 3, 0x80])
 		// 0000 0001 0000 0000 0 has the value 127.
 		const id127 = new Uint8Array([0x68, 0x01, 0, 0])

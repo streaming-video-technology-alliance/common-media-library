@@ -3,7 +3,7 @@ import type { FullBox } from './FullBox.ts'
 /**
  * Elementary Stream Descriptor Box (`esds`).
  *
- * ISO/IEC 14496-14:2020 - 6.7.2, with the descriptors of ISO/IEC 14496-1:2010 - 7.2.6.5 to 7.2.6.7
+ * ISO/IEC 14496-14:2020 - 6.7.2, with the descriptors of ISO/IEC 14496-1:2010 - 7.2.6.5 to 7.2.6.8
  *
  * The fields are the values of the `ES_Descriptor`, its `DecoderConfigDescriptor`, and an optional `DecoderSpecificInfo`.
  *

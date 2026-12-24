@@ -457,7 +457,7 @@ console.log(esds?.objectTypeIndication, esds?.decSpecificInfo);
 
 Each parameter set and `decSpecificInfo` is a view of the input. The readers do not read the content of these bytes.
 
-`chromaFormat`, `bitDepthLumaMinus8`, `bitDepthChromaMinus8`, and `sequenceParameterSetExtNalUnit` are `undefined` for an `avcC` box that ends after the picture parameter sets. Some files have such a box for the profiles 100, 110, 122, and 144.
+`chromaFormat`, `bitDepthLumaMinus8`, `bitDepthChromaMinus8`, and `sequenceParameterSetExtNalUnit` are `undefined` for an `avcC` box that ends after the picture parameter sets. Some files have such a box for the profile 100.
 
 `readAvcC` returns `undefined` in two cases, and `readIsoBoxes` then keeps the box as a raw box:
 

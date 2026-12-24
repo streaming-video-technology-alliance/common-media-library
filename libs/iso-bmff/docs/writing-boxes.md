@@ -211,6 +211,7 @@ To write a complete init segment, use `writeInitSegment`. See [Writing segments]
 
 `writeAvcC` has these rules:
 
+- Each parameter set is a NAL unit with no start code.
 - Your code supplies the profile and the level. The writer reads only the identifier of each parameter set. It throws a `RangeError` for an identifier below the identifier of the set before it.
 - `chromaFormat`, `bitDepthLumaMinus8`, and `bitDepthChromaMinus8` are all present or all missing. The profiles 66, 77, and 88 do not have the fields.
 - For any other profile, the writer accepts a box object with none of the fields. The written box then ends after the picture parameter sets.

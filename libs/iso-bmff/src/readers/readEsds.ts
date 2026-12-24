@@ -11,7 +11,7 @@ import { descriptorSizeLength } from '../utils/descriptorSizeLength.ts'
 /**
  * Read the `esds` box (`EsdBox`).
  *
- * ISO/IEC 14496-14:2020 - 6.7.2, with the descriptors of ISO/IEC 14496-1:2010 - 7.2.6.5 to 7.2.6.7
+ * ISO/IEC 14496-14:2020 - 6.7.2, with the descriptors of ISO/IEC 14496-1:2010 - 7.2.6.5 to 7.2.6.8
  *
  * The reader reads an `ES_Descriptor` with a `DecoderConfigDescriptor`, an optional `DecoderSpecificInfo`, and an `SLConfigDescriptor` with the `predefined` value 2.
  * `decSpecificInfo` is a view of the input. The reader does not read its content.
@@ -110,12 +110,10 @@ export function readEsds(cursor: IsoBoxReadCursor<IsoInt64>): EsdBox | undefined
 		box.decSpecificInfo = readBytes(cursor, size)
 	}
 
-	if (cursor.pos !== configEnd || cursor.pos === cursor.end) {
-		return
-	}
-
 	// The tag of an `SLConfigDescriptor` is 6.
 	if (
+		cursor.pos !== configEnd ||
+		cursor.pos === cursor.end ||
 		readUint8(cursor) !== 6 ||
 		readSize() !== 1 ||
 		readUint8(cursor) !== 2 ||
