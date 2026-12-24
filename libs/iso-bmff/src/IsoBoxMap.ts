@@ -1,5 +1,6 @@
 import type { AudioRenderingIndicationBox } from './boxes/AudioRenderingIndicationBox.ts'
 import type { AudioSampleEntry } from './boxes/AudioSampleEntry.ts'
+import type { AvcConfigurationBox } from './boxes/AvcConfigurationBox.ts'
 import type { ChunkLargeOffsetBox } from './boxes/ChunkLargeOffsetBox.ts'
 import type { ChunkOffsetBox } from './boxes/ChunkOffsetBox.ts'
 import type { CompactSampleSizeBox } from './boxes/CompactSampleSizeBox.ts'
@@ -14,6 +15,7 @@ import type { SubTrackDefinitionBox } from './boxes/SubTrackDefinitionBox.ts'
 import type { TimeToSampleBox } from './boxes/TimeToSampleBox.ts'
 import type { EditBox } from './boxes/EditBox.ts'
 import type { EditListBox } from './boxes/EditListBox.ts'
+import type { EsdBox } from './boxes/EsdBox.ts'
 import type { EventMessageBox } from './boxes/EventMessageBox.ts'
 import type { ExtendedLanguageBox } from './boxes/ExtendedLanguageBox.ts'
 import type { FileTypeBox } from './boxes/FileTypeBox.ts'
@@ -36,6 +38,7 @@ import type { MovieFragmentRandomAccessBox } from './boxes/MovieFragmentRandomAc
 import type { MovieFragmentRandomAccessOffsetBox } from './boxes/MovieFragmentRandomAccessOffsetBox.ts'
 import type { MovieHeaderBox } from './boxes/MovieHeaderBox.ts'
 import type { OriginalFormatBox } from './boxes/OriginalFormatBox.ts'
+import type { PixelAspectRatioBox } from './boxes/PixelAspectRatioBox.ts'
 import type { PreselectionGroupBox } from './boxes/PreselectionGroupBox.ts'
 import type { ProducerReferenceTimeBox } from './boxes/ProducerReferenceTimeBox.ts'
 import type { ProtectionSchemeInfoBox } from './boxes/ProtectionSchemeInfoBox.ts'
@@ -109,6 +112,7 @@ export type IsoBuiltInBoxMap<V extends IsoInt64 = number> = {
 	avc2: VisualSampleEntry<'avc2', V>
 	avc3: VisualSampleEntry<'avc3', V>
 	avc4: VisualSampleEntry<'avc4', V>
+	avcC: AvcConfigurationBox
 	co64: ChunkLargeOffsetBox<V>
 	ctts: CompositionOffsetBox
 	dinf: DataInformationBox<V>
@@ -125,6 +129,7 @@ export type IsoBuiltInBoxMap<V extends IsoInt64 = number> = {
 	emsg: EventMessageBox<V>
 	enca: AudioSampleEntry<'enca', V>
 	encv: VisualSampleEntry<'encv', V>
+	esds: EsdBox
 	fLaC: AudioSampleEntry<'fLaC', V>
 	free: FreeSpaceBox<'free'>
 	frma: OriginalFormatBox
@@ -153,6 +158,7 @@ export type IsoBuiltInBoxMap<V extends IsoInt64 = number> = {
 	mvex: MovieExtendsBox<V>
 	mvhd: MovieHeaderBox<V>
 	Opus: AudioSampleEntry<'Opus', V>
+	pasp: PixelAspectRatioBox
 	payl: WebVttCuePayloadBox
 	prft: ProducerReferenceTimeBox<V>
 	prsl: PreselectionGroupBox<V>

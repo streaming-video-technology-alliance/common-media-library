@@ -1,7 +1,7 @@
 import type { IsoBoxWriterMap } from './IsoBoxWriterMap.ts'
 
 /**
- * Configuration for `writeIsoBox`, `writeIsoBoxes`, and `createIsoBoxReadableStream`.
+ * Configuration for `writeIsoBox`, `writeIsoBoxes`, `writeInitSegment`, and `createIsoBoxReadableStream`.
  *
  * @public
  */

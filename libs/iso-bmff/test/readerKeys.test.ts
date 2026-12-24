@@ -1,6 +1,7 @@
 import { createDefaultReaderConfig, isIsoBoxType, readIsoBoxes, readTfhd } from '@svta/cml-iso-bmff'
 import assert from 'node:assert'
 import { describe, it } from 'vite-plus/test'
+import { avcCBody, ES_DESCRIPTOR } from './util/codecConfigBoxes.ts'
 import { boxBytes } from './util/wideBoxes.ts'
 
 const FULL = ['type', 'version', 'flags']
@@ -69,6 +70,25 @@ const ROWS: [type: string, body: Uint8Array, keys: string[]][] = [
 	['avc2', new Uint8Array(78), VISUAL],
 	['avc3', new Uint8Array(78), VISUAL],
 	['avc4', new Uint8Array(78), VISUAL],
+	// A Main profile box has the last four keys with the value undefined.
+	[
+		'avcC',
+		new Uint8Array(avcCBody(77)),
+		[
+			'type',
+			'configurationVersion',
+			'avcProfileIndication',
+			'profileCompatibility',
+			'avcLevelIndication',
+			'lengthSizeMinusOne',
+			'sequenceParameterSetNalUnit',
+			'pictureParameterSetNalUnit',
+			'chromaFormat',
+			'bitDepthLumaMinus8',
+			'bitDepthChromaMinus8',
+			'sequenceParameterSetExtNalUnit',
+		],
+	],
 	['co64', new Uint8Array(8), [...FULL, 'chunkOffset']],
 	['ctts', new Uint8Array(8), [...FULL, 'entryCount', 'entries']],
 	['dav1', new Uint8Array(78), VISUAL],
@@ -85,6 +105,23 @@ const ROWS: [type: string, body: Uint8Array, keys: string[]][] = [
 	['emsg', new Uint8Array([1, ...new Array<number>(25).fill(0)]), EMSG],
 	['enca', new Uint8Array(28), AUDIO],
 	['encv', new Uint8Array(78), VISUAL],
+	[
+		'esds',
+		new Uint8Array([0, 0, 0, 0, ...ES_DESCRIPTOR]),
+		[
+			...FULL,
+			'esId',
+			'streamPriority',
+			'objectTypeIndication',
+			'streamType',
+			'upStream',
+			'bufferSizeDb',
+			'maxBitrate',
+			'avgBitrate',
+			'decSpecificInfo',
+			'sizeLength',
+		],
+	],
 	['fLaC', new Uint8Array(28), AUDIO],
 	['free', new Uint8Array(0), ['type', 'data']],
 	['frma', new Uint8Array(4), ['type', 'dataFormat']],
@@ -132,6 +169,7 @@ const ROWS: [type: string, body: Uint8Array, keys: string[]][] = [
 		],
 	],
 	['Opus', new Uint8Array(28), AUDIO],
+	['pasp', new Uint8Array(8), ['type', 'hSpacing', 'vSpacing']],
 	['payl', new Uint8Array(0), ['type', 'cueText']],
 	[
 		'prft',

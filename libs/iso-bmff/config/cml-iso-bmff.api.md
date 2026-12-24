@@ -23,6 +23,22 @@ export type AudioSampleEntry<T extends IsoBoxType = AudioSampleEntryType, V exte
 export type AudioSampleEntryType = "mp4a" | "enca" | "ac-3" | "ac-4" | "ec-3" | "fLaC" | "Opus";
 
 // @public
+export type AvcConfigurationBox = {
+    type: "avcC";
+    configurationVersion: number;
+    avcProfileIndication: number;
+    profileCompatibility: number;
+    avcLevelIndication: number;
+    lengthSizeMinusOne: number;
+    sequenceParameterSetNalUnit: Uint8Array[];
+    pictureParameterSetNalUnit: Uint8Array[];
+    chromaFormat?: number;
+    bitDepthLumaMinus8?: number;
+    bitDepthChromaMinus8?: number;
+    sequenceParameterSetExtNalUnit?: Uint8Array[];
+};
+
+// @public
 export function beginIsoBox(cursor: IsoBoxWriteCursor, type: string): number;
 
 // @public
@@ -158,6 +174,21 @@ export function encodeSencSamples(samples: readonly SampleEncryptionSample[]): S
 export function endIsoBox(cursor: IsoBoxWriteCursor, start: number): void;
 
 // @public
+export type EsdBox = FullBox & {
+    type: "esds";
+    esId?: number;
+    streamPriority?: number;
+    objectTypeIndication: number;
+    streamType: number;
+    upStream?: number;
+    bufferSizeDb: number;
+    maxBitrate: number;
+    avgBitrate: number;
+    decSpecificInfo?: Uint8Array;
+    sizeLength?: 2 | 3 | 4;
+};
+
+// @public
 export type EventMessageBox<V extends IsoInt64 = number> = {
     type: "emsg";
     schemeIdUri: string;
@@ -228,6 +259,35 @@ export type IdentifiedMediaDataBox = {
     imdaIdentifier: number;
     data: Uint8Array;
 };
+
+// @public
+export type InitSegment = {
+    tracks: readonly InitSegmentTrack[];
+    boxes?: readonly IsoBoxStreamable[];
+};
+
+// @public
+export type InitSegmentTrack = {
+    trackId: number;
+    timescale: number;
+    boxes: readonly IsoBoxStreamable[];
+    language?: string;
+    defaults?: TrackRunSampleDefaults;
+} & ({
+    handlerType: "vide";
+    sampleEntryType: VisualSampleEntryType;
+    width: number;
+    height: number;
+    pixelAspectRatio?: {
+        hSpacing: number;
+        vSpacing: number;
+    };
+} | {
+    handlerType: "soun";
+    sampleEntryType: AudioSampleEntryType;
+    channelCount: number;
+    sampleRate: number;
+});
 
 // @public
 export function isContainer<T extends {
@@ -370,6 +430,7 @@ export type IsoBuiltInBoxMap<V extends IsoInt64 = number> = {
     avc2: VisualSampleEntry<"avc2", V>;
     avc3: VisualSampleEntry<"avc3", V>;
     avc4: VisualSampleEntry<"avc4", V>;
+    avcC: AvcConfigurationBox;
     co64: ChunkLargeOffsetBox<V>;
     ctts: CompositionOffsetBox;
     dinf: DataInformationBox<V>;
@@ -386,6 +447,7 @@ export type IsoBuiltInBoxMap<V extends IsoInt64 = number> = {
     emsg: EventMessageBox<V>;
     enca: AudioSampleEntry<"enca", V>;
     encv: VisualSampleEntry<"encv", V>;
+    esds: EsdBox;
     fLaC: AudioSampleEntry<"fLaC", V>;
     free: FreeSpaceBox<"free">;
     frma: OriginalFormatBox;
@@ -414,6 +476,7 @@ export type IsoBuiltInBoxMap<V extends IsoInt64 = number> = {
     mvex: MovieExtendsBox<V>;
     mvhd: MovieHeaderBox<V>;
     Opus: AudioSampleEntry<"Opus", V>;
+    pasp: PixelAspectRatioBox;
     payl: WebVttCuePayloadBox;
     prft: ProducerReferenceTimeBox<V>;
     prsl: PreselectionGroupBox<V>;
@@ -568,6 +631,42 @@ export type MediaInformationBox<V extends IsoInt64 = number> = {
 };
 
 // @public
+export type MediaSegment = {
+    sequenceNumber: number;
+    tracks: readonly [MediaSegmentTrack];
+    before?: readonly Uint8Array[];
+};
+
+// @public
+export type MediaSegmentSample = {
+    duration: number;
+    compositionTimeOffset?: number;
+    initializationVector?: Uint8Array;
+    subsamples?: readonly SampleEncryptionSubsample[];
+} & ({
+    data: Uint8Array;
+    nalUnits?: undefined;
+} | {
+    nalUnits: readonly Uint8Array[];
+    data?: undefined;
+}) & ({
+    sync?: boolean;
+    flags?: undefined;
+} | {
+    flags: number;
+    sync?: undefined;
+});
+
+// @public
+export type MediaSegmentTrack = {
+    trackId: number;
+    baseMediaDecodeTime: number | bigint;
+    samples: readonly MediaSegmentSample[];
+    defaults?: TrackRunSampleDefaults;
+    trunVersion?: 0 | 1;
+};
+
+// @public
 export type MetaBox<V extends IsoInt64 = number> = FullBox & {
     type: "meta";
     boxes: ParsedIsoBox<V>[];
@@ -642,6 +741,13 @@ export type OriginalFormatBox = {
 export type ParsedIsoBox<V extends IsoInt64 = number> = IsoBox<V> | IsoRawBox;
 
 // @public
+export type PixelAspectRatioBox = {
+    type: "pasp";
+    hSpacing: number;
+    vSpacing: number;
+};
+
+// @public
 export type PreselectionGroupBox<V extends IsoInt64 = number> = FullBox & {
     type: "prsl";
     groupId: number;
@@ -694,6 +800,9 @@ export function readAvc3<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): Visua
 export function readAvc4<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): VisualSampleEntry<"avc4", V>;
 
 // @public
+export function readAvcC(cursor: IsoBoxReadCursor<IsoInt64>): AvcConfigurationBox | undefined;
+
+// @public
 export function readBytes(cursor: IsoBoxReadCursor<IsoInt64>, length: number): Uint8Array;
 
 // @public
@@ -728,6 +837,9 @@ export function readEnca<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): Audio
 
 // @public
 export function readEncv<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): VisualSampleEntry<"encv", V>;
+
+// @public
+export function readEsds(cursor: IsoBoxReadCursor<IsoInt64>): EsdBox | undefined;
 
 // @public
 export function readFourCc(cursor: IsoBoxReadCursor<IsoInt64>): string;
@@ -827,6 +939,9 @@ export function readMvex<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): Movie
 
 // @public
 export function readMvhd<V extends IsoInt64>(cursor: IsoBoxReadCursor<V>): MovieHeaderBox<V> | undefined;
+
+// @public
+export function readPasp(cursor: IsoBoxReadCursor<IsoInt64>): PixelAspectRatioBox;
 
 // @public
 export function readPayl(cursor: IsoBoxReadCursor<IsoInt64>): WebVttCuePayloadBox;
@@ -1595,6 +1710,9 @@ export function writeAvc3(cursor: IsoBoxWriteCursor, box: VisualSampleEntry<"avc
 export function writeAvc4(cursor: IsoBoxWriteCursor, box: VisualSampleEntry<"avc4", IsoInt64>): void;
 
 // @public
+export function writeAvcC(cursor: IsoBoxWriteCursor, box: AvcConfigurationBox): void;
+
+// @public
 export function writeBytes(cursor: IsoBoxWriteCursor, data: ArrayLike<number>): void;
 
 // @public
@@ -1631,6 +1749,9 @@ export function writeEnca(cursor: IsoBoxWriteCursor, box: AudioSampleEntry<"enca
 export function writeEncv(cursor: IsoBoxWriteCursor, box: VisualSampleEntry<"encv", IsoInt64>): void;
 
 // @public
+export function writeEsds(cursor: IsoBoxWriteCursor, box: EsdBox): void;
+
+// @public
 export function writeFourCc(cursor: IsoBoxWriteCursor, value: string): void;
 
 // @public
@@ -1659,6 +1780,9 @@ export function writeIden(cursor: IsoBoxWriteCursor, box: WebVttCueIdBox): void;
 
 // @public
 export function writeImda(cursor: IsoBoxWriteCursor, box: IdentifiedMediaDataBox): void;
+
+// @public
+export function writeInitSegment(init: InitSegment, config?: IsoBoxWriteConfig): Uint8Array<ArrayBuffer>;
 
 // @public
 export function writeInt16(cursor: IsoBoxWriteCursor, value: number): void;
@@ -1694,6 +1818,9 @@ export function writeMdhd(cursor: IsoBoxWriteCursor, box: MediaHeaderBox<IsoInt6
 export function writeMdia(cursor: IsoBoxWriteCursor, box: MediaBox<IsoInt64>): void;
 
 // @public
+export function writeMediaSegment(segment: MediaSegment): Uint8Array<ArrayBuffer>;
+
+// @public
 export function writeMehd(cursor: IsoBoxWriteCursor, box: MovieExtendsHeaderBox<IsoInt64>): void;
 
 // @public
@@ -1725,6 +1852,9 @@ export function writeMvex(cursor: IsoBoxWriteCursor, box: MovieExtendsBox<IsoInt
 
 // @public
 export function writeMvhd(cursor: IsoBoxWriteCursor, box: MovieHeaderBox<IsoInt64>): void;
+
+// @public
+export function writePasp(cursor: IsoBoxWriteCursor, box: PixelAspectRatioBox): void;
 
 // @public
 export function writePayl(cursor: IsoBoxWriteCursor, box: WebVttCuePayloadBox): void;
