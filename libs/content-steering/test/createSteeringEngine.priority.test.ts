@@ -32,7 +32,7 @@ function create(overrides: Partial<SteeringEngineConfig>, ...responses: StubResp
 
 describe('createSteeringEngine priority', () => {
 	beforeEach(() => {
-		vi.useFakeTimers({ now: 0, toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+		vi.useFakeTimers({ now: 1e12, toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] })
 	})
 
 	it('lists the selected pathway first and leaves out penalized and unknown pathways', async () => {

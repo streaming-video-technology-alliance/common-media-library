@@ -131,7 +131,7 @@ describe('createSteeringEngine', () => {
 
 	describe('requests', () => {
 		beforeEach(() => {
-			vi.useFakeTimers({ now: 0, toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+			vi.useFakeTimers({ now: 1e12, toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] })
 		})
 
 		it('sends no request before start()', async () => {

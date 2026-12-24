@@ -8,6 +8,7 @@ import { buildSteeringUri } from './buildSteeringUri.ts'
 import { DEFAULT_PATHWAY_PENALTY } from './DEFAULT_PATHWAY_PENALTY.ts'
 import { DEFAULT_TTL } from './DEFAULT_TTL.ts'
 import { formatValue } from './formatValue.ts'
+import { isAbsoluteUri } from './isAbsoluteUri.ts'
 import { parseRetryAfter } from './parseRetryAfter.ts'
 import { parseSteeringManifest } from './parseSteeringManifest.ts'
 import type { PathwayClone } from './PathwayClone.ts'
@@ -131,7 +132,7 @@ export function createSteeringEngine(config: SteeringEngineConfig): SteeringEngi
 			return Promise.resolve()
 		}
 
-		const delay = nextRequestAt === undefined ? 0 : nextRequestAt - Date.now()
+		const delay = nextRequestAt === undefined ? 0 : nextRequestAt - performance.now()
 
 		if (delay > 0) {
 			scheduleRequest(delay)
@@ -175,7 +176,7 @@ export function createSteeringEngine(config: SteeringEngineConfig): SteeringEngi
 			return
 		}
 
-		penalties.set(pathway, Date.now() + penaltyDuration())
+		penalties.set(pathway, performance.now() + penaltyDuration())
 		run(true, select)
 	}
 
@@ -536,7 +537,7 @@ export function createSteeringEngine(config: SteeringEngineConfig): SteeringEngi
 	}
 
 	function select(): void {
-		const now = Date.now()
+		const now = performance.now()
 
 		penalties.forEach((expiry, pathway) => {
 			if (expiry <= now) {
@@ -582,7 +583,7 @@ export function createSteeringEngine(config: SteeringEngineConfig): SteeringEngi
 	}
 
 	function scheduleRequest(delay: number): void {
-		nextRequestAt = Date.now() + delay
+		nextRequestAt = performance.now() + delay
 		clearTimeout(requestTimer)
 		requestTimer = running ? setTimeout(onRequestTimer, Math.min(delay, MAX_DELAY)) : undefined
 	}
@@ -590,7 +591,7 @@ export function createSteeringEngine(config: SteeringEngineConfig): SteeringEngi
 	function onRequestTimer(): void {
 		requestTimer = undefined
 
-		const delay = (nextRequestAt ?? 0) - Date.now()
+		const delay = (nextRequestAt ?? 0) - performance.now()
 
 		if (delay > 0) {
 			scheduleRequest(delay)
@@ -675,7 +676,7 @@ export function createSteeringEngine(config: SteeringEngineConfig): SteeringEngi
 			return selected
 		},
 		get priority(): readonly string[] {
-			const now = Date.now()
+			const now = performance.now()
 			const list = selected === undefined ? [] : [selected]
 
 			for (const id of priority) {
@@ -745,15 +746,6 @@ function checkPathways(caller: string, pathways: unknown): void {
 		pathways.some(id => typeof id !== 'string')
 	) {
 		throw argumentError(caller, 'pathways', 'a non-empty array of strings', pathways)
-	}
-}
-
-function isAbsoluteUri(uri: string): boolean {
-	try {
-		new URL(uri)
-		return true
-	} catch {
-		return false
 	}
 }
 
