@@ -60,7 +60,7 @@ async function receive(...responses: StubResponse[]) {
 
 describe('createSteeringEngine clones', () => {
 	beforeEach(() => {
-		vi.useFakeTimers({ now: 0, toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+		vi.useFakeTimers({ now: 0, toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] })
 	})
 
 	it('passes the valid clones to onManifest before it selects a clone', async () => {

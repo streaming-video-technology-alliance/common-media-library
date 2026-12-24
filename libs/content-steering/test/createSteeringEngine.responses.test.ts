@@ -56,7 +56,7 @@ function setup(protocol: 'hls' | 'dash', ...responses: StubResponse[]) {
 
 describe('createSteeringEngine responses', () => {
 	beforeEach(() => {
-		vi.useFakeTimers({ now: NOW, toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+		vi.useFakeTimers({ now: NOW, toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] })
 	})
 
 	describe('valid Steering Manifest', () => {

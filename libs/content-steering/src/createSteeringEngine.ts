@@ -131,7 +131,7 @@ export function createSteeringEngine(config: SteeringEngineConfig): SteeringEngi
 			return Promise.resolve()
 		}
 
-		const delay = nextRequestAt === undefined ? 0 : nextRequestAt - Date.now()
+		const delay = nextRequestAt === undefined ? 0 : nextRequestAt - performance.now()
 
 		if (delay > 0) {
 			scheduleRequest(delay)
@@ -175,7 +175,7 @@ export function createSteeringEngine(config: SteeringEngineConfig): SteeringEngi
 			return
 		}
 
-		penalties.set(pathway, Date.now() + penaltyDuration())
+		penalties.set(pathway, performance.now() + penaltyDuration())
 		run(true, select)
 	}
 
@@ -536,7 +536,7 @@ export function createSteeringEngine(config: SteeringEngineConfig): SteeringEngi
 	}
 
 	function select(): void {
-		const now = Date.now()
+		const now = performance.now()
 
 		penalties.forEach((expiry, pathway) => {
 			if (expiry <= now) {
@@ -582,7 +582,7 @@ export function createSteeringEngine(config: SteeringEngineConfig): SteeringEngi
 	}
 
 	function scheduleRequest(delay: number): void {
-		nextRequestAt = Date.now() + delay
+		nextRequestAt = performance.now() + delay
 		clearTimeout(requestTimer)
 		requestTimer = running ? setTimeout(onRequestTimer, Math.min(delay, MAX_DELAY)) : undefined
 	}
@@ -590,7 +590,7 @@ export function createSteeringEngine(config: SteeringEngineConfig): SteeringEngi
 	function onRequestTimer(): void {
 		requestTimer = undefined
 
-		const delay = (nextRequestAt ?? 0) - Date.now()
+		const delay = (nextRequestAt ?? 0) - performance.now()
 
 		if (delay > 0) {
 			scheduleRequest(delay)
@@ -675,7 +675,7 @@ export function createSteeringEngine(config: SteeringEngineConfig): SteeringEngi
 			return selected
 		},
 		get priority(): readonly string[] {
-			const now = Date.now()
+			const now = performance.now()
 			const list = selected === undefined ? [] : [selected]
 
 			for (const id of priority) {
