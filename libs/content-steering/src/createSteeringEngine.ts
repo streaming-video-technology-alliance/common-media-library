@@ -8,6 +8,7 @@ import { buildSteeringUri } from './buildSteeringUri.ts'
 import { DEFAULT_PATHWAY_PENALTY } from './DEFAULT_PATHWAY_PENALTY.ts'
 import { DEFAULT_TTL } from './DEFAULT_TTL.ts'
 import { formatValue } from './formatValue.ts'
+import { isAbsoluteUri } from './isAbsoluteUri.ts'
 import { parseRetryAfter } from './parseRetryAfter.ts'
 import { parseSteeringManifest } from './parseSteeringManifest.ts'
 import type { PathwayClone } from './PathwayClone.ts'
@@ -745,15 +746,6 @@ function checkPathways(caller: string, pathways: unknown): void {
 		pathways.some(id => typeof id !== 'string')
 	) {
 		throw argumentError(caller, 'pathways', 'a non-empty array of strings', pathways)
-	}
-}
-
-function isAbsoluteUri(uri: string): boolean {
-	try {
-		new URL(uri)
-		return true
-	} catch {
-		return false
 	}
 }
 

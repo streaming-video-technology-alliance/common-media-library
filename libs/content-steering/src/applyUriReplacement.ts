@@ -1,3 +1,4 @@
+import { isAbsoluteUri } from './isAbsoluteUri.ts'
 import { replaceQueryParams } from './replaceQueryParams.ts'
 import { toHostname } from './toHostname.ts'
 import type { UriReplacement } from './UriReplacement.ts'
@@ -92,15 +93,6 @@ function findUri(uris: unknown, id: string | undefined): string | undefined {
 	const uri: unknown = (uris as Record<string, unknown>)[id]
 
 	return typeof uri === 'string' && isAbsoluteUri(uri) ? uri : undefined
-}
-
-function isAbsoluteUri(uri: string): boolean {
-	try {
-		new URL(uri)
-		return true
-	} catch {
-		return false
-	}
 }
 
 function toUrl(uri: string, baseUri: string | undefined): URL {
