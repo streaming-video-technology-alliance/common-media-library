@@ -8,7 +8,7 @@ status: draft
 |---|---|
 | **Author** | Casey Occhialini |
 | **Date** | 2026-12-18 |
-| **Revised** | 2026-12-23, with the rulings of questions 31 to 46 and the trial of a protected stream |
+| **Revised** | 2026-12-23, with the rulings of questions 31 to 47 and the trial of a protected stream |
 | **Package** | `@svta/cml-iso-bmff` |
 | **Breaking change** | No function or type changes. `IsoBoxMap` gets three keys. See [Compatibility](#compatibility). |
 
@@ -849,7 +849,7 @@ A check with the result "Error" throws a `RangeError`. The message names the fie
 | `writeMediaSegment` | With version 1, `compositionTimeOffset` is an integer from -2^31 to 2^31 - 1 | 12: 8.8.8.2 | Error |
 | `writeMediaSegment` | With version 0, `compositionTimeOffset` is an integer from 0 to 2^32 - 1 | 12: 8.8.8.2 | Error |
 | `writeMediaSegment` | A sample has `data` or `nalUnits`, and not both | | Error. The type of a sample also rejects both fields. |
-| `writeMediaSegment` | `data` is a `Uint8Array` | | Open. The type of a sample rejects another value. The prototype has no check for a caller with no compiler check. See question 47. |
+| `writeMediaSegment` | `data` is a `Uint8Array` | | Error. The type of a sample also rejects another value. See question 47. |
 | `writeMediaSegment` | `flags` is an integer from 0 to 2^32 - 1 | 12: 8.8.3.1 | Error |
 | `writeMediaSegment` | Each value of `defaults` is an integer from 0 to 2^32 - 1 | 12: 8.8.3.3 | Error |
 | `writeMediaSegment` | The `mdat` box has at most 2^32 - 1 bytes | 12: 4.2 | Error. The writer writes no `largesize`. |
@@ -966,7 +966,7 @@ The release is 3.0.0, which has a release candidate and no final release. The re
 
 ## Costs
 
-The numbers come from two prototype builds of the package, on branches that are not for a merge. The sizes come from the prototype of the third run, which has each ruling to question 46. The times come from the prototype of the second run, which has the rulings of questions 1 to 30. No run has the time of the later prototype, and no run has the time of a call with protected samples.
+The numbers come from two prototype builds of the package, on branches that are not for a merge. The sizes come from the prototype of the third run with one later change, the check of question 47. No target ran the build with that check. The times come from the prototype of the second run, which has the rulings of questions 1 to 30. No run has the time of the later prototype, and no run has the time of a call with protected samples.
 
 The next table has the size of each part of the rulings of 2026-12-22 and 2026-12-23. Each row is the difference between two builds, in bytes of the function. The method is the method of [Bundle size](#bundle-size).
 
@@ -978,11 +978,12 @@ The next table has the size of each part of the rulings of 2026-12-22 and 2026-1
 | `boxes` of the initialization segment | `writeInitSegment` | +17 | +11 |
 | The bytes of `saiz`, `saio`, and `senc` | `writeMediaSegment` | +566 | +261 |
 | The input checks of `initializationVector` and `subsamples` | `writeMediaSegment` | +713 | +236 |
+| The check that `data` is a `Uint8Array` | `writeMediaSegment` | +65 | +32 |
 
 - The `readonly` lists change the types only.
 - The `nalUnits` row includes the two errors of the input check for `data` and `nalUnits`.
 - A copy of the earlier prototype with `nalUnits` had 74 more minified bytes. In Node, the times of that copy differ by about 1 percent, and the ranges of five runs overlap for most rows.
-- A caller with no protected track also gets the bytes of the last two rows, because both parts are inside `writeMediaSegment`.
+- A caller with no protected track also gets the bytes of the two rows for a protected track, because both parts are inside `writeMediaSegment`.
 
 ### Bundle size
 
@@ -997,10 +998,10 @@ Method: an entry file exports the names of the row. `vp pack` bundles the entry 
 | `readPasp` | 315 | 248 |
 | `writePasp` | 1,403 | 760 |
 | `writeInitSegment` | 5,881 | 2,575 |
-| `writeMediaSegment` | 4,526 | 2,144 |
-| `writeInitSegment` and `writeMediaSegment` | 10,146 | 4,292 |
-| The two segment writers, `writeAvcC`, and `writeEsds` | 12,985 | 5,354 |
-| All 8 functions | 14,993 | 6,015 |
+| `writeMediaSegment` | 4,591 | 2,176 |
+| `writeInitSegment` and `writeMediaSegment` | 10,211 | 4,312 |
+| The two segment writers, `writeAvcC`, and `writeEsds` | 13,050 | 5,373 |
+| All 8 functions | 15,058 | 6,032 |
 | Today: `writeTrun` | 2,006 | 982 |
 | Today: `writeIsoBoxes` and `createDefaultWriterConfig` | 16,502 | 5,434 |
 | `writeIsoBoxes` and `createDefaultWriterConfig` with the three boxes | 19,475 | 6,522 |
@@ -1255,7 +1256,7 @@ Each question has the recommendation of this RFC. The maintainer decides each on
 44. **The trial of a protected segment.** Resolved on 2026-12-23: a prototype of this part and a run on the five targets come before the Final Decision. The run was the third run of the trial, on 2026-12-23, with the Clear Key system of Encrypted Media Extensions. Each of the five targets accepts that key system. Four targets play each protected case, and Safari decodes no protected video sample. The section [What a playback target requires](#what-a-playback-target-requires) has the results and the limits. The rejected alternative runs the trial with the implementation.
 45. **Box types for `senc`, `saiz`, and `saio`.** Resolved on 2026-12-23: not in this RFC. `writeMediaSegment` needs no box type to write the three boxes. The RFC of issue 830 has the types, the readers, and the writers. See [pull request 831](https://github.com/streaming-video-technology-alliance/common-media-library/pull/831). A reader of `senc` needs the size of the initialization vector, which is in the `tenc` box and not in `senc`. That RFC has the decision for the size. The fields `initializationVector` and `subsamples` of a sample have the names of that RFC. The rejected alternative adds the types to this RFC.
 46. **The names of two inputs.** Resolved on 2026-12-23: `trunVersion` on the track of a media segment, and `boxes` on the initialization segment. The rejected names for the first input are `trackRunVersion` and `version`. The rejected names for the second input are `pssh` and `moovBoxes`. An earlier text of this pull request had `pssh` on the track, a list for `pssh` boxes only.
-47. **A list in `data` from a caller with no compiler check.** Open. The type of a sample permits one `Uint8Array` in `data`. An earlier prototype accepted a list of NAL units in `data`, and a JavaScript caller can still pass one. The prototype of the third run gives no error for that call. The sample then has one byte of 0 for each item of the list. The recommendation is an error for a `data` value that is not a `Uint8Array`. That check adds 65 minified bytes and 32 gzip bytes to `writeMediaSegment`. Questions 28 and 30 rule an error for an input that the type also rejects. The alternative is no check.
+47. **A list in `data` from a caller with no compiler check.** Resolved on 2026-12-23: `writeMediaSegment` throws for a `data` value that is not a `Uint8Array`. The type of a sample permits one `Uint8Array` in `data`. An earlier prototype accepted a list of NAL units in `data`, and a JavaScript caller can still pass one. The prototype of the third run gave no error for that call. The sample then had one byte of 0 for each item of the list. The check adds 65 minified bytes and 32 gzip bytes to `writeMediaSegment`. The rejected alternative is no check.
 
 ## Future possibilities
 
