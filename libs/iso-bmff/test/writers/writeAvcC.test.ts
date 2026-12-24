@@ -90,6 +90,16 @@ describe('writeAvcC', function () {
 		assert.deepStrictEqual(write(parsed), source)
 	})
 
+	for (const profile of [44, 110, 118, 122, 144, 244]) {
+		it(`should write the last four fields of a box of the profile ${profile}`, function () {
+			const source = avcCBox(...avcCBody(profile), 0xfd, 0xfb, 0xfc, 0)
+			const [parsed] = readIsoBoxes(source, { readers: { avcC: readAvcC } })
+
+			assert.ok(isIsoBoxType('avcC', parsed))
+			assert.deepStrictEqual(write(parsed), source)
+		})
+	}
+
 	it('should write 1 in each reserved bit', function () {
 		const bytes = write(
 			avcC({
@@ -239,6 +249,19 @@ describe('writeAvcC', function () {
 				'pictureParameterSetNalUnit must be a list in the ascending order of the identifiers, received 0 after 1',
 			),
 		)
+	})
+
+	it('should compare identifiers of more than one byte', function () {
+		const pps = (...bytes: number[]): Uint8Array => new Uint8Array([0x68, ...bytes])
+
+		// 000010000 has the value 15, and 000010001 has the value 16.
+		assert.ok(write(avcC({ pictureParameterSetNalUnit: [pps(0x08, 0), pps(0x08, 0x80)] })))
+		assert.throws(
+			() => write(avcC({ pictureParameterSetNalUnit: [pps(0x08, 0x80), pps(0x08, 0)] })),
+			/received 15 after 16$/,
+		)
+		// 0000000 11111111 has the value 254, and 00000000 1 00000000 has the value 255.
+		assert.ok(write(avcC({ pictureParameterSetNalUnit: [pps(1, 0xfe), pps(0, 0x80, 0)] })))
 	})
 
 	it('should read the identifier of a picture parameter set with an emulation prevention byte', function () {

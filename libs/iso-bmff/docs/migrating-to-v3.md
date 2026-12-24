@@ -15,7 +15,7 @@ Version 3.0.0 also reads and writes the `ssrt` box of ISO/IEC 14496-12:2026.
 
 Version 3.0.0 also reads and writes three boxes of an encrypted fragment: `saio`, `saiz`, and `senc`. Code that finds a raw box of these types with the test `"bytes" in box` still compiles, and no longer finds the box.
 
-Version 3.0.0 also reads and writes three child boxes of a sample entry: `avcC`, `esds`, and `pasp`. The same test then no longer finds a raw box of these types.
+Version 3.0.0 also reads and writes three child boxes of a sample entry: `avcC`, `esds`, and `pasp`. The same test then finds only an `avcC` or `esds` box that the type cannot hold.
 
 Version 3.0.0 also makes the `value` field of the `kind` box optional.
 
@@ -179,7 +179,10 @@ See [Reading `avcC`, `esds`, and `pasp` boxes](reading-boxes.md#reading-avcc-esd
 | An `avcC`, `esds`, or `pasp` box with the default readers is a raw box | The box is a box object with no `bytes` field. `readAvcC` and `readEsds` return `undefined` for a box that the type cannot hold, and that box is still a raw box. To get a raw box for every box, pass a `readers` map without the key. See [Using specific readers](reading-boxes.md#using-specific-readers). |
 | With the default readers, a box of the three types that is shorter than its fields is a raw box | `readIsoBoxes` can throw a `RangeError`, and then returns no boxes. If your code does not need the three boxes, pass a `readers` map without the three keys. |
 | A write of an `avcC` box from the default readers returns the source bytes | The write sets each reserved bit to 1. To keep the source bytes, pass a `readers` map with no `avcC` key. |
-| A write of a `pasp` box from the default readers returns the source bytes, also for a value of 0 | `writePasp` throws a `RangeError` for a value of 0. To keep the source bytes, pass a `readers` map with no `pasp` key. |
+| A write of an `avcC` box from the default readers throws no error | `writeAvcC` throws a `RangeError` for a `lengthSizeMinusOne` of 2 and for a bit depth field above 4. It also throws for parameter sets that are not in the ascending order of their identifiers. To keep the source bytes, pass a `readers` map with no `avcC` key. |
+| A write of an `esds` box from the default readers returns the source bytes | The write sets the reserved bit after `upStream` to 1. To keep the source bytes, pass a `readers` map with no `esds` key. |
+| A write of a `pasp` box from the default readers returns the source bytes, also for a value of 0 | `writePasp` throws a `RangeError` for a value of 0. The write also omits bytes after the two fields. To keep the source bytes, pass a `readers` map with no `pasp` key. |
+| A write of a box of the three types from the default readers keeps a `largesize` field | The write omits the `largesize` field, so the header is 8 bytes shorter. See [Writing a source box with a `largesize` field](writing-boxes.md#writing-a-source-box-with-a-largesize-field). |
 | A program declares `avcC`, `esds`, or `pasp` in `IsoCustomBoxMap` | The declaration compiles. The key of `IsoBoxMap` then requires the fields of both types, and the compiler reports your reader and a box object of your type. Delete the declaration. See [Changes in a minor release](reading-boxes.md#changes-in-a-minor-release). |
 
 ## The `value` field of the `kind` box

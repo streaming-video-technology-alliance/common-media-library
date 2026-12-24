@@ -15,11 +15,13 @@ import { descriptorSizeLength } from '../utils/descriptorSizeLength.ts'
  *
  * The reader reads an `ES_Descriptor` with a `DecoderConfigDescriptor`, an optional `DecoderSpecificInfo`, and an `SLConfigDescriptor` with the `predefined` value 2.
  * `decSpecificInfo` is a view of the input. The reader does not read its content.
+ * The reader accepts both values of the reserved bit after `upStream`. `writeEsds` writes that bit as 1.
  *
  * @param cursor - The read cursor at the first byte after the box header
  *
  * @returns A parsed `EsdBox`. The result is `undefined` for a `version` other than 0 and for a descriptor that the type does not hold.
  * The result is also `undefined` for descriptor sizes of different lengths, if one of them is not the least.
+ * An `ES_Descriptor` that does not end at the end of the box also gives `undefined`.
  *
  * @throws RangeError if the box ends inside a field.
  *
@@ -54,10 +56,15 @@ export function readEsds(cursor: IsoBoxReadCursor<IsoInt64>): EsdBox | undefined
 	}
 
 	const version = readUint8(cursor)
+
+	if (version) {
+		return
+	}
+
 	const flags = readUint24(cursor)
 
 	// The tag of an `ES_Descriptor` is 3.
-	if (version || readUint8(cursor) !== 3 || readSize() + cursor.pos !== cursor.end) {
+	if (readUint8(cursor) !== 3 || readSize() + cursor.pos !== cursor.end) {
 		return
 	}
 
@@ -65,7 +72,7 @@ export function readEsds(cursor: IsoBoxReadCursor<IsoInt64>): EsdBox | undefined
 	const streamPriority = readUint8(cursor)
 
 	// The three high bits select optional fields. The tag of a `DecoderConfigDescriptor` is 4.
-	if (streamPriority > 0x1f || readUint8(cursor) !== 4) {
+	if (streamPriority > 0x1f || cursor.pos === cursor.end || readUint8(cursor) !== 4) {
 		return
 	}
 

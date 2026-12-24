@@ -36,10 +36,10 @@ export type InitSegmentTrack = {
 			/** The box type of the sample entry. A protected track has `encv`. */
 			sampleEntryType: VisualSampleEntryType
 
-			/** The coded width in pixels, from 0 to 65535. */
+			/** The visual width in pixels after cropping, from 0 to 65535. */
 			width: number
 
-			/** The coded height in pixels, from 0 to 65535. */
+			/** The visual height in pixels after cropping, from 0 to 65535. For 1080p AVC, the height is 1080 and not the coded height 1088. */
 			height: number
 
 			/** The aspect ratio of a pixel, for pixels that are not square. The writer writes a `pasp` box and scales the width of the `tkhd` box. */

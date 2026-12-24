@@ -469,6 +469,7 @@ Each parameter set and `decSpecificInfo` is a view of the input. The readers do 
 - `version` is not 0.
 - The box has a descriptor or an optional field that `EsdBox` cannot hold, such as a URL.
 - The `DecoderConfigDescriptor` or the `SLConfigDescriptor` is missing, or the `SLConfigDescriptor` has a `predefined` value other than 2.
+- The `ES_Descriptor` does not end at the end of the box.
 - The descriptor sizes have different numbers of bytes, and one of them has more bytes than it needs.
 
 `readIsoBoxes` throws a `RangeError` if the box ends before a field that the reader reads. If your code needs the bytes of a raw box, read its `bytes` field.

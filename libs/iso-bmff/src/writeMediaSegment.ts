@@ -3,7 +3,7 @@ import type { MediaSegmentSample } from './MediaSegmentSample.ts'
 import type { MediaSegmentTrack } from './MediaSegmentTrack.ts'
 import { checkInteger } from './cursor/checkInteger.ts'
 import { failRange } from './cursor/failRange.ts'
-import { readIsoBoxSize } from './readIsoBoxSize.ts'
+import { checkBoxes } from './utils/checkBoxes.ts'
 import {
 	TFHD_DEFAULT_BASE_IS_MOOF,
 	TFHD_DEFAULT_SAMPLE_DURATION_PRESENT,
@@ -61,31 +61,21 @@ function checkTime(time: number | bigint): void {
 	}
 }
 
-// Returns the number of bytes of the items. ISO/IEC 14496-12:2026 - 4.1: a file has boxes and no other data.
+// The check accepts a `Uint8Array` of another realm.
+function checkBytes(name: string, value: Uint8Array): void {
+	if (value?.BYTES_PER_ELEMENT !== 1) {
+		failRange(name, 'a Uint8Array', 'another type')
+	}
+}
+
+// Returns the number of bytes of the items.
 function measureBoxes(items: readonly Uint8Array[]): number {
 	let total = 0
 
 	for (const item of items) {
-		const { length } = item
-		const view = new DataView(item.buffer, item.byteOffset, length)
-		let at = 0
-
-		while (at < length) {
-			const size = readIsoBoxSize(view, at, length)
-
-			// The `moof` box follows, so no box has the `size` 0.
-			if (!size || !view.getUint32(at)) {
-				failRange(
-					'before',
-					'a list of complete boxes',
-					`an incomplete box at byte ${at} of an item`,
-				)
-			}
-
-			at += size
-		}
-
-		total += length
+		checkBytes('item of before', item)
+		checkBoxes('before', item)
+		total += item.length
 	}
 
 	return total
@@ -95,9 +85,7 @@ function getSampleSize({ data, nalUnits }: UncheckedSample): number {
 	let size = 0
 
 	if (data) {
-		if (!(data instanceof Uint8Array)) {
-			failRange('data', 'a Uint8Array', 'another type')
-		}
+		checkBytes('data', data)
 
 		if (nalUnits) {
 			failRange('nalUnits', 'no value for a sample with data', `${nalUnits.length} NAL units`)
@@ -106,6 +94,7 @@ function getSampleSize({ data, nalUnits }: UncheckedSample): number {
 		size = data.length
 	} else if (nalUnits) {
 		for (const unit of nalUnits) {
+			checkBytes('item of nalUnits', unit)
 			size += 4 + unit.length
 		}
 	} else {
@@ -142,6 +131,7 @@ function getInfoSize(
 	let size = 0
 
 	if (initializationVector) {
+		checkBytes('initializationVector', initializationVector)
 		size = initializationVector.length
 
 		if (size !== 8 && size !== 16) {
@@ -236,6 +226,7 @@ function checkCompositionTimes(samples: readonly MediaSegmentSample[]): void {
  *
  * @throws RangeError if a value of the input does not fit its field, or `tracks` does not have one track.
  * @throws RangeError if a sample has `data` and `nalUnits`, or `sync` and `flags`, or no data.
+ * @throws RangeError if `data`, `initializationVector`, or an item of `nalUnits` or `before` is not a `Uint8Array`.
  * @throws RangeError if a sample before the last one has a `duration` of 0, or two samples have one composition time.
  * @throws RangeError if an item of `before` is not a list of complete boxes.
  * @throws RangeError if the samples have different protection states, or the byte counts of `subsamples` do not give the size of the sample.

@@ -1,3 +1,4 @@
+import { runInNewContext } from 'node:vm'
 import {
 	assert,
 	createDefaultReaderConfig,
@@ -226,7 +227,12 @@ describe('writeMediaSegment', function () {
 
 	it('should write the values of each sample in the trun box if the values differ', function () {
 		const samples = [1, 2, 3].map(n =>
-			sample({ duration: n, flags: n, data: new Uint8Array(n), compositionTimeOffset: n }),
+			sample({
+				duration: n,
+				data: new Uint8Array(n + 10),
+				flags: n + 100,
+				compositionTimeOffset: n + 1000,
+			}),
 		)
 		const { tfhd, trun } = parse(write(samples))
 
@@ -236,11 +242,93 @@ describe('writeMediaSegment', function () {
 			trun.samples,
 			[1, 2, 3].map(n => ({
 				sampleDuration: n,
-				sampleSize: n,
-				sampleFlags: n,
-				sampleCompositionTimeOffset: n,
+				sampleSize: n + 10,
+				sampleFlags: n + 100,
+				sampleCompositionTimeOffset: n + 1000,
 			})),
 		)
+	})
+
+	for (const field of ['duration', 'size', 'flags'] as const) {
+		it(`should write each ${field} if a sample between equal samples differs`, function () {
+			for (const values of [
+				[5, 6, 5],
+				[5, 6, 5, 6],
+			]) {
+				const { trun, tfhd } = parse(
+					write(
+						values.map(n =>
+							sample({
+								duration: field === 'duration' ? n : 5,
+								data: new Uint8Array(field === 'size' ? n : 5),
+								flags: field === 'flags' ? n : 5,
+							}),
+						),
+					),
+				)
+
+				assert.deepStrictEqual(
+					resolveTrunSamples(trun, tfhd),
+					values.map(n => ({
+						sampleDuration: field === 'duration' ? n : 5,
+						sampleSize: field === 'size' ? n : 5,
+						sampleFlags: field === 'flags' ? n : 5,
+						sampleCompositionTimeOffset: 0,
+					})),
+				)
+			}
+		})
+	}
+
+	it('should write a size of more than 16 bits', function () {
+		const unit = new Uint8Array(70000)
+		const { trun, tfhd, mdat } = parse(
+			write([sample({ nalUnits: [unit] }), sample({ nalUnits: [unit, unit] })]),
+		)
+
+		assert.deepStrictEqual(mdat.data.subarray(0, 4), new Uint8Array([0, 1, 0x11, 0x70]))
+		assert.deepStrictEqual(
+			resolveTrunSamples(trun, tfhd).map(({ sampleSize }) => sampleSize),
+			[70004, 140008],
+		)
+		assert.strictEqual(parse(write([sample({ data: unit })])).tfhd.defaultSampleSize, 70000)
+	})
+
+	it('should compare composition times with the duration of each sample', function () {
+		const samples = (...offsets: number[]): MediaSegmentSample[] =>
+			offsets.map((compositionTimeOffset, i) =>
+				sample({ duration: [1, 2, 1][i], compositionTimeOffset }),
+			)
+
+		assert.ok(write(samples(2, 0, 1)))
+		assert.throws(
+			() => write(samples(3, 0, 0)),
+			new RangeError(
+				'compositionTimeOffset must be a value that gives each sample its own composition time, received 0',
+			),
+		)
+	})
+
+	it('should accept a Uint8Array of another realm', function () {
+		const foreign = runInNewContext('new Uint8Array([1, 2])') as Uint8Array
+
+		assert.strictEqual(foreign instanceof Uint8Array, false)
+		assert.deepStrictEqual(
+			write([sample({ data: foreign })]),
+			write([sample({ data: new Uint8Array([1, 2]) })]),
+		)
+		assert.deepStrictEqual(
+			write([sample({ nalUnits: [foreign] })]),
+			write([sample({ nalUnits: [new Uint8Array([1, 2])] })]),
+		)
+	})
+
+	it('should write an item of before that is a view with an offset', function () {
+		const styp = boxBytes('styp', new Uint8Array(8))
+		const source = new Uint8Array([9, 9, 9, ...styp, 9])
+		const bytes = write([], {}, { before: [source.subarray(3, 3 + styp.length)] })
+
+		assert.deepStrictEqual(bytes.subarray(0, styp.length), styp)
 	})
 
 	it('should write first_sample_flags if only the flags of the first sample differ', function () {
@@ -355,6 +443,11 @@ describe('writeMediaSegment', function () {
 		['the size 0', new Uint8Array([0, 0, 0, 0, 0x66, 0x72, 0x65, 0x65]), 0],
 		['a byte after a box', new Uint8Array([...boxBytes('free'), 0]), 8],
 		[
+			'the size 0 after a box',
+			new Uint8Array([...boxBytes('free'), 0, 0, 0, 0, 0x66, 0x72, 0x65, 0x65]),
+			8,
+		],
+		[
 			'a 64-bit size that ends after the item',
 			new Uint8Array([0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 16]),
 			0,
@@ -403,6 +496,11 @@ describe('writeMediaSegment', function () {
 			'duration must be an integer from 1 to 4294967295, received 0',
 		],
 		[
+			'a duration of 0 in the first of two samples',
+			segment([sample({ duration: 0 }), sample()]),
+			'duration must be an integer from 1 to 4294967295, received 0',
+		],
+		[
 			'a negative duration of the last sample',
 			segment([sample({ duration: -1 })]),
 			'duration must be an integer from 0 to 4294967295, received -1',
@@ -433,6 +531,11 @@ describe('writeMediaSegment', function () {
 			'flags must be no value for a sample with sync, received 33554432',
 		],
 		[
+			'a sample with sync false and flags',
+			segment([sample({ sync: false, flags: 0 })]),
+			'flags must be no value for a sample with sync, received 0',
+		],
+		[
 			'a sample with data and nalUnits',
 			segment([sample({ data: new Uint8Array(1), nalUnits: [new Uint8Array(1)] })]),
 			'nalUnits must be no value for a sample with data, received 1 NAL units',
@@ -455,7 +558,51 @@ describe('writeMediaSegment', function () {
 		[
 			'an ArrayBuffer in nalUnits',
 			segment([sample({ nalUnits: [new ArrayBuffer(1) as unknown as Uint8Array] })]),
-			'size of a sample must be an integer from 0 to 4294967295, received NaN',
+			'item of nalUnits must be a Uint8Array, received another type',
+		],
+		[
+			'a Uint16Array in data',
+			segment([sample({ data: new Uint16Array(2) as unknown as Uint8Array })]),
+			'data must be a Uint8Array, received another type',
+		],
+		[
+			'a list of byte arrays in an item of nalUnits',
+			segment([sample({ nalUnits: [[new Uint8Array(5)] as unknown as Uint8Array] })]),
+			'item of nalUnits must be a Uint8Array, received another type',
+		],
+		[
+			'a Uint8Array in place of the list nalUnits',
+			segment([sample({ nalUnits: new Uint8Array(2) as unknown as Uint8Array[] })]),
+			'item of nalUnits must be a Uint8Array, received another type',
+		],
+		[
+			'a string in initializationVector',
+			segment([sample({ initializationVector: 'a1b2c3d4e5f60718' as unknown as Uint8Array })]),
+			'initializationVector must be a Uint8Array, received another type',
+		],
+		[
+			'a Uint16Array in initializationVector',
+			segment([sample({ initializationVector: new Uint16Array(8) as unknown as Uint8Array })]),
+			'initializationVector must be a Uint8Array, received another type',
+		],
+		[
+			'a box object in before',
+			segment([], {}, { before: [{ type: 'styp' } as unknown as Uint8Array] }),
+			'item of before must be a Uint8Array, received another type',
+		],
+		[
+			'a Uint8Array in place of the list before',
+			segment([], {}, { before: boxBytes('styp') as unknown as Uint8Array[] }),
+			'item of before must be a Uint8Array, received another type',
+		],
+		[
+			'a Uint16Array in before',
+			segment(
+				[],
+				{},
+				{ before: [new Uint16Array(boxBytes('free').buffer) as unknown as Uint8Array] },
+			),
+			'item of before must be a Uint8Array, received another type',
 		],
 	]
 
@@ -638,6 +785,32 @@ describe('writeMediaSegment with protected samples', function () {
 		const at = 32 + Number(saio.offset[0])
 
 		assert.strictEqual(senc.data.byteOffset, at)
+	})
+
+	it('should write the size of each sample in saiz if a sample between equal samples differs', function () {
+		const { saiz } = parse(
+			write([
+				sample({ subsamples: ranges([4, 0]) }),
+				sample({ subsamples: ranges([2, 0], [2, 0]) }),
+				sample({ subsamples: ranges([4, 0]) }),
+			]),
+		)
+
+		assert.strictEqual(saiz?.defaultSampleInfoSize, 0)
+		assert.deepStrictEqual(saiz?.sampleInfoSize, [8, 14, 8])
+	})
+
+	it('should write byte counts of more than 8 and 16 bits', function () {
+		const subsamples = ranges([300, 70000], [0xffff, 0], [1, 2])
+		const { senc } = parse(
+			write([sample({ data: new Uint8Array(300 + 70000 + 0xffff + 3), subsamples })]),
+		)
+
+		assert.ok(senc)
+		assert.deepStrictEqual(
+			decodeSencSamples(senc, 0).map(info => info.subsamples),
+			[subsamples],
+		)
 	})
 
 	it('should write senc with the flags 0 for samples with an initialization vector only', function () {

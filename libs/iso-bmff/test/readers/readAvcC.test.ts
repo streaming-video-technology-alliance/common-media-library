@@ -159,14 +159,31 @@ describe('readAvcC', function () {
 	})
 
 	it('should throw a RangeError for a parameter set that passes the end of the box', function () {
-		assert.throws(
-			() =>
-				readIsoBoxes(avcCBox(1, 77, 0, 30, 0xff, 0xe1, 0, 9, ...SPS), {
-					readers: { avcC: readAvcC },
-				}),
-			RangeError,
-		)
+		for (const body of [
+			[0xe1, 0, 9, ...SPS],
+			[0xe1, 0, 9, 0],
+			[0xe1, 0],
+			[0xe0, 1, 0, 9, ...PPS],
+			[0xe0, 1, 0, 4],
+			[0xe0, 1, 0],
+		]) {
+			assert.throws(
+				() => readIsoBoxes(avcCBox(1, 77, 0, 30, 0xff, ...body), { readers: { avcC: readAvcC } }),
+				RangeError,
+			)
+		}
 	})
+
+	for (const profile of [44, 110, 118, 122, 144, 244]) {
+		it(`should read the last four fields of a box of the profile ${profile}`, function () {
+			const avcC = read(avcCBox(...avcCBody(profile), 0xfd, 0xfb, 0xfc, 0))
+
+			assert.strictEqual(avcC.chromaFormat, 1)
+			assert.strictEqual(avcC.bitDepthLumaMinus8, 3)
+			assert.strictEqual(avcC.bitDepthChromaMinus8, 4)
+			assert.deepStrictEqual(avcC.sequenceParameterSetExtNalUnit, [])
+		})
+	}
 
 	it('should return a raw box for a box with bytes after the last four fields', function () {
 		for (const extra of [[0], [1, 2, 3], [0xfd, 0xf8, 0xf8, 0]]) {

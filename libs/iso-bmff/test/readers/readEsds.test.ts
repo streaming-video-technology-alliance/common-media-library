@@ -165,10 +165,26 @@ describe('readEsds', function () {
 		})
 	}
 
+	it('should return undefined for an unknown version of a box that ends after the version', function () {
+		const bytes = boxBytes('esds', [1, 1])
+		const cursor = createIsoBoxReadCursor(bytes)
+
+		cursor.pos = 8
+
+		assert.strictEqual(readEsds(cursor), undefined)
+		assertRaw(bytes)
+	})
+
 	const RAW: [name: string, body: number[]][] = [
-		['the flag for a dependent stream', es(0x80, config(), 0, 2, ...SL_CONFIG)],
-		['the flag for a URL', es(0x40, config(), 1, 0x61, ...SL_CONFIG)],
-		['the flag for an OCR stream', es(0x20, config(), 0, 2, ...SL_CONFIG)],
+		['the flag for a dependent stream', es(0x80, config(), ...SL_CONFIG)],
+		['the flag for a URL', es(0x40, config(), ...SL_CONFIG)],
+		['the flag for an OCR stream', es(0x20, config(), ...SL_CONFIG)],
+		['the ID of another stream', es(0x80, [0, 2, ...config()], ...SL_CONFIG)],
+		[
+			'a descriptor with the tag 9 in place of the SLConfigDescriptor',
+			es(0, config(), ...descriptor(9, 2)),
+		],
+		['no descriptor after the ES_Descriptor fields', es(0, [])],
 		[
 			'a descriptor with the tag 9 in the ES_Descriptor',
 			es(0, config(), ...SL_CONFIG, ...descriptor(9, 1, 2)),

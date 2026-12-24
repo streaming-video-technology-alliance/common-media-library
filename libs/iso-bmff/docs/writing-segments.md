@@ -92,6 +92,10 @@ An item of `boxes` is a byte array, a raw box, or a box object. A box object nee
 
 The sample entry types `avc1` and `avc3` need an `avcC` box, and the type `mp4a` needs an `esds` box. The function throws a `RangeError` if `boxes` does not have that box. For any other type, your code adds the configuration box of the codec. The function does not test for that box.
 
+A byte array in `boxes` of a track is a list of complete boxes. The function throws a `RangeError` for other bytes, and for a box with a `size` of 0.
+
+For a video track, `width` and `height` are the visual size in pixels after cropping. For 1080p AVC, the height is 1080 and not the coded height 1088.
+
 For a segment with more than one track, add each track to `tracks`. Each track needs its own `trackId`.
 
 ### Pixels that are not square
@@ -347,6 +351,7 @@ Each function throws a `RangeError` for a value that its field cannot hold. The 
 - `language` is not three letters from `a` to `z`.
 - `boxes` has no `avcC` box for `avc1` or `avc3`, or no `esds` box for `mp4a`.
 - A track has both `pixelAspectRatio` and a `pasp` box in `boxes`.
+- A byte array in `boxes` of a track is not a list of complete boxes.
 - `sampleRate` is above 65535.
 
 The function throws an `Error` for a box object with no writer.
@@ -355,6 +360,7 @@ The function throws an `Error` for a box object with no writer.
 
 - `tracks` does not have one track.
 - A sample has both `data` and `nalUnits`, or neither field.
+- `data`, `initializationVector`, or an item of `nalUnits` or `before` is not a `Uint8Array`.
 - A sample has both `sync` and `flags`.
 - A sample before the last sample has a `duration` of 0.
 - Two samples have the same composition time. The function tests a segment with a composition time offset only.

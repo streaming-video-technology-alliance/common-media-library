@@ -14,7 +14,7 @@ import { writeUint16 } from './cursor/writeUint16.ts'
 import { writeUint32 } from './cursor/writeUint32.ts'
 import { writeUint8 } from './cursor/writeUint8.ts'
 import { endIsoBox } from './endIsoBox.ts'
-import { readIsoBoxSize } from './readIsoBoxSize.ts'
+import { checkBoxes } from './utils/checkBoxes.ts'
 import { fourCcToUint32 } from './utils/fourCcToUint32.ts'
 import { writeChildBoxes } from './writeChildBoxes.ts'
 
@@ -43,29 +43,19 @@ function writeZeroBox(cursor: IsoBoxWriteCursor, type: string, flags: number, wo
 	endIsoBox(cursor, start)
 }
 
-// An item that is a byte array can have more than one box.
+// Checks each byte array of the list. An item that is a byte array can have more than one box.
 function hasBox(boxes: readonly IsoBoxStreamable[], type: string): boolean {
-	return boxes.some(box => {
-		if (!ArrayBuffer.isView(box)) {
-			return box.type === type
-		}
+	let found = false
 
-		const view = new DataView(box.buffer, box.byteOffset, box.byteLength)
-		const end = view.byteLength
-		let at = 0
-		let size = readIsoBoxSize(view, at, end, true)
+	for (const box of boxes) {
+		const match = ArrayBuffer.isView(box)
+			? checkBoxes('boxes', box, fourCcToUint32(type), true)
+			: box.type === type
 
-		while (size) {
-			if (view.getUint32(at + 4) === fourCcToUint32(type)) {
-				return true
-			}
+		found ||= match
+	}
 
-			at += size
-			size = readIsoBoxSize(view, at, end, true)
-		}
-
-		return false
-	})
+	return found
 }
 
 // ISO/IEC 14496-15:2004 - 5.3.4.1.1 and ISO/IEC 14496-14:2020 - 6.7.2
@@ -122,8 +112,9 @@ function writeTrak(cursor: IsoBoxWriteCursor, track: InitSegmentTrack): void {
 	}
 
 	const ratio = video ? track.pixelAspectRatio : undefined
+	const hasPasp = hasBox(track.boxes, 'pasp')
 
-	if (ratio && hasBox(track.boxes, 'pasp')) {
+	if (ratio && hasPasp) {
 		failRange('pixelAspectRatio', 'no value for a track with a pasp box in boxes', 'both')
 	}
 
@@ -282,6 +273,7 @@ function writeTrex(cursor: IsoBoxWriteCursor, { trackId, defaults }: InitSegment
  * @throws RangeError if two tracks have one `trackId`, or `language` is not three letters from `a` to `z`.
  * @throws RangeError if `boxes` of an `avc1` or `avc3` track has no `avcC` box, or `boxes` of an `mp4a` track has no `esds` box.
  * @throws RangeError if a track has `pixelAspectRatio` and a `pasp` box in `boxes`.
+ * @throws RangeError if a byte array in `boxes` of a track is not a list of complete boxes.
  * @throws Error if a box object has no writer in `config`.
  *
  * @example

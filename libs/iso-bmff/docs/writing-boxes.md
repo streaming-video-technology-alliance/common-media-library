@@ -240,7 +240,7 @@ const esds = writeIsoBox(
 console.log(esds.length); // 39
 ```
 
-The size of a descriptor has 1 to 4 bytes. By default, the writer writes the least number of bytes. With `sizeLength`, the writer writes each size in that number of bytes. `readEsds` sets `sizeLength` for a box with longer sizes, so a read and a write keep the bytes.
+The size of a descriptor has 1 to 4 bytes. By default, the writer writes the least number of bytes. With `sizeLength`, the writer writes each size in that number of bytes. `readEsds` sets `sizeLength` for a box with longer sizes, so a read and a write keep the sizes. The writer writes 1 in the reserved bit after `upStream`.
 
 `writePasp` throws a `RangeError` for a value of 0.
 

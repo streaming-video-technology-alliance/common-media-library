@@ -18,6 +18,7 @@ import { descriptorSizeLength } from '../utils/descriptorSizeLength.ts'
  *
  * The writer writes an `ES_Descriptor` with a `DecoderConfigDescriptor` and an `SLConfigDescriptor` with the `predefined` value 2.
  * With `decSpecificInfo`, the writer also writes a `DecoderSpecificInfo`. It does not read the content of that descriptor.
+ * The writer writes the reserved bit after `upStream` as 1.
  *
  * @param cursor - The write cursor
  * @param box - The `EsdBox` fields to write

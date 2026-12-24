@@ -365,6 +365,14 @@ describe('writeInitSegment', function () {
 			() => writeInitSegment({ tracks: [audio({ sampleEntryType: 'enca' })], boxes: [PSSH] }),
 			new Error('No writer found for box type: esds'),
 		)
+		assert.throws(
+			() =>
+				writeInitSegment({
+					tracks: [audio({ sampleEntryType: 'enca', boxes: [] })],
+					boxes: [PSSH],
+				}),
+			new Error('No writer found for box type: pssh'),
+		)
 	})
 
 	it('should write the boxes of the segment after the mvex box', function () {
@@ -405,6 +413,10 @@ describe('writeInitSegment', function () {
 	it('should throw a RangeError for a trackId that occurs two times', function () {
 		assert.throws(
 			() => write(video({ trackId: 1 }), audio({ trackId: 1 })),
+			new RangeError('trackId must be unique in tracks, received 1'),
+		)
+		assert.throws(
+			() => write(video({ trackId: 1 }), audio({ trackId: 2 }), audio({ trackId: 1 })),
 			new RangeError('trackId must be unique in tracks, received 1'),
 		)
 	})
@@ -500,6 +512,17 @@ describe('writeInitSegment', function () {
 				'pixelAspectRatio must be a ratio that gives a width of at most 65535, received 128000',
 			),
 		)
+		assert.throws(
+			() => write(video({ width: 32768, pixelAspectRatio: { hSpacing: 2, vSpacing: 1 } })),
+			new RangeError(
+				'pixelAspectRatio must be a ratio that gives a width of at most 65535, received 65536',
+			),
+		)
+
+		const ratio = { hSpacing: 1, vSpacing: 1 }
+		const init = write(video({ width: 65535, pixelAspectRatio: ratio }))
+
+		assert.strictEqual(find(init, 'tkhd').width, 65535)
 	})
 
 	for (const language of ['', 'en', 'engl', 'ENG', 'e`g', 'e{g', 'é n']) {
@@ -566,7 +589,166 @@ describe('writeInitSegment', function () {
 			assert.ok(write(video({ boxes: [new DataView(new Uint8Array([...first, ...avcC]).buffer)] })))
 		}
 
-		assert.throws(() => write(video({ boxes: [avcC.subarray(0, 12)] })), RangeError)
-		assert.throws(() => write(video({ boxes: [new Uint8Array(0)] })), RangeError)
+		assert.throws(
+			() => write(video({ boxes: [new Uint8Array(0)] })),
+			new RangeError('boxes must be a list with the avcC box, received 1 boxes'),
+		)
+	})
+
+	it('should throw a RangeError for a byte array in boxes that is not a list of complete boxes', function () {
+		const avcC = writeIsoBox(AVCC, WRITERS)
+		const endless = avcC.slice()
+
+		endless.set([0, 0, 0, 0])
+
+		for (const [item, at] of [
+			[avcC.subarray(0, 12), 0],
+			[endless, 0],
+			[new Uint8Array([1, 2, 3, ...avcC]), 0],
+			[new Uint8Array([...avcC, 1, 2, 3]), avcC.length],
+			[new Uint8Array([...avcC, ...endless]), avcC.length],
+		] as const) {
+			const error = new RangeError(
+				`boxes must be a list of complete boxes, received an incomplete box at byte ${at} of an item`,
+			)
+
+			assert.throws(() => write(video({ boxes: [item] })), error)
+			assert.throws(() => write(video({ boxes: [AVCC, item] })), error)
+			assert.throws(() => write(video({ sampleEntryType: 'hvc1', boxes: [item] })), error)
+		}
+	})
+
+	it('should accept a uuid box of 8 bytes in boxes', function () {
+		assert.ok(write(video({ boxes: [AVCC, boxBytes('uuid')] })))
+	})
+
+	it('should write the bytes of a segment with a video track and an audio track', function () {
+		const zeros = (length: number): Uint8Array => new Uint8Array(length)
+		const matrix = new Uint8Array(36)
+
+		matrix.set([0, 1, 0, 0], 0)
+		matrix.set([0, 1, 0, 0], 16)
+		matrix.set([0x40, 0, 0, 0], 32)
+
+		const dinf = boxBytes(
+			'dinf',
+			boxBytes('dref', [0, 4], [1, 4], boxBytes('url ', [0, 1], [1, 3])),
+		)
+		const tables = [
+			boxBytes('stsc', [0, 4], [0, 4]),
+			boxBytes('stsz', [0, 4], [0, 4], [0, 4]),
+			boxBytes('stco', [0, 4], [0, 4]),
+		]
+		const mvhd = boxBytes(
+			'mvhd',
+			[0, 4],
+			zeros(8), // creation_time, modification_time
+			[90000, 4], // timescale
+			[0, 4], // duration
+			[0x00010000, 4], // rate
+			[0x0100, 2], // volume
+			zeros(10), // reserved
+			matrix,
+			zeros(24), // pre_defined
+			[3, 4], // next_track_ID
+		)
+		const tkhd = (id: number, volume: number, width: number, height: number): Uint8Array =>
+			boxBytes(
+				'tkhd',
+				[0, 1],
+				[7, 3], // flags
+				zeros(8), // creation_time, modification_time
+				[id, 4],
+				zeros(4), // reserved
+				[0, 4], // duration
+				zeros(8), // reserved
+				[0, 2], // layer
+				[0, 2], // alternate_group
+				[volume, 2],
+				[0, 2], // reserved
+				matrix,
+				[width, 2],
+				[0, 2],
+				[height, 2],
+				[0, 2],
+			)
+		const mdhd = (timescale: number): Uint8Array =>
+			boxBytes('mdhd', [0, 4], zeros(8), [timescale, 4], [0, 4], [0x55c4, 2], [0, 2]) // 'und'
+		const hdlr = (type: number): Uint8Array =>
+			boxBytes('hdlr', [0, 4], [0, 4], [type, 4], zeros(12), [0, 1])
+		const trex = (id: number): Uint8Array =>
+			boxBytes('trex', [0, 4], [id, 4], [1, 4], [0, 4], [0, 4], [0, 4])
+		const avc1 = boxBytes(
+			'avc1',
+			zeros(6), // reserved
+			[1, 2], // data_reference_index
+			zeros(16), // pre_defined, reserved, pre_defined
+			[1280, 2],
+			[720, 2],
+			[0x00480000, 4], // horizresolution
+			[0x00480000, 4], // vertresolution
+			[0, 4], // reserved
+			[1, 2], // frame_count
+			zeros(32), // compressorname
+			[0x18, 2], // depth
+			[0xffff, 2], // pre_defined
+			writeIsoBox(AVCC, WRITERS),
+		)
+		const mp4a = boxBytes(
+			'mp4a',
+			zeros(6), // reserved
+			[1, 2], // data_reference_index
+			zeros(8), // reserved
+			[2, 2], // channelcount
+			[16, 2], // samplesize
+			[0, 2], // pre_defined
+			[0, 2], // reserved
+			[48000, 2],
+			[0, 2],
+			writeIsoBox(ESDS, WRITERS),
+		)
+		const videoStbl = boxBytes(
+			'stbl',
+			boxBytes('stsd', [0, 4], [1, 4], avc1),
+			boxBytes('stts', [0, 4], [0, 4]),
+			boxBytes('stss', [0, 4], [0, 4]),
+			...tables,
+		)
+		const audioStbl = boxBytes(
+			'stbl',
+			boxBytes('stsd', [0, 4], [1, 4], mp4a),
+			boxBytes('stts', [0, 4], [0, 4]),
+			...tables,
+		)
+		const vmhd = boxBytes('vmhd', [0, 1], [1, 3], zeros(8))
+		const smhd = boxBytes('smhd', [0, 4], zeros(4))
+		const moov = boxBytes(
+			'moov',
+			mvhd,
+			boxBytes(
+				'trak',
+				tkhd(1, 0, 1280, 720),
+				boxBytes(
+					'mdia',
+					mdhd(90000),
+					hdlr(0x76696465), // 'vide'
+					boxBytes('minf', vmhd, dinf, videoStbl),
+				),
+			),
+			boxBytes(
+				'trak',
+				tkhd(2, 0x0100, 0, 0),
+				boxBytes(
+					'mdia',
+					mdhd(48000),
+					hdlr(0x736f756e), // 'soun'
+					boxBytes('minf', smhd, dinf, audioStbl),
+				),
+			),
+			boxBytes('mvex', trex(1), trex(2)),
+		)
+		const ftyp = boxBytes('ftyp', [0x69736f36, 4], [0, 4], [0x69736f36, 4]) // 'iso6'
+
+		assert.deepStrictEqual(write(video(), audio()), new Uint8Array([...ftyp, ...moov]))
 	})
 })
