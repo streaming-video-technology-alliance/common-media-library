@@ -8,7 +8,7 @@ status: draft
 |---|---|
 | **Author** | Casey Occhialini |
 | **Date** | 2026-12-18 |
-| **Revised** | 2026-12-23, with the rulings of questions 31 to 47 and the trial of a protected stream |
+| **Revised** | 2026-12-23, with the rulings of questions 31 to 47, the trial of a protected stream, and the merge of [pull request 832](https://github.com/streaming-video-technology-alliance/common-media-library/pull/832) |
 | **Package** | `@svta/cml-iso-bmff` |
 | **Breaking change** | No function or type changes. `IsoBoxMap` gets three keys. See [Compatibility](#compatibility). |
 
@@ -114,7 +114,7 @@ The caller code shows three more tasks. Each one is a part of use case 5:
 | 3 | None in the listed code | `writeInitSegment`, `writeMediaSegment` with `styp` and `prft` in `before` | A test with an encoder. A `cmfc` brand in the header. A check against the rules of CMAF clause 7. |
 | 4 | dash.js `MssFragmentMoovProcessor.js` | `writeInitSegment` with `boxes` of the segment, `writeAvcC`, `writeEsds` | A field for the duration |
 | 5 | dash.js `MssFragmentMoofProcessor.js`, hls.js `mp4-tools.ts`, Shaka Player `content_workarounds.js` | None | Out of scope |
-| 6 | dash.js, Shaka Player, moq-playa | `writeInitSegment` with the entry type `encv` or `enca`, a `sinf` box in `boxes` of the track, and `boxes` of the segment. `writeMediaSegment` with `initializationVector` and `subsamples`. | A type, a reader, and a writer for `senc`, `saiz`, and `saio`, which is issue 830. A sample group for a segment with clear and protected samples. |
+| 6 | dash.js, Shaka Player, moq-playa | `writeInitSegment` with the entry type `encv` or `enca`, a `sinf` box in `boxes` of the track, and `boxes` of the segment. `writeMediaSegment` with `initializationVector` and `subsamples`. | A sample group for a segment with clear and protected samples. |
 | 7 | hls.js, Shaka Player | `writeInitSegment` with the configuration box as bytes | Types for `hvcC`, `dac3`, `dec3`, `dOps`, and `av1C`. The entry type `.mp3` is not in `AudioSampleEntryType`. |
 | 8 | None | None | `wvtt` and `stpp` sample entries, and their handler types |
 | 9 | mux.js, hls.js, Shaka Player for silent frames | `writeMediaSegment` with an empty `samples` list | Out of scope for silent frames |
@@ -771,7 +771,7 @@ The order of the three boxes, and each fixed value of `saiz` and `saio`, is the 
 
 The trial has two results for this layout. No target needs the order of the three boxes. The Chrome 53 engine needs `saiz` and `saio`, and the other targets read `senc`. The section [What a playback target requires](#what-a-playback-target-requires) has the cases.
 
-The package gets no type, no reader, and no writer for the three boxes in this RFC. `writeMediaSegment` writes their bytes, as it writes the bytes of `tfhd` and `trun`. Issue 830 has the proposal for the box types. See question 45.
+`writeMediaSegment` writes the bytes of the three boxes, as it writes the bytes of `tfhd` and `trun`. The type, the reader, and the writer of each box are in the package since [pull request 832](https://github.com/streaming-video-technology-alliance/common-media-library/pull/832). This RFC does not change them. See question 45.
 
 ### Fields of the three boxes
 
@@ -897,7 +897,7 @@ TypeScript rejects a `vide` track with an audio entry type, and a `soun` track w
 - `createDefaultWriterConfig` gets the three writers.
 - `createDefaultReaderConfig` gets the three readers. With the default readers, the three boxes are then box objects. Earlier releases return raw boxes.
 
-The third item changes the result of existing code. Version 3.0.0 made the same change for `ssrt`. See question 1. The trial measured three effects with the prototype:
+The third item changes the result of existing code. Version 3.0.0 makes the same change for `ssrt`, `saio`, `saiz`, and `senc`. See question 1. The trial measured three effects with the prototype:
 
 - A program that reads the `bytes` of a raw `avcC`, `esds`, or `pasp` box gets no `bytes` field.
 - An `esds` box that ends inside a field throws a `RangeError`. Earlier releases return a raw box. No file of the corpus has such a box. 8 tests of the package build one.
@@ -905,12 +905,12 @@ The third item changes the result of existing code. Version 3.0.0 made the same 
 
 12 existing tests of the package fail with the prototype, in 4 files. Eight failures are the second effect. Four failures are a list or a count of the box types of the default readers in a test.
 
-The two default configurations grow for each program that imports them:
+The two default configurations grow for each program that imports them. The columns "before" are a build of `main` at 441647a2e, which has the readers and the writers of [pull request 832](https://github.com/streaming-video-technology-alliance/common-media-library/pull/832):
 
-| Import | Minified before, bytes | Minified with the three boxes, bytes | gzip before, bytes | gzip with the three boxes, bytes |
+| Import | Minified before, bytes | Minified with `avcC`, `esds`, and `pasp`, bytes | gzip before, bytes | gzip with `avcC`, `esds`, and `pasp`, bytes |
 |---|---|---|---|---|
-| `createDefaultReaderConfig` | 14,936 | 16,426 | 4,986 | 5,589 |
-| `createDefaultWriterConfig` | 15,893 | 18,866 | 5,206 | 6,290 |
+| `createDefaultReaderConfig` | 15,687 | 17,177 | 5,177 | 5,769 |
+| `createDefaultWriterConfig` | 16,498 | 19,471 | 5,346 | 6,434 |
 
 ### How a later release adds a part
 
@@ -946,9 +946,8 @@ type MediaSegment = {
 }
 ```
 
-Encryption has three later parts:
+Encryption has two later parts:
 
-- A type, a reader, and a writer for `senc`, `saiz`, and `saio`. Issue 830 has the proposal. A reader of `senc` needs the size of the initialization vector, which the box does not have.
 - A segment with clear and protected samples. It needs the sample group boxes `sbgp` and `sgpd`, and a value for the group of each sample.
 - A `saiz` box of version 1 or 2, for a sample with more than 255 bytes of values.
 
@@ -966,7 +965,7 @@ The release is 3.0.0, which has a release candidate and no final release. The re
 
 ## Costs
 
-The numbers come from two prototype builds of the package, on branches that are not for a merge. The sizes come from the prototype of the third run with one later change, the check of question 47. No target ran the build with that check. The times come from the prototype of the second run, which has the rulings of questions 1 to 30. No run has the time of the later prototype, and no run has the time of a call with protected samples.
+The numbers come from two prototype builds of the package, on branches that are not for a merge. The sizes come from the prototype of the third run with one later change, the check of question 47. No target ran the build with that check. The tables of [Bundle size](#bundle-size) and [Compatibility](#compatibility) come from that prototype merged with `main` at 441647a2e. The merge changed only the rows with a default configuration. The times come from the prototype of the second run, which has the rulings of questions 1 to 30. No run has the time of the later prototype, and no run has the time of a call with protected samples.
 
 The next table has the size of each part of the rulings of 2026-12-22 and 2026-12-23. Each row is the difference between two builds, in bytes of the function. The method is the method of [Bundle size](#bundle-size).
 
@@ -1003,8 +1002,8 @@ Method: an entry file exports the names of the row. `vp pack` bundles the entry 
 | The two segment writers, `writeAvcC`, and `writeEsds` | 13,050 | 5,373 |
 | All 8 functions | 15,058 | 6,032 |
 | Today: `writeTrun` | 2,006 | 982 |
-| Today: `writeIsoBoxes` and `createDefaultWriterConfig` | 16,502 | 5,434 |
-| `writeIsoBoxes` and `createDefaultWriterConfig` with the three boxes | 19,475 | 6,522 |
+| Today: `writeIsoBoxes` and `createDefaultWriterConfig` | 17,107 | 5,571 |
+| `writeIsoBoxes` and `createDefaultWriterConfig` with `avcC`, `esds`, and `pasp` | 20,080 | 6,659 |
 
 - `writeMediaSegment` imports the integer check and the error function of the package, and no other function. It writes the bytes with a `DataView`.
 - `writeInitSegment` uses the write cursor and `writeChildBoxes`. `writeChildBoxes` alone is 2,052 bytes minified.
@@ -1096,7 +1095,7 @@ The cost is size and time. The table has the candidate of this design and a func
 |---|---|---|---|
 | This design, with the write cursor | 5,121 | 2,257 | 1,572 |
 | Box objects and 17 writers | 9,375 | 3,382 | 3,852 |
-| Box objects and `createDefaultWriterConfig` | 18,169 | 5,962 | Not measured |
+| Box objects and `createDefaultWriterConfig` | 18,774 | 6,099 | Not measured |
 
 A caller that needs box objects has them today: each box type and each writer is an export.
 
@@ -1254,7 +1253,7 @@ Each question has the recommendation of this RFC. The maintainer decides each on
 42. **One protection state for a segment.** Resolved on 2026-12-23: `writeMediaSegment` throws for a segment where only some samples have `initializationVector`, or only some have `subsamples`. CENC, clause 9.1, requires a subsample count of more than 0. draft-einarsson-moq-locmaf-02, clause 15.8, writes a count of 0 for a sample with no subsample. Draft 01 has the same text. The reference set has no such chunk. A caller can pass one subsample with 0 clear bytes for the complete sample, if the protection scheme permits that subsample. The values of that sample are then 6 bytes longer than in the layout of the draft. A later release can accept a count of 0 with no breaking change. The rejected alternative follows the draft and writes a count of 0. The maintainer ruled the same error for `encodeSencSamples` of the RFC of issue 830.
 43. **A sample with more than 255 bytes of values.** Resolved on 2026-12-23: `writeMediaSegment` throws for that sample in the first release. The `saiz` box of version 0 has 8 bits for each size. With an initialization vector of 8 bytes, a sample then has at most 40 subsamples. The LOCMAF draft requires the same error. Clause 8.7.8.2 of ISO/IEC 14496-12:2026 has versions 1 and 2 with more bits. The 2015 edition, which CMAF names, has version 0 only. A later release can write the two versions with no breaking change. No target test has those versions. The rejected alternative writes version 1 for a size above 255.
 44. **The trial of a protected segment.** Resolved on 2026-12-23: a prototype of this part and a run on the five targets come before the Final Decision. The run was the third run of the trial, on 2026-12-23, with the Clear Key system of Encrypted Media Extensions. Each of the five targets accepts that key system. Four targets play each protected case, and Safari decodes no protected video sample. The section [What a playback target requires](#what-a-playback-target-requires) has the results and the limits. The rejected alternative runs the trial with the implementation.
-45. **Box types for `senc`, `saiz`, and `saio`.** Resolved on 2026-12-23: not in this RFC. `writeMediaSegment` needs no box type to write the three boxes. The RFC of issue 830 has the types, the readers, and the writers. See [pull request 831](https://github.com/streaming-video-technology-alliance/common-media-library/pull/831). A reader of `senc` needs the size of the initialization vector, which is in the `tenc` box and not in `senc`. That RFC has the decision for the size. The fields `initializationVector` and `subsamples` of a sample have the names of that RFC. The rejected alternative adds the types to this RFC.
+45. **Box types for `senc`, `saiz`, and `saio`.** Resolved on 2026-12-23: not in this RFC. `writeMediaSegment` needs no box type to write the three boxes. The RFC of issue 830 has the types, the readers, and the writers. [Pull request 831](https://github.com/streaming-video-technology-alliance/common-media-library/pull/831) has that RFC, and [pull request 832](https://github.com/streaming-video-technology-alliance/common-media-library/pull/832) has the code. Both are merged. A reader of `senc` needs the size of the initialization vector, which is in the `tenc` box and not in `senc`. That RFC has the decision for the size. The fields `initializationVector` and `subsamples` of a sample have the names of that RFC. The rejected alternative adds the types to this RFC.
 46. **The names of two inputs.** Resolved on 2026-12-23: `trunVersion` on the track of a media segment, and `boxes` on the initialization segment. The rejected names for the first input are `trackRunVersion` and `version`. The rejected names for the second input are `pssh` and `moovBoxes`. An earlier text of this pull request had `pssh` on the track, a list for `pssh` boxes only.
 47. **A list in `data` from a caller with no compiler check.** Resolved on 2026-12-23: `writeMediaSegment` throws for a `data` value that is not a `Uint8Array`. The type of a sample permits one `Uint8Array` in `data`. An earlier prototype accepted a list of NAL units in `data`, and a JavaScript caller can still pass one. The prototype of the third run gave no error for that call. The sample then had one byte of 0 for each item of the list. The check adds 65 minified bytes and 32 gzip bytes to `writeMediaSegment`. The rejected alternative is no check.
 
