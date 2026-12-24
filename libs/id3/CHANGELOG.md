@@ -8,6 +8,12 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [1.0.12-rc.0] - 2026-12-24
+
+### Changed
+
+- Update `@svta/cml-utils` to 1.10.0-rc.0
+
 ## [1.0.11] - 2026-12-16
 
 ### Changed
@@ -98,7 +104,8 @@ and this project adheres to
 - Convert to mono-repo ([#238](https://github.com/streaming-video-technology-alliance/common-media-library/issues/238))
 - Produce single bundled export for each package ([#260](https://github.com/streaming-video-technology-alliance/common-media-library/issues/260))
 
-[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/id3-v1.0.11...HEAD
+[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/id3-v1.0.12-rc.0...HEAD
+[1.0.12-rc.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/id3-v1.0.11...id3-v1.0.12-rc.0
 [1.0.11]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/id3-v1.0.10...id3-v1.0.11
 [1.0.10]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/id3-v1.0.9...id3-v1.0.10
 [1.0.9]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/id3-v1.0.8...id3-v1.0.9

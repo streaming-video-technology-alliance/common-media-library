@@ -8,6 +8,8 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [3.0.0-rc.1] - 2026-12-24
+
 ### Added
 
 - `writeInitSegment` writes the initialization segment of fragmented MP4: an `ftyp` box, then a `moov` box with one `trak` box for each track. The types `InitSegment` and `InitSegmentTrack` describe the input ([#834](https://github.com/streaming-video-technology-alliance/common-media-library/pull/834)).
@@ -42,6 +44,7 @@ and this project adheres to
 - With the default configurations, a write of a `saio`, `saiz`, or `senc` box now omits the `largesize` field of the source box. The guide [Migrating to version 3](https://github.com/streaming-video-technology-alliance/common-media-library/blob/main/libs/iso-bmff/docs/migrating-to-v3.md#the-saio-saiz-and-senc-boxes) describes the effect on offsets ([#830](https://github.com/streaming-video-technology-alliance/common-media-library/issues/830)).
 - `createDefaultWriterConfig` now has `writeSaio`, `writeSaiz`, and `writeSenc` ([#830](https://github.com/streaming-video-technology-alliance/common-media-library/issues/830)).
 - `IsoBoxMap` now has the keys `saio`, `saiz`, and `senc`. If your program declares one of these types in `IsoCustomBoxMap`, delete that declaration ([#830](https://github.com/streaming-video-technology-alliance/common-media-library/issues/830)).
+- Update `@svta/cml-utils` to 1.10.0-rc.0
 
 ## [3.0.0-rc.0] - 2026-12-10
 
@@ -632,7 +635,8 @@ Official stable release. No changes since 1.0.0-beta.2.
 - Convert to mono-repo ([#238](https://github.com/streaming-video-technology-alliance/common-media-library/issues/238))
 - Produce single bundled export for each package ([#260](https://github.com/streaming-video-technology-alliance/common-media-library/issues/260))
 
-[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/iso-bmff-v3.0.0-rc.0...HEAD
+[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/iso-bmff-v3.0.0-rc.1...HEAD
+[3.0.0-rc.1]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/iso-bmff-v3.0.0-rc.0...iso-bmff-v3.0.0-rc.1
 [3.0.0-rc.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/iso-bmff-v2.2.0...iso-bmff-v3.0.0-rc.0
 [2.2.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/iso-bmff-v2.1.0...iso-bmff-v2.2.0
 [2.1.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/iso-bmff-v2.0.0...iso-bmff-v2.1.0

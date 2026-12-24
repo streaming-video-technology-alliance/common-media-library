@@ -8,11 +8,16 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [1.1.3-rc.0] - 2026-12-24
+
 ### Changed
 
 - `CmsdValue` no longer lists `CmsdObjectType`, `CmsdStreamingFormat`, and `CmsdStreamType`. `string` already covers the three, so the type is unchanged.
 - The README now has a When to use section. The section names the tasks that the package covers and the entry point of each task.
 - The README and the `homepage` field of `package.json` now link to the package page on the website, [cml.svta.org/packages/cmsd](https://cml.svta.org/packages/cmsd/).
+- Update `@svta/cml-cta` to 1.0.11-rc.0
+- Update `@svta/cml-utils` to 1.10.0-rc.0
+- Update `@svta/cml-structured-field-values` to 1.1.9-rc.0
 
 ## [1.1.2] - 2026-10-18
 
@@ -99,7 +104,8 @@ and this project adheres to
 - Convert to mono-repo ([#238](https://github.com/streaming-video-technology-alliance/common-media-library/issues/238))
 - Produce single bundled export for each package ([#260](https://github.com/streaming-video-technology-alliance/common-media-library/issues/260))
 
-[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/cmsd-v1.1.2...HEAD
+[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/cmsd-v1.1.3-rc.0...HEAD
+[1.1.3-rc.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/cmsd-v1.1.2...cmsd-v1.1.3-rc.0
 [1.1.2]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/cmsd-v1.1.1...cmsd-v1.1.2
 [1.1.1]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/cmsd-v1.1.0...cmsd-v1.1.1
 [1.1.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/cmsd-v1.0.7...cmsd-v1.1.0

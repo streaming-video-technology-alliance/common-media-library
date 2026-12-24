@@ -8,10 +8,15 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [1.0.23-rc.0] - 2026-12-24
+
 ### Changed
 
 - The README now has a When to use section. The section names the tasks that the package covers and the entry point of each task.
 - The README and the `homepage` field of `package.json` now link to the package page on the website, [cml.svta.org/packages/request](https://cml.svta.org/packages/request/).
+- Update `@svta/cml-xml` to 1.2.5-rc.0
+- Update `@svta/cml-cmcd` to 2.9.0-rc.0
+- Update `@svta/cml-utils` to 1.10.0-rc.0
 
 ## [1.0.22] - 2026-10-18
 
@@ -175,7 +180,8 @@ and this project adheres to
 - Convert to mono-repo ([#238](https://github.com/streaming-video-technology-alliance/common-media-library/issues/238))
 - Produce single bundled export for each package ([#260](https://github.com/streaming-video-technology-alliance/common-media-library/issues/260))
 
-[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/request-v1.0.22...HEAD
+[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/request-v1.0.23-rc.0...HEAD
+[1.0.23-rc.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/request-v1.0.22...request-v1.0.23-rc.0
 [1.0.22]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/request-v1.0.21...request-v1.0.22
 [1.0.21]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/request-v1.0.20...request-v1.0.21
 [1.0.20]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/request-v1.0.19...request-v1.0.20

@@ -8,6 +8,8 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [2.9.0-rc.0] - 2026-12-24
+
 ### Added
 
 - `createCmcdSession()` reports CMCD for one `sid`. The player passes its CMCD data with each call, and the session keeps the sequence numbers, the queues, and the timers. The session guide and the migration guide describe the API
@@ -25,6 +27,8 @@ and this project adheres to
 - `encodeCmcd()` accepts a deeply read-only object
 - `prepareCmcdData()` returns a copy. The result shares no list, `SfItem`, or parameter object with the input. Before, the result shared the parameter objects and the lists of custom keys with the input
 - The README and the `homepage` field of `package.json` now link to the package page on the website, [cml.svta.org/packages/cmcd](https://cml.svta.org/packages/cmcd/).
+- Update `@svta/cml-utils` to 1.10.0-rc.0
+- Update `@svta/cml-structured-field-values` to 1.1.9-rc.0
 
 ### Deprecated
 
@@ -372,7 +376,8 @@ and this project adheres to
 - Convert to mono-repo ([#238](https://github.com/streaming-video-technology-alliance/common-media-library/issues/238))
 - Produce single bundled export for each package ([#260](https://github.com/streaming-video-technology-alliance/common-media-library/issues/260))
 
-[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/cmcd-v2.8.4...HEAD
+[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/cmcd-v2.9.0-rc.0...HEAD
+[2.9.0-rc.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/cmcd-v2.8.4...cmcd-v2.9.0-rc.0
 [2.8.4]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/cmcd-v2.8.3...cmcd-v2.8.4
 [2.8.3]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/cmcd-v2.8.2...cmcd-v2.8.3
 [2.8.2]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/cmcd-v2.8.1...cmcd-v2.8.2

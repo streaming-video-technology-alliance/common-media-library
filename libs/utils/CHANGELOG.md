@@ -8,6 +8,8 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [1.10.0-rc.0] - 2026-12-24
+
 ### Added
 
 - `fetchRequester` sends an `HttpRequest` with `fetch` and resolves with an `HttpResponse`. The response has the response text as `data` and every response header in `headers`
@@ -156,7 +158,8 @@ and this project adheres to
 - Convert to mono-repo ([#238](https://github.com/streaming-video-technology-alliance/common-media-library/issues/238))
 - Produce single bundled export for each package ([#260](https://github.com/streaming-video-technology-alliance/common-media-library/issues/260))
 
-[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/utils-v1.9.0...HEAD
+[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/utils-v1.10.0-rc.0...HEAD
+[1.10.0-rc.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/utils-v1.9.0...utils-v1.10.0-rc.0
 [1.9.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/utils-v1.8.0...utils-v1.9.0
 [1.8.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/utils-v1.7.1...utils-v1.8.0
 [1.7.1]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/utils-v1.7.0...utils-v1.7.1

@@ -8,6 +8,12 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [1.1.9-rc.0] - 2026-12-24
+
+### Changed
+
+- Update `@svta/cml-utils` to 1.10.0-rc.0
+
 ### Fixed
 
 - The published package includes `NOTICE.md`.
@@ -106,7 +112,8 @@ and this project adheres to
 - Convert to mono-repo ([#238](https://github.com/streaming-video-technology-alliance/common-media-library/issues/238))
 - Produce single bundled export for each package ([#260](https://github.com/streaming-video-technology-alliance/common-media-library/issues/260))
 
-[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/structured-field-values-v1.1.8...HEAD
+[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/structured-field-values-v1.1.9-rc.0...HEAD
+[1.1.9-rc.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/structured-field-values-v1.1.8...structured-field-values-v1.1.9-rc.0
 [1.1.8]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/structured-field-values-v1.1.7...structured-field-values-v1.1.8
 [1.1.7]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/structured-field-values-v1.1.6...structured-field-values-v1.1.7
 [1.1.6]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/structured-field-values-v1.1.5...structured-field-values-v1.1.6

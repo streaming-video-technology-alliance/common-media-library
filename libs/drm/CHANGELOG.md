@@ -8,6 +8,13 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [1.3.0-rc.1] - 2026-12-24
+
+### Changed
+
+- Update `@svta/cml-xml` to 1.2.5-rc.0
+- Update `@svta/cml-utils` to 1.10.0-rc.0
+
 ## [1.3.0-rc.0] - 2026-12-10
 
 ### Changed
@@ -164,7 +171,8 @@ and this project adheres to
 - Convert to mono-repo ([#238](https://github.com/streaming-video-technology-alliance/common-media-library/issues/238))
 - Produce single bundled export for each package ([#260](https://github.com/streaming-video-technology-alliance/common-media-library/issues/260))
 
-[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/drm-v1.3.0-rc.0...HEAD
+[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/drm-v1.3.0-rc.1...HEAD
+[1.3.0-rc.1]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/drm-v1.3.0-rc.0...drm-v1.3.0-rc.1
 [1.3.0-rc.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/drm-v1.2.0...drm-v1.3.0-rc.0
 [1.2.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/drm-v1.1.13...drm-v1.2.0
 [1.1.13]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/drm-v1.1.12...drm-v1.1.13
