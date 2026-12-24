@@ -1,5 +1,5 @@
 ---
-status: draft
+status: accepted
 ---
 
 # RFC: Writers for fragmented MP4 segments
@@ -961,7 +961,7 @@ The functions are in `@svta/cml-iso-bmff` for three reasons:
 
 A new package needs this package as a peer for the same types. An adopter then installs two packages for one task.
 
-The release is 3.0.0, which has a release candidate and no final release. The reason is the [Compatibility](#compatibility) section. See question 1. Version 3.0.0 final therefore waits for the acceptance of this RFC and for the merge of the code.
+The release is 3.0.0, which has a release candidate and no final release. The reason is the [Compatibility](#compatibility) section. See question 1. Version 3.0.0 final therefore waits for the merge of the code.
 
 ## Costs
 
@@ -1207,7 +1207,7 @@ What the three TS players write, where this design differs:
 
 ## Unresolved questions
 
-Each question has the recommendation of this RFC. The maintainer decides each one.
+The maintainer decided the 47 questions from 2026-12-18 to 2026-12-23. Each question has its decision.
 
 1. **The release.** The three readers in `createDefaultReaderConfig` change the result of existing code. The section [Compatibility](#compatibility) has the three effects and the size. Version 3.0.0 has no final release. Resolved on 2026-12-18: version 3.0.0 has the three boxes in both default configurations. The rejected alternative is a minor version that keeps the three boxes out of both default configurations. A caller then adds each reader and each writer to its own configuration.
 2. **The bytes after the picture parameter sets in `avcC`.** Resolved on 2026-12-21: the type has the four fields `chromaFormat`, `bitDepthLumaMinus8`, `bitDepthChromaMinus8`, and `sequenceParameterSetExtNalUnit`. In the corpus, 25 of 77 boxes have 4 bytes there, and each of them fits the layout. The source of the bit widths is a draft, so a reviewer with a published edition can confirm clause 5.3.3.1.2. The rejected alternatives are a field `extension` with the bytes, a result of `undefined` for those boxes, and no `avcC` type.
@@ -1270,4 +1270,8 @@ Each question has the recommendation of this RFC. The maintainer decides each on
 
 ## Final Decision
 
-No decision yet.
+Accepted on 2026-12-23. [Unresolved questions](#unresolved-questions) has the decision on each question.
+
+A player that converts a stream to fragmented MP4 writes the two segments with its own code today. The package gets one function for each segment, and the caller passes its own samples. The default configurations change for the `avcC`, `esds`, and `pasp` boxes, so the change is part of version 3.0.0.
+
+The trial of a protected stream has limits. No target ran the `cbcs` scheme, and Safari decoded no protected video sample. The section [What a playback target requires](#what-a-playback-target-requires) has each limit.
