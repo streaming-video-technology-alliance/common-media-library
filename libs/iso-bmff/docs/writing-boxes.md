@@ -27,7 +27,7 @@ A writer throws a `RangeError` for a value that its field cannot hold. A writer 
 - A byte field takes a `Uint8Array` or an array of integers from 0 to 255. `systemId` and each `kid` of `pssh`, and `defaultKid` of `tenc`, have 16 bytes.
 - Each part of a packed field fits its bits, such as `referencedSize` of a `sidx` reference with 31 bits.
 - `fieldSize` of `stz2` is 4, 8, or 16.
-- A list fits its count field. The limits are 65535 references in `sidx`, 65535 subsamples in one `subs` entry, and 255 bytes in `defaultConstantIv` of `tenc`. With an `isShortRef` of 1, the limit of an `ssrt` box is 127 entries. With an `isShortRef` of 0, the limit is 32767 entries.
+- A list fits its count field. The limits are 65535 references in `sidx`, 65535 subsamples in one `subs` entry, and 255 bytes in `defaultConstantIv` of `tenc`. An `avcC` box has at most 31 sequence parameter sets, 255 picture parameter sets, and 255 sequence parameter set extensions. With an `isShortRef` of 1, the limit of an `ssrt` box is 127 entries. With an `isShortRef` of 0, the limit is 32767 entries.
 
 A field with a default in the specification, such as `pre_defined`, is optional and writes that default. Two cases throw a `TypeError` of the JavaScript engine: a missing list field, such as `entries` of a `stts` box, and a `bigint` in a fixed-point field.
 
@@ -164,7 +164,89 @@ console.log(pssh.length); // 52
 
 To find the `pssh` box of a key system in init data, use `@svta/cml-drm`.
 
+## Writing `avcC`, `esds`, and `pasp` boxes
+
+A sample entry has its codec configuration in a child box: `avcC` for AVC and `esds` for AAC. The `pasp` box has the aspect ratio of a pixel. This example writes an `avc1` sample entry with two of the boxes:
+
+```typescript
+import {
+	writeAvc1,
+	writeAvcC,
+	writeIsoBox,
+	writePasp,
+	type AvcConfigurationBox,
+	type PixelAspectRatioBox,
+} from "@svta/cml-iso-bmff";
+
+const avcC: AvcConfigurationBox = {
+	type: "avcC",
+	configurationVersion: 1,
+	avcProfileIndication: 77,
+	profileCompatibility: 0,
+	avcLevelIndication: 30,
+	lengthSizeMinusOne: 3,
+	sequenceParameterSetNalUnit: [sps],
+	pictureParameterSetNalUnit: [pps],
+};
+const pasp: PixelAspectRatioBox = { type: "pasp", hSpacing: 32, vSpacing: 27 };
+
+const avc1 = writeIsoBox(
+	{
+		type: "avc1",
+		dataReferenceIndex: 1,
+		width: 720,
+		height: 480,
+		horizResolution: 72,
+		vertResolution: 72,
+		frameCount: 1,
+		compressorName: "",
+		depth: 24,
+		boxes: [avcC, pasp],
+	},
+	{ writers: { avc1: writeAvc1, avcC: writeAvcC, pasp: writePasp } },
+);
+```
+
+To write a complete init segment, use `writeInitSegment`. See [Writing segments](writing-segments.md).
+
+`writeAvcC` has these rules:
+
+- Your code supplies the profile and the level. The writer reads only the identifier of each parameter set. It throws a `RangeError` for an identifier below the identifier of the set before it.
+- `chromaFormat`, `bitDepthLumaMinus8`, and `bitDepthChromaMinus8` are all present or all missing. The profiles 66, 77, and 88 do not have the fields.
+- For any other profile, the writer accepts a box object with none of the fields. The written box then ends after the picture parameter sets.
+- The writer writes 1 in each reserved bit. The reserved bits of a box can therefore change after a read and a write.
+
+`writeEsds` writes the AudioSpecificConfig of AAC from `decSpecificInfo`:
+
+```typescript
+import { writeEsds, writeIsoBox } from "@svta/cml-iso-bmff";
+
+const esds = writeIsoBox(
+	{
+		type: "esds",
+		version: 0,
+		flags: 0,
+		objectTypeIndication: 0x40,
+		streamType: 5,
+		bufferSizeDb: 0,
+		maxBitrate: 128000,
+		avgBitrate: 128000,
+		// The AudioSpecificConfig of AAC-LC with 48 kHz and 2 channels.
+		decSpecificInfo: new Uint8Array([0x11, 0x90]),
+	},
+	{ writers: { esds: writeEsds } },
+);
+
+console.log(esds.length); // 39
+```
+
+The size of a descriptor has 1 to 4 bytes. By default, the writer writes the least number of bytes. With `sizeLength`, the writer writes each size in that number of bytes. `readEsds` sets `sizeLength` for a box with longer sizes, so a read and a write keep the bytes.
+
+`writePasp` throws a `RangeError` for a value of 0.
+
 ## Writing the boxes of an encrypted fragment
+
+To write a complete media segment from encrypted samples, use `writeMediaSegment`. See [Writing a protected track](writing-segments.md#writing-a-protected-track). This section adds the boxes to a fragment that your code changes.
 
 If the samples have initialization vectors or subsample lists, an encrypted fragment has three boxes in its `traf` box:
 

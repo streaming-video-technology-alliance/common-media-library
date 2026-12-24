@@ -10,7 +10,7 @@ The `readIsoBoxes` function reads boxes from a buffer and returns an array of bo
 - A **box object** has a `type` field and the fields of the box. A reader returns a box object.
 - A **raw box** is a box with no reader: `{ type, bytes, headerSize }`. `type` is the four-character code of the box. `bytes` is the complete box, with its header. The body of the box is `box.bytes.subarray(box.headerSize)`. A raw `uuid` box also has `userType`, the 16 bytes of the `usertype` field. No other raw box has that field.
 
-The bytes of a raw box share memory with the input. A box is also a raw box if its reader returns `undefined`. See [Unknown box versions](#unknown-box-versions), [Audio sample entries with no ISO layout](#audio-sample-entries-with-no-iso-layout), [`meta` boxes with the QuickTime layout](#meta-boxes-with-the-quicktime-layout), and [Reading the samples of a `senc` box](#reading-the-samples-of-a-senc-box).
+The bytes of a raw box share memory with the input. A box is also a raw box if its reader returns `undefined`. See [Unknown box versions](#unknown-box-versions), [Audio sample entries with no ISO layout](#audio-sample-entries-with-no-iso-layout), and [`meta` boxes with the QuickTime layout](#meta-boxes-with-the-quicktime-layout). See also [Reading `avcC`, `esds`, and `pasp` boxes](#reading-avcc-esds-and-pasp-boxes) and [Reading the samples of a `senc` box](#reading-the-samples-of-a-senc-box).
 
 Every box has its four-character code in `type`. A test such as `box.type === "tfdt"` matches a box object and a raw box, so the test does not narrow the box. Narrow a box with `isIsoBoxType`, which returns `false` for a raw box. A box with no reader is a raw box, so add the reader of a box type before you narrow to that type. The test `"bytes" in box` narrows a box to a raw box.
 
@@ -143,12 +143,12 @@ ISO/IEC 14496-12:2026, clause 4.2.2, requires a reader to skip a full box if the
 |---|---|
 | `readCtts`, `readElst`, `readEmsg`, `readMdhd`, `readMehd`, `readMvhd`, `readPrft`, `readSaio`, `readSidx`, `readStsd`, `readTfdt`, `readTfra`, `readTkhd`, `readTrun` | 0 and 1 |
 | `readSaiz`, `readSubs` | 0, 1, and 2 |
-| `readArdi`, `readCo64`, `readDref`, `readElng`, `readHdlr`, `readKind`, `readLabl`, `readMeta`, `readMfhd`, `readMfro`, `readPrsl`, `readSchm`, `readSdtp`, `readSenc`, `readSmhd`, `readSsix`, `readSsrt`, `readStco`, `readSthd`, `readStsc`, `readStss`, `readStsz`, `readStts`, `readStz2`, `readTfhd`, `readTrex`, `readUrl`, `readUrn`, `readVmhd` | 0 |
+| `readArdi`, `readCo64`, `readDref`, `readElng`, `readEsds`, `readHdlr`, `readKind`, `readLabl`, `readMeta`, `readMfhd`, `readMfro`, `readPrsl`, `readSchm`, `readSdtp`, `readSenc`, `readSmhd`, `readSsix`, `readSsrt`, `readStco`, `readSthd`, `readStsc`, `readStss`, `readStsz`, `readStts`, `readStz2`, `readTfhd`, `readTrex`, `readUrl`, `readUrn`, `readVmhd` | 0 |
 | `readPssh`, `readTenc` | Every version. The syntax of these boxes defines a layout for each version. |
 
-A built-in reader of a box that is not a full box has no version to test. That reader returns a box object for every box, with two exceptions. A reader of an audio sample entry returns `undefined` for an entry with no ISO layout. See [Audio sample entries with no ISO layout](#audio-sample-entries-with-no-iso-layout). The reader of the `uuid` key returns `undefined` for a user type with no reader.
+A built-in reader of a box that is not a full box has no version to test. That reader returns a box object for every box, with three exceptions. A reader of an audio sample entry returns `undefined` for an entry with no ISO layout. See [Audio sample entries with no ISO layout](#audio-sample-entries-with-no-iso-layout). The reader of the `uuid` key returns `undefined` for a user type with no reader. `readAvcC` returns `undefined` for a box that its type cannot hold.
 
-`readMeta` has a second cause for a result of `undefined`, a `meta` box with the QuickTime layout. See [`meta` boxes with the QuickTime layout](#meta-boxes-with-the-quicktime-layout). `readSenc` also has a second cause, a `senc` box with the flag 0x000001. See [Reading the samples of a `senc` box](#reading-the-samples-of-a-senc-box).
+`readMeta` has a second cause for a result of `undefined`, a `meta` box with the QuickTime layout. See [`meta` boxes with the QuickTime layout](#meta-boxes-with-the-quicktime-layout). `readSenc` also has a second cause, a `senc` box with the flag 0x000001. See [Reading the samples of a `senc` box](#reading-the-samples-of-a-senc-box). `readEsds` also has other causes. See [Reading `avcC`, `esds`, and `pasp` boxes](#reading-avcc-esds-and-pasp-boxes).
 
 In a list of boxes, a box with an unknown version is a raw box. A write of the list returns the source bytes of the box. `isIsoBoxType` returns `false` for a raw box, so code that narrows with `isIsoBoxType` skips the box:
 
@@ -423,6 +423,56 @@ for (const cursor of seekIsoBoxes(initSegment, ["moov", "pssh"])) {
 
 For the `pssh` boxes of a media segment, use the path `["moof", "pssh"]`.
 
+## Reading `avcC`, `esds`, and `pasp` boxes
+
+Three child boxes of a sample entry have a reader:
+
+- `readAvcC` reads the `avcC` box, which has the parameter sets of AVC.
+- `readEsds` reads the `esds` box, which has the AudioSpecificConfig of AAC in `decSpecificInfo`.
+- `readPasp` reads the `pasp` box, which has the aspect ratio of a pixel.
+
+`createDefaultReaderConfig` has the three readers. In a `readers` map of your own, add the reader of the box, the reader of its sample entry, and `readStsd`:
+
+```typescript
+import {
+	findIsoBox,
+	isIsoBoxType,
+	readAvc1,
+	readAvcC,
+	readEsds,
+	readIsoBoxes,
+	readMp4a,
+	readStsd,
+} from "@svta/cml-iso-bmff";
+
+const boxes = readIsoBoxes(initSegment, {
+	readers: { stsd: readStsd, avc1: readAvc1, avcC: readAvcC, mp4a: readMp4a, esds: readEsds },
+});
+const avcC = findIsoBox(boxes, (box) => isIsoBoxType("avcC", box));
+const esds = findIsoBox(boxes, (box) => isIsoBoxType("esds", box));
+
+console.log(avcC?.avcProfileIndication, avcC?.sequenceParameterSetNalUnit[0]);
+console.log(esds?.objectTypeIndication, esds?.decSpecificInfo);
+```
+
+Each parameter set and `decSpecificInfo` is a view of the input. The readers do not read the content of these bytes.
+
+`chromaFormat`, `bitDepthLumaMinus8`, `bitDepthChromaMinus8`, and `sequenceParameterSetExtNalUnit` are `undefined` for an `avcC` box that ends after the picture parameter sets. Some files have such a box for the profiles 100, 110, 122, and 144.
+
+`readAvcC` returns `undefined` in two cases, and `readIsoBoxes` then keeps the box as a raw box:
+
+- `configurationVersion` is not 1.
+- The box has bytes after the picture parameter sets that the fields of `AvcConfigurationBox` cannot hold. An example is a byte there in a box of the profiles 66, 77, and 88.
+
+`readEsds` returns `undefined` in these cases:
+
+- `version` is not 0.
+- The box has a descriptor or an optional field that `EsdBox` cannot hold, such as a URL.
+- The `DecoderConfigDescriptor` or the `SLConfigDescriptor` is missing, or the `SLConfigDescriptor` has a `predefined` value other than 2.
+- The descriptor sizes have different numbers of bytes, and one of them has more bytes than it needs.
+
+`readIsoBoxes` throws a `RangeError` if the box ends before a field that the reader reads. If your code needs the bytes of a raw box, read its `bytes` field.
+
 ## Stepping over boxes
 
 `nextIsoBox` returns the type of the box at the position of a cursor and moves the position past that box. The function reads no field of the box. The bytes from the old position to the new position are the complete box:
@@ -553,7 +603,7 @@ A byte field such as `messageData` is a view over the input data. The field shar
 
 ## Writing a custom reader
 
-The package parses no codec configuration box, such as `avcC`, `hvcC`, or `esds`. The `boxes` field of a sample entry, such as `avc1`, holds such a box as a raw box with its bytes. To read the fields of the box, write a custom reader for its box type.
+The package has readers for two codec configuration boxes, `avcC` and `esds`. For any other codec, such as HEVC with the `hvcC` box, the `boxes` field of the sample entry has a raw box with its bytes. To read the fields of the box, write a custom reader for its box type.
 
 The `readers` map takes a reader under a key of `IsoBoxMap`. For a box type that the package does not name, add the type to `IsoCustomBoxMap` first. `readIsoBoxes` and the write functions then have that box type.
 

@@ -7,6 +7,7 @@ import { readAvc1 } from './readAvc1.ts'
 import { readAvc2 } from './readAvc2.ts'
 import { readAvc3 } from './readAvc3.ts'
 import { readAvc4 } from './readAvc4.ts'
+import { readAvcC } from './readAvcC.ts'
 import { readCo64 } from './readCo64.ts'
 import { readCtts } from './readCtts.ts'
 import { readDref } from './readDref.ts'
@@ -15,6 +16,7 @@ import { readElst } from './readElst.ts'
 import { readEmsg } from './readEmsg.ts'
 import { readEnca } from './readEnca.ts'
 import { readEncv } from './readEncv.ts'
+import { readEsds } from './readEsds.ts'
 import { readFree } from './readFree.ts'
 import { readFrma } from './readFrma.ts'
 import { readFtyp } from './readFtyp.ts'
@@ -33,6 +35,7 @@ import { readMfhd } from './readMfhd.ts'
 import { readMfro } from './readMfro.ts'
 import { readMp4a } from './readMp4a.ts'
 import { readMvhd } from './readMvhd.ts'
+import { readPasp } from './readPasp.ts'
 import { readPayl } from './readPayl.ts'
 import { readPrft } from './readPrft.ts'
 import { readPrsl } from './readPrsl.ts'
@@ -107,6 +110,7 @@ export function createDefaultReaderConfig(options?: { int64?: IsoInt64Reader }):
 			avc2: readAvc2,
 			avc3: readAvc3,
 			avc4: readAvc4,
+			avcC: readAvcC,
 			co64: readCo64,
 			ctts: readCtts,
 			dav1: readVisualSampleEntry,
@@ -121,6 +125,7 @@ export function createDefaultReaderConfig(options?: { int64?: IsoInt64Reader }):
 			emsg: readEmsg,
 			enca: readEnca,
 			encv: readEncv,
+			esds: readEsds,
 			fLaC: readAudioSampleEntry,
 			free: readFree,
 			frma: readFrma,
@@ -141,6 +146,7 @@ export function createDefaultReaderConfig(options?: { int64?: IsoInt64Reader }):
 			mp4a: readMp4a,
 			mvhd: readMvhd,
 			Opus: readAudioSampleEntry,
+			pasp: readPasp,
 			payl: readPayl,
 			prft: readPrft,
 			prsl: readPrsl,
