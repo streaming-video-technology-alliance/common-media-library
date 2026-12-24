@@ -707,6 +707,8 @@ engine.stop()
 await engine.start()
 ```
 
+In some browsers, the clock of the engine stops while the device sleeps. The engine then does not count the time of the sleep. After the sleep, `start()` waits for the rest of the delay, and a penalty lasts for the rest of its duration.
+
 <!-- libs/content-steering/config/cml-content-steering.api.md -->
 ## API Report File for "@svta/cml-content-steering"
 

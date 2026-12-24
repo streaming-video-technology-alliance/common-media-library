@@ -155,3 +155,5 @@ The engine waits for each response for the TTL of the last Steering Manifest, an
 engine.stop()
 await engine.start()
 ```
+
+In some browsers, the clock of the engine stops while the device sleeps. The engine then does not count the time of the sleep. After the sleep, `start()` waits for the rest of the delay, and a penalty lasts for the rest of its duration.
