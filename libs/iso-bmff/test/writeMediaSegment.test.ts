@@ -551,6 +551,21 @@ describe('writeMediaSegment', function () {
 			'data must be a Uint8Array, received another type',
 		],
 		[
+			'the constructor Uint8Array in data',
+			segment([sample({ data: Uint8Array as unknown as Uint8Array })]),
+			'data must be a Uint8Array, received another type',
+		],
+		[
+			'an Int8Array in data',
+			segment([sample({ data: new Int8Array(2) as unknown as Uint8Array })]),
+			'data must be a Uint8Array, received another type',
+		],
+		[
+			'a Uint8ClampedArray in data',
+			segment([sample({ data: new Uint8ClampedArray(2) as unknown as Uint8Array })]),
+			'data must be a Uint8Array, received another type',
+		],
+		[
 			'an ArrayBuffer in data',
 			segment([sample({ data: new ArrayBuffer(1) as unknown as Uint8Array })]),
 			'data must be a Uint8Array, received another type',
@@ -664,6 +679,25 @@ describe('writeMediaSegment', function () {
 			() => write(samples),
 			new RangeError(
 				'size of the mdat box must be an integer from 0 to 4294967295, received 4294967304',
+			),
+		)
+	})
+
+	it('should throw a RangeError for a moof box that is too large for the signed field data_offset', function () {
+		// The senc box has 254 bytes for each sample.
+		const protectedSample = sample({
+			data: new Uint8Array(42),
+			subsamples: Array.from({ length: 42 }, () => ({
+				bytesOfClearData: 1,
+				bytesOfProtectedData: 0,
+			})),
+		})
+		const samples = Array<MediaSegmentSample>(8_500_000).fill(protectedSample)
+
+		assert.throws(
+			() => write(samples),
+			new RangeError(
+				'size of the moof box must be an integer from 0 to 2147483639, received 2159000153',
 			),
 		)
 	})

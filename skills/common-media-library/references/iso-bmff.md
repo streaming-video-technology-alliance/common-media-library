@@ -2880,7 +2880,7 @@ An item of `boxes` is a byte array, a raw box, or a box object. A box object nee
 
 The sample entry types `avc1` and `avc3` need an `avcC` box, and the type `mp4a` needs an `esds` box. The function throws a `RangeError` if `boxes` does not have that box. For any other type, your code adds the configuration box of the codec. The function does not test for that box.
 
-A byte array in `boxes` of a track is a list of complete boxes. The function throws a `RangeError` for other bytes, and for a box with a `size` of 0.
+A byte array in `boxes` of a track is a list of complete boxes. The `bytes` field of a raw box follows the same rule. The function throws a `RangeError` for other bytes, for a box with a `size` of 0, and for a `uuid` box with no complete user type.
 
 For a video track, `width` and `height` are the visual size in pixels after cropping. For 1080p AVC, the height is 1080 and not the coded height 1088.
 
@@ -3142,7 +3142,7 @@ Each function throws a `RangeError` for a value that its field cannot hold. The 
 - `language` is not three letters from `a` to `z`.
 - `boxes` has no `avcC` box for `avc1` or `avc3`, or no `esds` box for `mp4a`.
 - A track has both `pixelAspectRatio` and a `pasp` box in `boxes`.
-- A byte array in `boxes` of a track is not a list of complete boxes.
+- A byte array or the `bytes` field of a raw box in `boxes` of a track is not a list of complete boxes.
 - `sampleRate` is above 65535.
 - `pixelAspectRatio` gives a width of the `tkhd` box above 65535.
 - `handlerType` is not `vide` or `soun`. The compiler also reports this value.
@@ -3159,6 +3159,7 @@ The function throws an `Error` for a box object with no writer.
 - Two samples have the same composition time. The function tests a segment with a composition time offset only.
 - An item of `before` is not a list of complete boxes.
 - A sample does not follow the rules of [a protected track](#writing-a-protected-track).
+- The `moof` box is larger than 2^31 - 9 bytes. The `data_offset` field of the `trun` box cannot hold a larger offset.
 - The `mdat` box is larger than 2^32 - 1 bytes. The function does not write `largesize`.
 
 ## Runtime requirements

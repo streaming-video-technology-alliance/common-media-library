@@ -63,7 +63,7 @@ function checkTime(time: number | bigint): void {
 
 // The check accepts a `Uint8Array` of another realm.
 function checkBytes(name: string, value: Uint8Array): void {
-	if (value?.BYTES_PER_ELEMENT !== 1) {
+	if (value?.[Symbol.toStringTag] !== 'Uint8Array') {
 		failRange(name, 'a Uint8Array', 'another type')
 	}
 }
@@ -227,6 +227,7 @@ function checkCompositionTimes(samples: readonly MediaSegmentSample[]): void {
  * @returns The bytes of the segment. The result owns its buffer and shares no memory with the input.
  *
  * @throws RangeError if a value of the input does not fit its field, or `tracks` does not have one track.
+ * @throws RangeError if the `moof` box has more than 2^31 - 9 bytes, or the `mdat` box has more than 2^32 - 1 bytes.
  * @throws RangeError if a sample has `data` and `nalUnits`, or `sync` and `flags`, or no data.
  * @throws RangeError if `data`, `initializationVector`, or an item of `nalUnits` or `before` is not a `Uint8Array`.
  * @throws RangeError if a sample before the last one has a `duration` of 0, or two samples have one composition time.
@@ -350,7 +351,8 @@ export function writeMediaSegment(segment: MediaSegment): Uint8Array<ArrayBuffer
 	const trunSize = 20 + (hasFirstFlags ? 4 : 0) + 4 * fields * count
 	const saizSize = 17 + (sameInfoSize ? 0 : count)
 	const trafSize = 8 + tfhdSize + 20 + trunSize + (hasInfo ? saizSize + 20 + sencSize : 0)
-	const moofSize = 24 + trafSize
+	// ISO/IEC 14496-12:2026 - 8.8.8.2: `data_offset` is a signed field. Its value is `moofSize + 8`.
+	const moofSize = checkInteger('size of the moof box', 24 + trafSize, 0, 0x7ffffff7)
 	const mdatSize = checkInteger('size of the mdat box', 8 + payloadSize, 0, MAX_UINT32)
 	const moofStart = measureBoxes(before)
 	const bytes = new Uint8Array(moofStart + moofSize + mdatSize)

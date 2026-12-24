@@ -8,7 +8,7 @@ status: accepted
 |---|---|
 | **Author** | Casey Occhialini |
 | **Date** | 2026-12-18 |
-| **Revised** | 2026-12-24, with the limit of the bit depth fields in `avcC`. 2026-12-23, with the rulings of questions 31 to 47, the trial of a protected stream, and the merge of [pull request 832](https://github.com/streaming-video-technology-alliance/common-media-library/pull/832) |
+| **Revised** | 2026-12-24, with the limit of the bit depth fields in `avcC` and three checks of the segment writers. 2026-12-23, with the rulings of questions 31 to 47, the trial of a protected stream, and the merge of [pull request 832](https://github.com/streaming-video-technology-alliance/common-media-library/pull/832) |
 | **Package** | `@svta/cml-iso-bmff` |
 | **Breaking change** | No function or type changes. `IsoBoxMap` gets three keys. See [Compatibility](#compatibility). |
 
@@ -842,6 +842,7 @@ A check with the result "Error" throws a `RangeError`. The message names the fie
 | `writeInitSegment` | A box object in `boxes` of a track or of the segment has a writer | | Error, from `writeChildBoxes` |
 | `writeInitSegment` | Each item of `boxes` of the segment is a `pssh` box | CENC: 8.1.1 | Accepted. The writer does not read the type of an item. |
 | `writeInitSegment` | `boxes` has an `avcC` box for an `avc1` or `avc3` sample entry, and an `esds` box for an `mp4a` sample entry | 14496-15: 5.3.4.1.1. 14496-14: 6.7.2 | Error. The writer has no check for another sample entry type. |
+| `writeInitSegment` | A byte array or the `bytes` of a raw box in `boxes` of a track is a list of complete boxes | 12: 4.1, 4.2.2 | Error. A box with the size 0 and a `uuid` box with fewer than 24 bytes are not complete. |
 | `writeMediaSegment` | `tracks` has one track | | Error |
 | `writeMediaSegment` | `trackId` is an integer from 1 to 2^32 - 1 | 12: 8.3.2.3 | Error |
 | `writeMediaSegment` | `sequenceNumber` is an integer from 0 to 2^32 - 1 | 12: 8.8.5.2 | Error |
@@ -854,6 +855,8 @@ A check with the result "Error" throws a `RangeError`. The message names the fie
 | `writeMediaSegment` | `data` is a `Uint8Array` | | Error. The type of a sample also rejects another value. See question 47. |
 | `writeMediaSegment` | `flags` is an integer from 0 to 2^32 - 1 | 12: 8.8.3.1 | Error |
 | `writeMediaSegment` | Each value of `defaults` is an integer from 0 to 2^32 - 1 | 12: 8.8.3.3 | Error |
+| `writeMediaSegment` | `initializationVector` and each item of `nalUnits` and `before` are a `Uint8Array` | | Error |
+| `writeMediaSegment` | The `moof` box has at most 2^31 - 9 bytes | 12: 8.8.8.2 | Error. The signed field `data_offset` has the size of the box plus 8. |
 | `writeMediaSegment` | The `mdat` box has at most 2^32 - 1 bytes | 12: 4.2 | Error. The writer writes no `largesize`. |
 | `writeMediaSegment` | `samples` has no sample | 12: 8.8.12.1 | Accepted. See question 8. |
 | `writeMediaSegment` | A sample has 0 bytes | | Accepted |

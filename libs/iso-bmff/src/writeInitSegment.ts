@@ -46,14 +46,15 @@ function writeZeroBox(cursor: IsoBoxWriteCursor, type: string, flags: number, wo
 	endIsoBox(cursor, start)
 }
 
-// Checks each byte array of the list. An item that is a byte array can have more than one box.
+// Checks the bytes of each byte array and raw box of the list. A byte array can have more than one box.
 function hasBox(boxes: readonly IsoBoxStreamable[], type: string): boolean {
 	let found = false
 
 	for (const box of boxes) {
-		const match = ArrayBuffer.isView(box)
-			? checkBoxes('boxes', box, fourCcToUint32(type), true)
-			: box.type === type
+		const match =
+			ArrayBuffer.isView(box) || 'bytes' in box
+				? checkBoxes('boxes', 'bytes' in box ? box.bytes : box, fourCcToUint32(type))
+				: box.type === type
 
 		found ||= match
 	}
@@ -284,7 +285,7 @@ function writeTrex(cursor: IsoBoxWriteCursor, { trackId, defaults }: InitSegment
  * @throws RangeError if two tracks have one `trackId`, or `language` is not three letters from `a` to `z`.
  * @throws RangeError if `boxes` of an `avc1` or `avc3` track has no `avcC` box, or `boxes` of an `mp4a` track has no `esds` box.
  * @throws RangeError if a track has `pixelAspectRatio` and a `pasp` box in `boxes`.
- * @throws RangeError if a byte array in `boxes` of a track is not a list of complete boxes.
+ * @throws RangeError if a byte array or the `bytes` of a raw box in `boxes` of a track is not a list of complete boxes.
  * @throws Error if a box object has no writer in `config`.
  *
  * @example

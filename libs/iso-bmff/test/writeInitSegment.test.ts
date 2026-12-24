@@ -593,7 +593,7 @@ describe('writeInitSegment', function () {
 		)
 	})
 
-	it('should throw a RangeError for a byte array in boxes that is not a list of complete boxes', function () {
+	it('should throw a RangeError for bytes in boxes that are not a list of complete boxes', function () {
 		const avcC = writeIsoBox(AVCC, WRITERS)
 		const endless = avcC.slice()
 
@@ -605,6 +605,9 @@ describe('writeInitSegment', function () {
 			[new Uint8Array([1, 2, 3, ...avcC]), 0],
 			[new Uint8Array([...avcC, 1, 2, 3]), avcC.length],
 			[new Uint8Array([...avcC, ...endless]), avcC.length],
+			// The header of a uuid box has 24 bytes.
+			[boxBytes('uuid'), 0],
+			[new Uint8Array([...boxBytes('uuid'), ...avcC]), 0],
 		] as const) {
 			const error = new RangeError(
 				`boxes must be a list of complete boxes, received an incomplete box at byte ${at} of an item`,
@@ -613,11 +616,41 @@ describe('writeInitSegment', function () {
 			assert.throws(() => write(video({ boxes: [item] })), error)
 			assert.throws(() => write(video({ boxes: [AVCC, item] })), error)
 			assert.throws(() => write(video({ sampleEntryType: 'hvc1', boxes: [item] })), error)
+			assert.throws(() => write(video({ boxes: [{ type: 'avcC', bytes: item }] })), error)
+			assert.throws(() => write(video({ boxes: [{ type: 'free', bytes: item }, AVCC] })), error)
 		}
 	})
 
-	it('should accept a uuid box of 8 bytes in boxes', function () {
-		assert.ok(write(video({ boxes: [AVCC, boxBytes('uuid')] })))
+	it('should throw a RangeError for a raw box of readIsoBoxes with a size of 0', function () {
+		const source = writeIsoBox(AVCC, WRITERS)
+
+		source.set([0, 0, 0, 0])
+
+		const [raw] = readIsoBoxes(source)
+
+		assert.strictEqual(raw.type, 'avcC')
+		assert.throws(
+			() => write(video({ boxes: [raw] })),
+			new RangeError(
+				'boxes must be a list of complete boxes, received an incomplete box at byte 0 of an item',
+			),
+		)
+	})
+
+	it('should write a complete uuid box and a raw box that readIsoBoxes reads back', function () {
+		const avcC = writeIsoBox(AVCC, WRITERS)
+		const uuid = boxBytes('uuid', new Uint8Array(16))
+		const [raw] = readIsoBoxes(avcC)
+		const bytes = write(video({ boxes: [uuid, raw] }))
+		const entry = findIsoBox(
+			readIsoBoxes(bytes, { ...createDefaultReaderConfig(), truncated: 'throw' }),
+			box => isIsoBoxType('avc1', box),
+		)
+
+		assert.deepStrictEqual(
+			entry?.boxes.map(box => box.type),
+			['uuid', 'avcC'],
+		)
 	})
 
 	it('should write the bytes of a segment with a video track and an audio track', function () {
