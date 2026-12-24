@@ -8,10 +8,13 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [1.0.11-rc.0] - 2026-12-24
+
 ### Changed
 
 - The README now has a When to use section. The section names the tasks that the package covers and the entry point of each task.
 - The README and the `homepage` field of `package.json` now link to the package page on the website, [cml.svta.org/packages/dash](https://cml.svta.org/packages/dash/).
+- Update `@svta/cml-utils` to 1.10.0-rc.0
 
 ### Fixed
 
@@ -88,7 +91,8 @@ and this project adheres to
 - Convert to mono-repo ([#238](https://github.com/streaming-video-technology-alliance/common-media-library/issues/238))
 - Produce single bundled export for each package ([#260](https://github.com/streaming-video-technology-alliance/common-media-library/issues/260))
 
-[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/dash-v1.0.10...HEAD
+[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/dash-v1.0.11-rc.0...HEAD
+[1.0.11-rc.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/dash-v1.0.10...dash-v1.0.11-rc.0
 [1.0.10]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/dash-v1.0.9...dash-v1.0.10
 [1.0.9]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/dash-v1.0.8...dash-v1.0.9
 [1.0.8]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/dash-v1.0.7...dash-v1.0.8

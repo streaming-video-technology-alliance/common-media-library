@@ -8,6 +8,12 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [1.2.5-rc.0] - 2026-12-24
+
+### Changed
+
+- Update `@svta/cml-utils` to 1.10.0-rc.0
+
 ## [1.2.4] - 2026-12-02
 
 ### Fixed
@@ -123,7 +129,8 @@ and this project adheres to
 - Convert to mono-repo ([#238](https://github.com/streaming-video-technology-alliance/common-media-library/issues/238))
 - Produce single bundled export for each package ([#260](https://github.com/streaming-video-technology-alliance/common-media-library/issues/260))
 
-[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/xml-v1.2.4...HEAD
+[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/xml-v1.2.5-rc.0...HEAD
+[1.2.5-rc.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/xml-v1.2.4...xml-v1.2.5-rc.0
 [1.2.4]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/xml-v1.2.3...xml-v1.2.4
 [1.2.3]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/xml-v1.2.2...xml-v1.2.3
 [1.2.2]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/xml-v1.2.1...xml-v1.2.2

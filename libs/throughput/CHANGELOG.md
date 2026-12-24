@@ -8,9 +8,12 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [1.2.1-rc.0] - 2026-12-24
+
 ### Changed
 
 - The README and the `homepage` field of `package.json` now link to the package page on the website, [cml.svta.org/packages/throughput](https://cml.svta.org/packages/throughput/).
+- Update `@svta/cml-utils` to 1.10.0-rc.0
 
 ## [1.2.0] - 2026-10-26
 
@@ -116,7 +119,8 @@ and this project adheres to
 - Convert to mono-repo ([#238](https://github.com/streaming-video-technology-alliance/common-media-library/issues/238))
 - Produce single bundled export for each package ([#260](https://github.com/streaming-video-technology-alliance/common-media-library/issues/260))
 
-[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/throughput-v1.2.0...HEAD
+[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/throughput-v1.2.1-rc.0...HEAD
+[1.2.1-rc.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/throughput-v1.2.0...throughput-v1.2.1-rc.0
 [1.2.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/throughput-v1.1.0...throughput-v1.2.0
 [1.1.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/throughput-v1.0.10...throughput-v1.1.0
 [1.0.10]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/throughput-v1.0.9...throughput-v1.0.10

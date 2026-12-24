@@ -8,6 +8,8 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [0.24.0-rc.0] - 2026-12-24
+
 ### Added
 
 - `applyUriReplacement`, which builds a URI of a pathway clone from a URI of its base pathway ([#61](https://github.com/streaming-video-technology-alliance/common-media-library/issues/61))
@@ -45,6 +47,7 @@ and this project adheres to
 - Convert to mono-repo ([#238](https://github.com/streaming-video-technology-alliance/common-media-library/issues/238))
 - Produce single bundled export for each package ([#260](https://github.com/streaming-video-technology-alliance/common-media-library/issues/260))
 
-[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/content-steering-v0.23.1...HEAD
+[Unreleased]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/content-steering-v0.24.0-rc.0...HEAD
+[0.24.0-rc.0]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/content-steering-v0.23.1...content-steering-v0.24.0-rc.0
 [0.23.1]: https://github.com/streaming-video-technology-alliance/common-media-library/compare/content-steering-v0.23.0...content-steering-v0.23.1
 [0.23.0]: https://github.com/streaming-video-technology-alliance/common-media-library/tree/content-steering-v0.23.0
